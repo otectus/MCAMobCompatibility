@@ -141,23 +141,28 @@ public final class CharacterActions {
      * The dialogue-answers hook's return: MCA listed {@code valid} as the answers to {@code question} it offers
      * {@code player} for {@code villager}. For the person of a character whose adapter decides MCA actions, the
      * answers MCA ships but its constraints do not admit for that role are added where the adapter admits them
-     * ({@link NativeCharacterAdapter#admittedDialogueAnswers}), in MCA's own order. Null leaves MCA's list as
-     * it is -- for every ordinary villager, and whenever nothing is admitted.
+     * ({@link NativeCharacterAdapter#admittedDialogueAnswers}), in MCA's own order.
+     *
+     * <p>The answers are rewritten <em>into MCA's own list</em>, never into a new one. MCA sends that list to
+     * the client inside a Java-serialized packet, and MCA 7.7.2 accepts only the collection class it builds
+     * itself there ({@code PacketFilter}: a {@code LinkedList} for {@code InteractionDialogueResponse}); any
+     * other list disconnects the player. If MCA's list cannot be changed, nothing is admitted. Returns
+     * whether the list was changed -- never for an ordinary villager, nor when nothing is admitted.
      */
-    public static List<String> dialogueAnswers(Object question, ServerPlayer player, Villager villager,
-                                               List<String> valid) {
+    public static boolean dialogueAnswers(Object question, ServerPlayer player, Villager villager,
+                                          List<String> valid) {
         if (player == null || villager == null || valid == null || !GuardProxy.isProxy(villager)) {
-            return null;
+            return false;
         }
         Mob actor = GuardProxy.guardOf(villager);
         NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.claimant(actor);
         if (adapter == null || !adapter.decidesMcaActions() || unavailable(adapter, actor, villager, player) != null) {
-            return null;
+            return false;
         }
         String name = McaBinding.questionName(question).orElse(null);
         Set<String> admitted = name == null ? Set.of() : adapter.admittedDialogueAnswers(actor, player, name);
         if (admitted.isEmpty()) {
-            return null;
+            return false;
         }
         List<String> offered = new ArrayList<>(valid.size() + admitted.size());
         boolean added = false;
@@ -173,15 +178,31 @@ public final class CharacterActions {
             }
         }
         if (!added) {
-            return null;
+            return false;
         }
         for (String answer : valid) {
             if (!offered.contains(answer)) {
                 offered.add(answer);
             }
         }
+        List<String> original = new ArrayList<>(valid);
+        try {
+            valid.clear();
+            valid.addAll(offered);
+        } catch (RuntimeException fixedList) {
+            // An unmodifiable list throws before it changes; anything else gets MCA's own answers back.
+            if (!valid.equals(original)) {
+                try {
+                    valid.clear();
+                    valid.addAll(original);
+                } catch (RuntimeException ignored) {
+                    // Nothing left to restore with.
+                }
+            }
+            return false;
+        }
         dev.otectus.mcamobcompat.hook.Hooks.called(dev.otectus.mcamobcompat.hook.Hooks.MCA_DIALOGUE_ANSWERS);
-        return offered;
+        return true;
     }
 
     /**

@@ -84,13 +84,11 @@ public abstract class McaDialogueHook {
         CharacterActions.endDialogueSelection();
     }
 
-    @Inject(method = "getValidAnswers", at = @At("RETURN"), cancellable = true, remap = false, require = 0)
+    /** Edits MCA's own list in place: MCA 7.7.2's packet filter refuses any other list class (see CharacterActions). */
+    @Inject(method = "getValidAnswers", at = @At("RETURN"), remap = false, require = 0)
     private void mcamobcompat$answers(ServerPlayer player, @Coerce Villager villager,
                                       CallbackInfoReturnable<List<String>> callback) {
-        List<String> admitted = CharacterActions.dialogueAnswers(this, player, villager, callback.getReturnValue());
-        if (admitted != null) {
-            callback.setReturnValue(admitted);
-        }
+        CharacterActions.dialogueAnswers(this, player, villager, callback.getReturnValue());
     }
 
     @Inject(method = "selectAnswer", at = @At("HEAD"), remap = false, require = 0)

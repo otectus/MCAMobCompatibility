@@ -285,7 +285,7 @@ the verified companion tuple per release is kept once, in `MCAReputation/docs/FA
   other's API jars; there is nothing here for them to vendor.
 - **One MCA probe fleet** in every `gradle.properties`: `7.6.20`, `7.6.26`, `7.7.0-beta.2`,
   `7.7.1-alpha.2`, `7.7.1-beta.1`, `7.7.1-beta.2` (all `+1.20.1`), replayed against `mca/McaBinding` by
-  `McaBindingProbeTest`; the MobCompat GameTests run on `7.6.20` and `7.7.1-alpha.2`.
+  `McaBindingProbeTest`; the MobCompat GameTests run on `7.6.20` and (`-PmcaDev77`) `7.7.2`.
 - **Load order runs from provider to consumer**: MCA, then MCA: Reputation, then MCA: Quests, MCA:
   Conversations, MCA: Crime and MCA: Mob Compatibility, then Ultima Kingdoms. Declare a companion you
   read at setup `AFTER` and one that consumes you `BEFORE`; two mods that each declare the other `AFTER`

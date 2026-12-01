@@ -1275,7 +1275,14 @@ public final class VanillaWorldGameTests {
                 + " (settlement refusal: " + CharacterSettlement.refusal(player, trader, false) + ")");
         h.assertTrue(!offered.contains("hire"), "MCA's mercenary hire came with it: " + offered);
         h.assertTrue(offered.indexOf("stay") < offered.indexOf("chat"), "The answer is not in MCA's own order: " + offered);
-        h.assertTrue(!ask.apply(player, ordinary).contains("stay"), "An ordinary villager was asked to stay");
+        // MCA serializes this list to the client, and MCA 7.7.2's packet filter admits only the list class MCA
+        // builds itself: a different one disconnected the player on Talk (0.3.2).
+        List<?> plain = ask.apply(player, ordinary);
+        h.assertTrue(offered.getClass() == plain.getClass(), "The answers left MCA's own list class: "
+                + offered.getClass().getName() + ", MCA builds " + plain.getClass().getName());
+        String decoded = dialoguePacketRoundTrip(main, player, person);
+        h.assertTrue(decoded == null, "MCA's dialogue packet does not reach the client: " + decoded);
+        h.assertTrue(!plain.contains("stay"), "An ordinary villager was asked to stay");
         ConfigAccess.override(McaMobCompatConfig.SERVER.wanderingTradersAllowSettlement, false,
                 () -> h.assertTrue(!ask.apply(player, person).contains("stay"), "Offered with settlement off"));
         trader.setTradingPlayer(stranger);
@@ -1442,6 +1449,41 @@ public final class VanillaWorldGameTests {
 
     private static Class<?> mcaVillagerClass() throws ClassNotFoundException {
         return Class.forName(McaBinding.packageRoot().orElseThrow() + ".entity.VillagerEntityMCA");
+    }
+
+    /**
+     * Builds MCA's own answer packet for {@code question}, as MCA does on Talk, encodes it and decodes it the way a
+     * client does. Null when it arrives offering "stay", or when this MCA has no typed decode (before 7.7.2 MCA
+     * read its packets with no class filter, so there is nothing to check); otherwise what went wrong.
+     */
+    private static String dialoguePacketRoundTrip(Object question, ServerPlayer player, Villager person) {
+        String root = McaBinding.packageRoot().orElseThrow();
+        Class<?> response;
+        Class<?> message;
+        Method decode;
+        try {
+            response = Class.forName(root + ".network.s2c.InteractionDialogueResponse");
+            message = Class.forName(root + ".cobalt.network.Message");
+            decode = message.getMethod("decode", net.minecraft.network.FriendlyByteBuf.class, Class.class);
+        } catch (ReflectiveOperationException untyped) {
+            return null;
+        }
+        try {
+            java.lang.reflect.Constructor<?> create = Arrays.stream(response.getConstructors())
+                    .filter(c -> c.getParameterCount() == 3).findFirst().orElseThrow();
+            Object packet = create.newInstance(question, player, person);
+            net.minecraft.network.FriendlyByteBuf buffer =
+                    new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+            message.getMethod("encode", net.minecraft.network.FriendlyByteBuf.class).invoke(packet, buffer);
+            Object received = decode.invoke(null, buffer, response);
+            Object answers = response.getField("answers").get(received);
+            return answers instanceof List<?> list && list.contains("stay") ? null : "arrived as " + answers;
+        } catch (java.lang.reflect.InvocationTargetException failure) {
+            Throwable cause = failure.getCause();
+            return cause + (cause != null && cause.getCause() != null ? " caused by " + cause.getCause() : "");
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            return failure.toString();
+        }
     }
 
     // ----------------------------------------------------------------------------- resident life
