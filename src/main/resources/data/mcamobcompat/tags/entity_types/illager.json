@@ -1,0 +1,156 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:vindicator",
+    "minecraft:evoker",
+    "minecraft:illusioner",
+    {
+      "id": "illagerinvasion:provoker",
+      "required": false
+    },
+    {
+      "id": "illagerinvasion:basher",
+      "required": false
+    },
+    {
+      "id": "illagerinvasion:marauder",
+      "required": false
+    },
+    {
+      "id": "illagerinvasion:alchemist",
+      "required": false
+    },
+    {
+      "id": "illagerinvasion:firecaller",
+      "required": false
+    },
+    {
+      "id": "illagerinvasion:archivist",
+      "required": false
+    },
+    {
+      "id": "illagerinvasion:inquisitor",
+      "required": false
+    },
+    {
+      "id": "illagerinvasion:necromancer",
+      "required": false
+    },
+    {
+      "id": "illagerinvasion:sorcerer",
+      "required": false
+    },
+    {
+      "id": "illagerinvasion:invoker",
+      "required": false
+    },
+    {
+      "id": "savage_and_ravage:griefer",
+      "required": false
+    },
+    {
+      "id": "savage_and_ravage:executioner",
+      "required": false
+    },
+    {
+      "id": "savage_and_ravage:iceologer",
+      "required": false
+    },
+    {
+      "id": "savage_and_ravage:trickster",
+      "required": false
+    },
+    {
+      "id": "takesapillage:archer",
+      "required": false
+    },
+    {
+      "id": "takesapillage:skirmisher",
+      "required": false
+    },
+    {
+      "id": "takesapillage:legioner",
+      "required": false
+    },
+    {
+      "id": "friendsandfoes:iceologer",
+      "required": false
+    },
+    {
+      "id": "friendsandfoes:illusioner",
+      "required": false
+    },
+    {
+      "id": "enchantwithmob:enchanter",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:igniter",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:engineer",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:preserver",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:twittollager",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:freakager",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:magispeller",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:spiritcaller",
+      "required": false
+    },
+    {
+      "id": "illagerrevolutionmod:blade_knight",
+      "required": false
+    },
+    {
+      "id": "illagerrevolutionmod:soul_sage",
+      "required": false
+    },
+    {
+      "id": "illagerrevolutionmod:scavenger",
+      "required": false
+    },
+    {
+      "id": "dungeons_mobs:geomancer",
+      "required": false
+    },
+    {
+      "id": "dungeons_mobs:iceologer",
+      "required": false
+    },
+    {
+      "id": "dungeons_mobs:mountaineer",
+      "required": false
+    },
+    {
+      "id": "dungeons_mobs:royal_guard",
+      "required": false
+    },
+    {
+      "id": "dungeons_mobs:windcaller",
+      "required": false
+    },
+    {
+      "id": "dungeons_mobs:mage",
+      "required": false
+    },
+    {
+      "id": "illager_additions:spearman",
+      "required": false
+    }
+  ]
+}

@@ -3,8 +3,10 @@ package dev.otectus.mcamobcompat.event;
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.bridge.GuardProxySync;
 import dev.otectus.mcamobcompat.character.CharacterTransitions;
+import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.McaEditorBridge;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.character.RoleDialogue;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -32,6 +34,7 @@ public final class ServerLifecycleHandler {
     public static void onServerStarted(ServerStartedEvent event) {
         GuardProxySync.logMirroredEffects();
         CharacterTransitions.recover(event.getServer());
+        RoleDialogue.extend();
     }
 
     /** Host replacements settle once the tick that opened them is over. */
@@ -39,6 +42,9 @@ public final class ServerLifecycleHandler {
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
             CharacterTransitions.onServerTickEnd(event.getServer());
+            CharacterTransport.onServerTick(event.getServer());
+            dev.otectus.mcamobcompat.character.RecoveryOperations.tick(event.getServer());
+            dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.onServerTickEnd();
         }
     }
 
@@ -50,11 +56,15 @@ public final class ServerLifecycleHandler {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         GuardDamageRelayHandler.clear();
+        GuardProxyHandler.clearPending();
         GuardProxySync.clear();
         GuardBridgeHandler.clear();
         MountPolicyHandler.clear();
         McaEditorBridge.clear();
         CharacterTransitions.clear();
+        CharacterTransport.clear(event.getServer());
+        RoleDialogue.clear();
+        dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.clear();
         dev.otectus.mcamobcompat.threat.ThreatHandler.clear();
         ClassificationCache.invalidate();
         NativeCharacterAdapters.invalidate();

@@ -3,6 +3,7 @@ package dev.otectus.mcamobcompat.integration;
 import dev.otectus.mcamobcompat.util.ModIds;
 import net.minecraft.SharedConstants;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -24,7 +25,26 @@ public final class PlatformArtifacts {
 
     private static final Set<String> VERIFIED = Set.of(ModIds.GUARD_VILLAGERS, ModIds.RECRUITS, ModIds.WORKERS);
 
+    /**
+     * The audited builds of the mods an accessory integration reaches inside of, by mod id: Mob Player Animator,
+     * Better Mob Combat, and Better Mob Combat - Reimagined.
+     */
+    private static final Map<String, Set<String>> AUDITED_VERSIONS = Map.of(
+            ModIds.MOB_PLAYER_ANIMATOR, Set.of("1.3.3"),
+            ModIds.BETTER_MOB_COMBAT, Set.of("1.3.0"),
+            ModIds.BETTER_MOB_COMBAT_REIMAGINED, Set.of("1.1.17", "1.1.18", "1.1.19"));
+
     private PlatformArtifacts() {
+    }
+
+    /** Whether this exact build of an accessory mod was audited on this platform. */
+    public static boolean auditedVersion(String modId, String version) {
+        return version != null && AUDITED_VERSIONS.getOrDefault(modId, Set.of()).contains(version);
+    }
+
+    /** The audited builds of an accessory mod on this platform, for messages; empty when there is none. */
+    public static Set<String> auditedVersions(String modId) {
+        return AUDITED_VERSIONS.getOrDefault(modId, Set.of());
     }
 
     /** Whether this platform has an audited build of this mod for a character adapter. */

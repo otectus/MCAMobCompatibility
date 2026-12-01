@@ -1,6 +1,7 @@
 package dev.otectus.mcamobcompat.integration.workers;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
+import dev.otectus.mcamobcompat.util.Faults;
 import net.minecraft.world.entity.Entity;
 
 import java.lang.reflect.Method;
@@ -27,6 +28,7 @@ public final class WorkersBinding {
     private static volatile Class<?> workerClass;
     private static volatile Method isWorking;
     private static volatile Method currentWorkArea;
+    private static volatile Method setBeingWorkedOn;
     private static volatile Method releaseHomeArea;
 
     private static final Map<String, String> FAILURES = new ConcurrentHashMap<>();
@@ -60,6 +62,15 @@ public final class WorkersBinding {
         }
         if (currentWorkArea == null) {
             warnMissing("getCurrentWorkArea", new NoSuchMethodException("getCurrentWorkArea/0"));
+        } else {
+            // Bound once, off the accessor's own return type, so the release is known to be possible before
+            // a civilian return starts rather than discovered on the work area half-way through it.
+            try {
+                Method method = currentWorkArea.getReturnType().getMethod("setBeingWorkedOn", boolean.class);
+                setBeingWorkedOn = method.getReturnType() == void.class ? method : null;
+            } catch (ReflectiveOperationException | LinkageError t) {
+                warnMissing("setBeingWorkedOn", t);
+            }
         }
     }
 
@@ -69,6 +80,7 @@ public final class WorkersBinding {
         workerClass = null;
         isWorking = null;
         currentWorkArea = null;
+        setBeingWorkedOn = null;
         releaseHomeArea = null;
         FAILURES.clear();
     }
@@ -110,34 +122,80 @@ public final class WorkersBinding {
         }
     }
 
+    /** Whether a worker's work area and home can both be released, which a civilian return needs. */
+    public static boolean canReleaseAssignments() {
+        return currentWorkArea != null && setBeingWorkedOn != null && releaseHomeArea != null;
+    }
+
+    /** What happened to one of a worker's assignments. */
+    public enum Step {
+        /** It had none, so there was nothing to release. */
+        NONE,
+        RELEASED,
+        /** The call was never made: the binding is missing. Nothing changed. */
+        MISSING,
+        /** The call threw. Workers may have changed part of it first. */
+        FAILED
+    }
+
+    /** How a worker's assignments were released, step by step, with the first failure's reason. */
+    public record Release(Step workArea, Step home, String failure) {
+
+        /** Every step either released its assignment or had none. */
+        public boolean complete() {
+            return (workArea == Step.NONE || workArea == Step.RELEASED) && (home == Step.NONE || home == Step.RELEASED);
+        }
+
+        /** Whether anything may have changed: a step released or failed part-way. */
+        public boolean mutated() {
+            return workArea == Step.RELEASED || workArea == Step.FAILED || home == Step.RELEASED || home == Step.FAILED;
+        }
+    }
+
     /**
-     * Frees the worker's current work area and its home, through Workers' own methods, so another
-     * worker can take them once this one has gone back to civilian life.
+     * Frees the worker's current work area and its home, through Workers' own methods, so another worker
+     * can take them once this one has gone back to civilian life, and reports each step. Nothing is
+     * attempted when the bindings are not all there; a failed step stops the rest.
      */
-    public static void releaseAssignments(Entity worker) {
+    public static Release releaseAssignments(Entity worker) {
         if (!isWorker(worker)) {
-            return;
+            return new Release(Step.NONE, Step.NONE, "");
         }
         Method area = currentWorkArea;
-        if (area != null) {
-            try {
-                Object workArea = area.invoke(worker);
-                if (workArea != null) {
-                    workArea.getClass().getMethod("setBeingWorkedOn", boolean.class).invoke(workArea, false);
-                }
-            } catch (Throwable t) {
-                currentWorkArea = null;
+        Method release = setBeingWorkedOn;
+        Method home = releaseHomeArea;
+        if (area == null || release == null || home == null
+                || Faults.mode(Faults.WORKERS_WORK_AREA) == Faults.Mode.MISSING
+                || Faults.mode(Faults.WORKERS_HOME) == Faults.Mode.MISSING) {
+            return new Release(Step.MISSING, Step.MISSING, "work or home area release is not bound");
+        }
+        Step workArea;
+        try {
+            Faults.maybeThrow(Faults.WORKERS_WORK_AREA);
+            Object current = area.invoke(worker);
+            if (current == null) {
+                workArea = Step.NONE;
+            } else {
+                release.invoke(current, false);
+                workArea = Step.RELEASED;
+            }
+        } catch (Throwable t) {
+            if (!Faults.injected(t)) {
+                setBeingWorkedOn = null;
                 retire("getCurrentWorkArea/setBeingWorkedOn", t);
             }
+            return new Release(Step.FAILED, Step.MISSING, "work area: " + t);
         }
-        Method home = releaseHomeArea;
-        if (home != null) {
-            try {
-                home.invoke(worker);
-            } catch (Throwable t) {
+        try {
+            Faults.maybeThrow(Faults.WORKERS_HOME);
+            home.invoke(worker);
+            return new Release(workArea, Step.RELEASED, "");
+        } catch (Throwable t) {
+            if (!Faults.injected(t)) {
                 releaseHomeArea = null;
                 retire("releaseHomeArea", t);
             }
+            return new Release(workArea, Step.FAILED, "home area: " + t);
         }
     }
 
@@ -145,7 +203,7 @@ public final class WorkersBinding {
         List<String> lines = new ArrayList<>();
         lines.add("AbstractWorkerEntity: " + (workerClass != null ? "ok" : "missing"));
         lines.add("isWorking: " + (isWorking != null ? "ok" : "missing"));
-        lines.add("work and home area release: " + (currentWorkArea != null && releaseHomeArea != null ? "ok" : "missing"));
+        lines.add("work and home area release: " + (canReleaseAssignments() ? "ok" : "missing"));
         return lines;
     }
 

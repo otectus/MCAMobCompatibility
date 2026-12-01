@@ -8,13 +8,20 @@ import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.character.Capability;
 import dev.otectus.mcamobcompat.character.CharacterOrigin;
+import dev.otectus.mcamobcompat.mca.McaBinding;
+import dev.otectus.mcamobcompat.character.SocialAccess;
+import dev.otectus.mcamobcompat.character.CharacterSettlement;
+import dev.otectus.mcamobcompat.character.CharacterActions;
 import dev.otectus.mcamobcompat.character.CharacterState;
 import dev.otectus.mcamobcompat.character.CharacterTransitions;
+import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.NativeRoleState;
+import dev.otectus.mcamobcompat.character.RoleDialogue;
 import dev.otectus.mcamobcompat.character.TransitionRecovery;
 import dev.otectus.mcamobcompat.hook.Hooks;
+import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsBinding;
 import dev.otectus.mcamobcompat.integration.workers.WorkersBinding;
@@ -83,6 +90,10 @@ public final class CharacterCommands {
                                 .executes(context -> inspect(context.getSource(), EntityArgument.getEntity(context, "target")))))
                 .then(Commands.literal("adapters").executes(context -> adapters(context.getSource())))
                 .then(Commands.literal("transitions").executes(context -> transitions(context.getSource())))
+                .then(Commands.literal("settle-visitor")
+                        .then(Commands.argument("target", EntityArgument.entity())
+                                .executes(context -> settle(context.getSource(),
+                                        EntityArgument.getEntity(context, "target"), true))))
                 .then(Commands.literal("repair")
                         .then(Commands.argument("target", EntityArgument.entity())
                                 .executes(context -> repair(context.getSource(), EntityArgument.getEntity(context, "target"), null))
@@ -99,7 +110,13 @@ public final class CharacterCommands {
         return Commands.literal("character")
                 .then(Commands.literal("info").executes(context -> info(context.getSource())))
                 .then(Commands.literal("controls").executes(context -> controls(context.getSource())))
+                .then(Commands.literal("trade").executes(context -> trade(context.getSource())))
                 .then(Commands.literal("release").executes(context -> release(context.getSource())))
+                .then(Commands.literal("settle")
+                        .executes(context -> settle(context.getSource(), lookedAt(context.getSource()), false))
+                        .then(Commands.argument("target", EntityArgument.entity())
+                                .executes(context -> settle(context.getSource(),
+                                        EntityArgument.getEntity(context, "target"), false))))
                 .then(Commands.literal("enlist")
                         .then(Commands.argument("role", StringArgumentType.greedyString())
                                 .suggests((context, builder) -> SharedSuggestionProvider.suggest(roles(), builder))
@@ -152,6 +169,31 @@ public final class CharacterCommands {
         return result.consumesAction() ? 1 : 0;
     }
 
+    /**
+     * Opens the shop of a character's actor that keeps one -- a Workers merchant's stall, a Wandering Trader's
+     * offers, a noble's hiring -- through the actor's own interaction, with the same reach as its controls. For
+     * anyone, owner included: the plain click that opens a merchant's stall natively is MCA's.
+     */
+    private static int trade(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        Mob actor = actorOf(lookedAt(source));
+        NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.bridging(actor);
+        if (adapter == null) {
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.character.not_bridged"), false);
+            return 0;
+        }
+        if (!adapter.tradesNatively(actor)) {
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.character.no_shop", actor.getName()), false);
+            return 0;
+        }
+        if (actor.level() != player.level() || player.distanceToSqr(actor) > 8.0D * 8.0D) {
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.character.too_far"), false);
+            return 0;
+        }
+        InteractionResult result = adapter.openNativeTrade(player, actor);
+        return result.consumesAction() ? 1 : 0;
+    }
+
     private static int release(CommandSourceStack source) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         Mob actor = actorOf(lookedAt(source));
@@ -167,6 +209,24 @@ public final class CharacterCommands {
             return 0;
         }
         player.displayClientMessage(Component.translatable(outcome.messageKey(), actor.getName()), false);
+        return outcome.done() ? 1 : 0;
+    }
+
+    /**
+     * Asks a visitor's person to settle down as a resident ({@code CharacterSettlement}). A player's request
+     * is MCA's own: the person must like them and the village must have room. An operator's
+     * ({@code characters settle-visitor}) skips those two, for testing and repair; nothing else.
+     */
+    private static int settle(CommandSourceStack source, Entity target, boolean administrative)
+            throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        Mob actor = actorOf(target);
+        if (actor == null) {
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.character.not_bridged"), false);
+            return 0;
+        }
+        CharacterSettlement.Outcome outcome = CharacterSettlement.settle(player, actor, administrative);
+        CharacterActions.tellSettlement(player, actor, outcome);
         return outcome.done() ? 1 : 0;
     }
 
@@ -265,6 +325,12 @@ public final class CharacterCommands {
         for (String hook : Hooks.describe()) {
             line(source, hook.contains(": armed") ? ChatFormatting.GRAY : ChatFormatting.YELLOW, "  hook " + hook);
         }
+        line(source, ChatFormatting.GRAY, "  role outfits: " + (McaBinding.canDress() ? "bound" : "unavailable")
+                + ", role dialogue: " + (RoleDialogue.available() ? "registered" : "unavailable")
+                + ", carry-on transport: " + (ModIntegrations.carryOn().allowsCarrying() ? "active"
+                : ModIntegrations.carryOn().isPresent() ? "disabled" : "not installed")
+                + (CharacterTransport.activeTicketCount() > 0
+                ? " (" + CharacterTransport.activeTicketCount() + " chunk ticket(s))" : ""));
         return data.size();
     }
 
@@ -286,7 +352,32 @@ public final class CharacterCommands {
                 continue;
             }
             line(source, ChatFormatting.WHITE, "    characters " + onOff(adapter.bridgesActors()) + ", MCA interaction "
-                    + onOff(adapter.opensMcaInteraction()) + ", appearance " + adapter.appearanceMode());
+                    + onOff(adapter.opensMcaInteraction()) + ", appearance " + adapter.appearanceMode()
+                    + (adapter.module().isBuiltIn() ? " (built in)" : ""));
+            if (adapter.decidesMcaActions()) {
+                // The vanilla roles: what the person is to the world, and what each guarantee rests on.
+                line(source, ChatFormatting.WHITE, "    role " + (adapter.hostileRole() ? "hostile" : "visitor")
+                        + ", isolated from target choice " + onOff(adapter.isolatesIdentity())
+                        + ", names the actor " + onOff(adapter.namesActor())
+                        + ", settlement " + onOff(adapter.allowsSettlement()));
+                line(source, McaBinding.canMarkVisitors() ? ChatFormatting.GRAY : ChatFormatting.RED,
+                        "    residency withheld through MCA's temporary mark: "
+                                + (McaBinding.canMarkVisitors() ? "bound" : "UNBOUND -- persons could take a home village"));
+                line(source, Hooks.armed(Hooks.MCA_COMMAND) ? ChatFormatting.GRAY : ChatFormatting.RED,
+                        "    MCA actions checked at MCA's command handler: "
+                                + (Hooks.armed(Hooks.MCA_COMMAND) ? "armed" : "NOT ARMED -- MCA's screen stays closed for them"));
+                line(source, Hooks.armed(Hooks.MCA_DIALOGUE) ? ChatFormatting.GRAY : ChatFormatting.YELLOW,
+                        "    MCA dialogue checked at MCA's dialogue requests: "
+                                + (Hooks.armed(Hooks.MCA_DIALOGUE) ? "armed" : "not armed -- only the screen's own gate applies"));
+            }
+            if (!adapter.decidesMcaActions()) {
+                // A native NPC's village life: whom it defends, and how, under its own adapter's options.
+                dev.otectus.mcamobcompat.combat.VillageDefender defender = adapter.villageDefender();
+                line(source, ChatFormatting.WHITE, "    village defence " + (defender == null ? "never (a civilian, defended as a villager)"
+                        : onOff(defender.enabled()) + " (within " + defender.range() + " blocks, up to " + defender.maxAlerted()
+                        + " per attack, against players " + onOff(defender.againstPlayers()) + ")")
+                        + ", nameplates " + onOff(adapter.showsNameTag()));
+            }
             adapter.bindingProblem().ifPresent(problem -> line(source, ChatFormatting.RED, "    binding: " + problem));
             NativeCharacterAdapter.TransitionSupport support = adapter.transitions();
             line(source, ChatFormatting.WHITE, "    enlist " + supported(support.enlist(), support.enlistReason())
@@ -350,6 +441,25 @@ public final class CharacterCommands {
             line(source, ChatFormatting.WHITE, "  capabilities: " + have);
             line(source, ChatFormatting.GRAY, "  not available: " + missing);
             line(source, ChatFormatting.GRAY, "  controller: " + adapter.displayName() + " (native AI and navigation)");
+            if (adapter.decidesMcaActions()) {
+                ServerPlayer viewer = source.getPlayer();
+                SocialAccess access = viewer == null ? null : adapter.socialAccess(actor, viewer);
+                line(source, ChatFormatting.WHITE, "  residency " + adapter.residency(actor).id()
+                        + (adapter.hostileRole() ? ", hostile role" : ", visitor")
+                        + (viewer == null ? "" : ", you may talk: " + (access.allowed() ? "yes"
+                        : "no (" + Component.translatable(access.reasonKey(), actor.getName()).getString() + ")")));
+                if (actor instanceof net.minecraft.world.entity.npc.WanderingTrader trader) {
+                    line(source, ChatFormatting.WHITE, "  merchant: " + trader.getOffers().size() + " offer(s), customer "
+                            + (trader.getTradingPlayer() == null ? "none" : trader.getTradingPlayer().getName().getString())
+                            + ", leaves in " + trader.getDespawnDelay() + " tick(s)"
+                            + (trader.getDespawnDelay() <= 0 ? " (no timer)" : ""));
+                    if (viewer != null) {
+                        String refusal = CharacterSettlement.refusal(viewer, actor, false);
+                        line(source, ChatFormatting.GRAY, "  settlement for you: " + (refusal.isEmpty() ? "possible"
+                                : Component.translatable(refusal, actor.getName()).getString()));
+                    }
+                }
+            }
         } else if (actor == null && !GuardProxy.isProxy(target)) {
             line(source, ChatFormatting.YELLOW, "  not a native actor or a hidden identity");
         }
@@ -366,6 +476,10 @@ public final class CharacterCommands {
                 + (entry.migratedFrom() > 0 ? ", migrated from schema " + entry.migratedFrom() : ""));
         if (entry.origin() == CharacterOrigin.ENLISTED_PERSON) {
             line(source, ChatFormatting.WHITE, "  civilian profession " + entry.civilianProfession());
+        }
+        if (entry.departure() != null) {
+            line(source, ChatFormatting.WHITE, "  departed (" + entry.departure().id() + ") at " + entry.departedAt()
+                    + (entry.hasArchive() ? ", person archived" : ", nothing archived"));
         }
         if (!entry.lastDimension().isEmpty()) {
             line(source, ChatFormatting.GRAY, "  last seen in " + entry.lastDimension() + " at "

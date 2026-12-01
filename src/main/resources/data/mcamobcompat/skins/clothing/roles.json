@@ -1,0 +1,170 @@
+[
+  {
+    "id": "mcamobcompat:skins/clothing/pillager/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:pillager",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/pillager/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:pillager",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/pillager/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:pillager",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/pillager/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:pillager",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/witch/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:witch",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/witch/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:witch",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/witch/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:witch",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/witch/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:witch",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/wandering_trader/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:wandering_trader",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/wandering_trader/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:wandering_trader",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/wandering_trader/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:wandering_trader",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/wandering_trader/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:wandering_trader",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/recruit/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:recruit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/recruit/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:recruit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/recruit/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:recruit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/recruit/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:recruit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/noble/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:noble",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/noble/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:noble",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/noble/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:noble",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/noble/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:noble",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/worker/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:worker",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/worker/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:worker",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/worker/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:worker",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/worker/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:worker",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/cook/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:cook",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/cook/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:cook",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/cook/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:cook",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/cook/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:cook",
+    "exclude": true
+  }
+]

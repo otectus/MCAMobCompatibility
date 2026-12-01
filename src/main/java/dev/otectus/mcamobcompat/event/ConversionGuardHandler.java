@@ -83,29 +83,30 @@ public final class ConversionGuardHandler {
     private ConversionGuardHandler() {
     }
 
+    /**
+     * The positional packet the client sends first, where the interaction router decides as well. A click
+     * that enlists is claimed here, at its first packet, so nothing that reads the same click from this
+     * packet acts on it too -- MCA: Crime's armed menu does, on the 1.21.1 line -- and, consumed, the click
+     * sends no second packet, which is the one Guard Villagers reads on both sides. A blocked conversion is
+     * left to the second packet, as before.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        Player player = event.getEntity();
+        if (!isConversionGesture(player, event.getTarget()) || !ModIntegrations.guardVillagers().recruitsAsGuards()) {
+            return;
+        }
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        if (!event.getLevel().isClientSide && event.getHand() == InteractionHand.MAIN_HAND) {
+            enlist(player, event.getTarget());
+        }
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-        // A hidden proxy is a guard's stand-in, not a villager to convert or recruit; clicks on it
-        // are routed by GuardBridgeHandler at HIGHEST and never arrive here uncancelled.
-        if (!McaEntities.isMcaVillager(event.getTarget()) || GuardProxy.isProxy(event.getTarget())) {
-            return;
-        }
-
         Player player = event.getEntity();
-        // Both flags: isCrouching is the pose, isShiftKeyDown the key, and they disagree while
-        // swimming or under a slab. Guard Villagers reads the pose; blocking on either is safe.
-        if (!player.isCrouching() && !player.isShiftKeyDown()) {
-            return;
-        }
-
-        // Main hand regardless of which hand raised the event, because that is what Guard Villagers
-        // reads: a right-click with an empty off-hand still converts if a sword is in the main hand.
-        ItemStack weapon = player.getMainHandItem();
-        if (weapon.isEmpty() || !weapon.is(GuardVillagersModule.CONVERTIBLE_GUARD_ITEMS)) {
-            return;
-        }
-
-        if (!ModIntegrations.guardVillagers().blocksConversion()) {
+        if (!isConversionGesture(player, event.getTarget())) {
             return;
         }
 
@@ -119,15 +120,40 @@ public final class ConversionGuardHandler {
             return;
         }
         if (recruiting) {
-            if (nativeRecruit(player, event.getTarget())) {
-                return;
-            }
-            recruit(player, event.getTarget());
+            enlist(player, event.getTarget());
             return;
         }
         player.displayClientMessage(Component.translatable("message.mcamobcompat.conversion_blocked"), true);
         McaMobCompat.debug("Blocked a guard conversion of {} by {}",
                 event.getTarget().getName().getString(), player.getName().getString());
+    }
+
+    /** Guard Villagers' conversion gesture on an MCA villager, with this mod blocking that conversion. */
+    private static boolean isConversionGesture(Player player, Entity target) {
+        // A hidden proxy is a guard's stand-in, not a villager to convert or recruit; clicks on it
+        // are routed by GuardBridgeHandler at HIGHEST and never arrive here uncancelled.
+        if (!McaEntities.isMcaVillager(target) || GuardProxy.isProxy(target)) {
+            return false;
+        }
+        // Both flags: isCrouching is the pose, isShiftKeyDown the key, and they disagree while
+        // swimming or under a slab. Guard Villagers reads the pose; blocking on either is safe.
+        if (!player.isCrouching() && !player.isShiftKeyDown()) {
+            return false;
+        }
+        // Main hand regardless of which hand raised the event, because that is what Guard Villagers
+        // reads: a right-click with an empty off-hand still converts if a sword is in the main hand.
+        ItemStack weapon = player.getMainHandItem();
+        if (weapon.isEmpty() || !weapon.is(GuardVillagersModule.CONVERTIBLE_GUARD_ITEMS)) {
+            return false;
+        }
+        return ModIntegrations.guardVillagers().blocksConversion();
+    }
+
+    /** The recruit the gesture asks for: a native guard, or else the MCA profession in place. */
+    private static void enlist(Player player, Entity target) {
+        if (!nativeRecruit(player, target)) {
+            recruit(player, target);
+        }
     }
 
     /**

@@ -4,6 +4,8 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.api.GuardGender;
 import dev.otectus.mcamobcompat.character.CharacterOrigin;
 import dev.otectus.mcamobcompat.character.CharacterState;
+import dev.otectus.mcamobcompat.character.DepartureCause;
+import dev.otectus.mcamobcompat.character.OperationKind;
 import dev.otectus.mcamobcompat.character.TransitionKind;
 import dev.otectus.mcamobcompat.character.TransitionStage;
 import net.minecraft.nbt.CompoundTag;
@@ -77,14 +79,32 @@ public class GuardIdentityData extends SavedData {
      * person's civilian life looked like, and a journal of structural transitions. A record migrated
      * from versions 1 to 3 is a {@link CharacterOrigin#MIGRATED_GUARD_BRIDGE} with its existing proxy
      * UUID as the character's UUID; nothing about its hearts, names or proxy changes.
+     *
+     * <p>Version 5 (0.3.1) makes recovery real. An enlistment's person is held as a <em>pending</em>
+     * identity until its commit -- outside the canonical index, so a transaction that never committed can
+     * never authorise a person's hiding, relinking or clicks. Each transition records the state it began
+     * from, the person it is about and the generation it began at. The store keeps durable recovery
+     * operations ({@link OperationKind}): an interrupted enlistment resolved from the entities' own stamps,
+     * a death to finish when its person loads, a transport, a quarantine and a repair, each with its
+     * evidence. Loading version 4 is additive: an enlisted record whose only enlistment never committed is
+     * demoted to a pending identity with an operation to resolve it, never promoted into a live pair.
+     *
+     * <p>Also version 5, additively (0.3.1, vanilla characters): a record can be {@link CharacterState#DEPARTED}
+     * with the {@link DepartureCause} and time its actor left, and an {@code Archive} of the person's whole
+     * MCA state when the person mattered to anybody; and {@link CharacterState#RELEASED} replaces the
+     * {@code suspended} that 0.3.0 wrote for a civilian return, which loads as {@code released}. Absent fields
+     * read as "never departed" and "no archive", so every version 4 record loads unchanged.
      */
-    public static final int SCHEMA_VERSION = 4;
+    public static final int SCHEMA_VERSION = 5;
 
     /** Adapter id every pre-0.3 record belongs to: they were all Guard Villagers bridges. */
     public static final String LEGACY_ADAPTER = McaMobCompat.MOD_ID + ":guardvillagers";
 
     /** How many settled transitions a record keeps for diagnostics; open ones are never dropped. */
     static final int JOURNAL_LIMIT = 16;
+
+    /** How many settled operations the store keeps for diagnostics; pending ones are never dropped. */
+    static final int OPERATION_HISTORY_LIMIT = 64;
 
     private static final String KEY_VERSION = "Version";
     private static final String KEY_GUARDS = "Guards";
@@ -115,6 +135,14 @@ public class GuardIdentityData extends SavedData {
     private static final String KEY_LAST_DIMENSION = "LastDimension";
     private static final String KEY_LAST_POS = "LastPos";
     private static final String KEY_LAST_TRANSITION = "LastTransition";
+    private static final String KEY_PENDING_IDENTITY = "PendingIdentity";
+    private static final String KEY_OPERATIONS = "Operations";
+    private static final String KEY_DEPARTURE = "Departure";
+    private static final String KEY_DEPARTED_AT = "DepartedAt";
+    private static final String KEY_ARCHIVE = "Archive";
+
+    /** The shape of an archived person, bumped if what an archive holds ever changes. */
+    public static final int ARCHIVE_VERSION = 1;
 
     /** A whole file from a newer schema, preserved verbatim. Non-null means read-only. */
     private CompoundTag futureData;
@@ -134,6 +162,16 @@ public class GuardIdentityData extends SavedData {
      */
     private final Map<UUID, UUID> guardByProxy = new HashMap<>();
 
+    /**
+     * Pending identity UUID to actor UUID: a person an enlistment is taking, before its commit. Consulted
+     * only to refuse a second claim on the same person; never by {@link #findByProxy}, so a pending person
+     * is nobody's identity until the commit.
+     */
+    private final Map<UUID, UUID> pendingByIdentity = new HashMap<>();
+
+    /** Durable recovery work, pending and recently settled, in creation order. */
+    private final List<Operation> operations = new ArrayList<>();
+
     /** Reads the store back. A malformed record is preserved verbatim, never thrown over. */
     public static GuardIdentityData load(CompoundTag tag) {
         GuardIdentityData data = new GuardIdentityData();
@@ -146,6 +184,7 @@ public class GuardIdentityData extends SavedData {
         }
 
         ListTag guards = tag.getList(KEY_GUARDS, Tag.TAG_COMPOUND);
+        Set<UUID> conflicts = new HashSet<>();
         for (int i = 0; i < guards.size(); i++) {
             CompoundTag raw = guards.getCompound(i);
             try {
@@ -156,7 +195,7 @@ public class GuardIdentityData extends SavedData {
                 }
                 if (data.entries.containsKey(entry.uuid())) {
                     data.rejectedRecords.add(raw.copy());
-                    data.quarantinedGuards.add(entry.uuid());
+                    conflicts.add(entry.uuid());
                     continue;
                 }
                 if (version == 2) {
@@ -174,31 +213,117 @@ public class GuardIdentityData extends SavedData {
             }
         }
 
+        if (version >= 5) {
+            ListTag stored = tag.getList(KEY_OPERATIONS, Tag.TAG_COMPOUND);
+            for (int i = 0; i < stored.size(); i++) {
+                Operation operation = Operation.load(stored.getCompound(i));
+                if (operation != null) {
+                    data.operations.add(operation);
+                }
+            }
+        }
+
+        Map<UUID, UUID> conflictingIdentity = new HashMap<>();
         for (Entry entry : data.entries.values()) {
+            if (entry.pendingIdentity != null) {
+                data.pendingByIdentity.putIfAbsent(entry.pendingIdentity, entry.uuid());
+            }
             if (entry.proxyUuid() == null) {
                 continue;
             }
             UUID previous = data.guardByProxy.putIfAbsent(entry.proxyUuid(), entry.uuid());
             if (previous != null) {
-                data.quarantinedGuards.add(previous);
-                data.quarantinedGuards.add(entry.uuid());
+                conflicts.add(previous);
+                conflicts.add(entry.uuid());
+                conflictingIdentity.put(previous, entry.proxyUuid());
+                conflictingIdentity.put(entry.uuid(), entry.proxyUuid());
             }
             // An identity that is also some record's actor is the same entity claimed twice over.
             if (data.entries.containsKey(entry.proxyUuid())) {
-                data.quarantinedGuards.add(entry.proxyUuid());
-                data.quarantinedGuards.add(entry.uuid());
+                conflicts.add(entry.proxyUuid());
+                conflicts.add(entry.uuid());
+                conflictingIdentity.put(entry.uuid(), entry.proxyUuid());
+            }
+        }
+        data.quarantinedGuards.addAll(conflicts);
+        for (Operation operation : data.operations) {
+            if (operation.kind() == OperationKind.QUARANTINE && !operation.settled()) {
+                data.quarantinedGuards.add(operation.actor());
+                if (operation.data().hasUUID("OtherActor")) {
+                    data.quarantinedGuards.add(operation.data().getUUID("OtherActor"));
+                }
             }
         }
         if (!data.quarantinedGuards.isEmpty()) {
             data.guardByProxy.values().removeIf(data.quarantinedGuards::contains);
+            // A conflict found on this load is recorded as an operation, once, so it is reported with its
+            // reason and survives a save even though the duplicate's raw record is all that names it.
+            for (UUID actor : conflicts) {
+                if (data.pendingOperation(OperationKind.QUARANTINE, actor) == null) {
+                    CompoundTag evidence = new CompoundTag();
+                    evidence.putString("Reason", "conflicting saved records");
+                    data.operations.add(new Operation(UUID.randomUUID(), OperationKind.QUARANTINE, 0L, actor,
+                            conflictingIdentity.get(actor), null, 0, "conflicting saved records", evidence));
+                }
+            }
             McaMobCompat.LOGGER.error("Conflicting saved actor or identity UUIDs; preserving {} record(s) "
                     + "without relinking or recreating them: {}", data.quarantinedGuards.size(),
                     data.quarantinedGuards);
+        }
+
+        if (version < 5) {
+            data.demoteUncommittedEnlistments();
         }
         if (version < SCHEMA_VERSION) {
             data.setDirty();
         }
         return data;
+    }
+
+    /**
+     * The version 4 migration's one judgement. Version 4 indexed an enlisted person as the record's
+     * identity before the enlistment committed, and a start-up after an interrupted enlistment settled its
+     * journal as rolled back while leaving that index in place. A record whose only enlistments never
+     * committed is therefore contradictory evidence: its person is demoted to a pending identity, out of
+     * the canonical index, and an operation resolves it from the entities' own stamps as they load. A
+     * record with no enlistment in its journal (one rebuilt from both entities' stamps) is left alone.
+     */
+    private void demoteUncommittedEnlistments() {
+        for (Entry entry : entries.values()) {
+            if (entry.origin != CharacterOrigin.ENLISTED_PERSON || entry.proxyUuid == null) {
+                continue;
+            }
+            boolean enlisted = false;
+            boolean committed = false;
+            UUID lastEnlist = null;
+            for (Transition transition : entry.journal) {
+                if (transition.kind == TransitionKind.ENLIST) {
+                    enlisted = true;
+                    lastEnlist = transition.id;
+                    committed |= transition.stage.isCommitted();
+                }
+            }
+            if (!enlisted || committed) {
+                continue;
+            }
+            UUID identity = entry.proxyUuid;
+            guardByProxy.remove(identity, entry.uuid);
+            entry.proxyUuid = null;
+            entry.pendingIdentity = identity;
+            pendingByIdentity.putIfAbsent(identity, entry.uuid);
+            if (!entry.deceased) {
+                entry.state = CharacterState.AWAITING_ACTOR;
+            }
+            if (pendingOperation(OperationKind.RESOLVE_ENLIST, entry.uuid) == null) {
+                CompoundTag evidence = new CompoundTag();
+                evidence.putString("Decision", "wait");
+                evidence.putString("Source", "schema 4 record whose enlistment never committed");
+                operations.add(new Operation(UUID.randomUUID(), OperationKind.RESOLVE_ENLIST, 0L, entry.uuid,
+                        identity, lastEnlist, entry.generation, "migrated from schema 4", evidence));
+            }
+            McaMobCompat.LOGGER.warn("Character record {} named person {} for an enlistment that never committed; "
+                    + "it is held as pending and will be resolved from the entities' own stamps.", entry.uuid, identity);
+        }
     }
 
     private void requireWritable() {
@@ -271,6 +396,10 @@ public class GuardIdentityData extends SavedData {
      * villager, already alive with its own name and personality, so the record is born seeded: the
      * stored roll must never be pushed onto a real person.
      *
+     * <p>The person is held as the record's <em>pending</em> identity until the enlistment's
+     * {@link TransitionStage#ASSOCIATION_COMMITTED} stage promotes it: an enlistment that never commits
+     * can never make anybody's person look hidden, linked or routed.
+     *
      * @throws IllegalStateException if either UUID already belongs to another record
      */
     public Entry createEnlisted(UUID actor, UUID identity, String name, GuardGender gender, String personality,
@@ -283,7 +412,8 @@ public class GuardIdentityData extends SavedData {
         if (entries.containsKey(actor) || isQuarantined(actor)) {
             throw new IllegalStateException("Actor " + actor + " already has a record");
         }
-        if (guardByProxy.containsKey(identity) || entries.containsKey(identity)) {
+        if (guardByProxy.containsKey(identity) || pendingByIdentity.containsKey(identity)
+                || entries.containsKey(identity)) {
             throw new IllegalStateException("Identity " + identity + " already belongs to a record");
         }
         Entry entry = new Entry(actor, name, gender, personality, created);
@@ -294,11 +424,56 @@ public class GuardIdentityData extends SavedData {
         entry.civilianProfession = civilianProfession == null ? "" : civilianProfession;
         entry.civilianState = civilianState == null ? new CompoundTag() : civilianState.copy();
         entry.seeded = true;
-        entry.proxyUuid = identity;
+        entry.pendingIdentity = identity;
         entries.put(actor, entry);
-        guardByProxy.put(identity, actor);
+        pendingByIdentity.put(identity, actor);
         setDirty();
         return entry;
+    }
+
+    /**
+     * Promotes the record's pending identity to its committed identity, indexed as the character's
+     * canonical UUID. Called by the commit stage of an enlistment, and by recovery that has proven a
+     * commit from both entities' stamps.
+     *
+     * @return false when there was nothing pending
+     * @throws IllegalStateException if another record already owns that identity
+     */
+    public boolean commitPendingIdentity(Entry entry) {
+        requireWritable();
+        UUID identity = entry == null ? null : entry.pendingIdentity;
+        if (identity == null) {
+            return false;
+        }
+        UUID owner = guardByProxy.get(identity);
+        if (owner != null && !owner.equals(entry.uuid())) {
+            throw new IllegalStateException("Identity " + identity + " already belongs to actor " + owner);
+        }
+        if (entry.proxyUuid != null && !entry.proxyUuid.equals(identity)) {
+            guardByProxy.remove(entry.proxyUuid, entry.uuid());
+        }
+        entry.proxyUuid = identity;
+        entry.pendingIdentity = null;
+        pendingByIdentity.remove(identity, entry.uuid());
+        guardByProxy.put(identity, entry.uuid());
+        setDirty();
+        return true;
+    }
+
+    /** Drops a record's pending identity without committing it: the enlistment rolled back. */
+    public void dropPendingIdentity(Entry entry) {
+        requireWritable();
+        if (entry != null && entry.pendingIdentity != null) {
+            pendingByIdentity.remove(entry.pendingIdentity, entry.uuid());
+            entry.pendingIdentity = null;
+            setDirty();
+        }
+    }
+
+    /** The record holding this person as a pending (uncommitted) identity, or null. */
+    public Entry findByPendingIdentity(UUID identity) {
+        UUID actor = identity == null ? null : pendingByIdentity.get(identity);
+        return actor == null ? null : entries.get(actor);
     }
 
     /** Forgets a record outright. Only for a transition rolled back before anything was committed. */
@@ -310,6 +485,9 @@ public class GuardIdentityData extends SavedData {
         entries.remove(entry.uuid());
         if (entry.proxyUuid() != null) {
             guardByProxy.remove(entry.proxyUuid(), entry.uuid());
+        }
+        if (entry.pendingIdentity != null) {
+            pendingByIdentity.remove(entry.pendingIdentity, entry.uuid());
         }
         setDirty();
     }
@@ -330,6 +508,54 @@ public class GuardIdentityData extends SavedData {
     }
 
     /**
+     * Records that the actor left the world for good without dying, and why. The association is the
+     * caller's to end; a dead record stays dead, and a record already departed keeps its first cause.
+     */
+    public void markDeparted(Entry entry, DepartureCause cause, long gameTime) {
+        requireWritable();
+        if (entry == null || entry.deceased || entry.state == CharacterState.DEPARTED || cause == null) {
+            return;
+        }
+        entry.departure = cause;
+        entry.departedAt = gameTime;
+        entry.state = CharacterState.DEPARTED;
+        setDirty();
+    }
+
+    /**
+     * Keeps a departed person's whole MCA state: the entity data MCA itself saves, with what it is and why
+     * it was kept. Written once; a second archive for the same record is refused.
+     *
+     * @return whether the archive was stored now
+     */
+    public boolean storeArchive(Entry entry, CompoundTag archive) {
+        requireWritable();
+        if (entry == null || archive == null || entry.archive != null) {
+            return false;
+        }
+        entry.archive = archive.copy();
+        setDirty();
+        return true;
+    }
+
+    /**
+     * Forgets a terminal record of a person nobody ever met: no hearts, memories, family or possessions, and
+     * nothing pending. Such a raider or passer-by can be named by nothing, so keeping it would
+     * only grow the store with every raid; a person who mattered to anybody is never forgotten this way.
+     */
+    public boolean forgetDisposable(Entry entry) {
+        requireWritable();
+        if (entry == null || entries.get(entry.uuid()) != entry || isQuarantined(entry.uuid())
+                || !entry.state.isTerminal() || entry.openTransition() != null
+                || pendingOperationFor(entry.uuid()) != null || entry.archive != null
+                || entry.hearts.values().stream().anyMatch(hearts -> hearts != 0) || !entry.pendingHearts.isEmpty()) {
+            return false;
+        }
+        remove(entry);
+        return true;
+    }
+
+    /**
      * Removes deceased entries that died at least {@code maxAgeTicks} ago, and returns how many
      * went. Living characters are never touched, whatever their age, and neither are quarantined ones.
      */
@@ -339,9 +565,13 @@ public class GuardIdentityData extends SavedData {
         Iterator<Entry> iterator = entries.values().iterator();
         while (iterator.hasNext()) {
             Entry entry = iterator.next();
-            if (!isQuarantined(entry.uuid()) && entry.deceased() && now - entry.deceasedAt() >= maxAgeTicks) {
+            if (!isQuarantined(entry.uuid()) && entry.deceased() && now - entry.deceasedAt() >= maxAgeTicks
+                    && pendingOperationFor(entry.uuid()) == null) {
                 if (entry.proxyUuid() != null) {
                     guardByProxy.remove(entry.proxyUuid());
+                }
+                if (entry.pendingIdentity != null) {
+                    pendingByIdentity.remove(entry.pendingIdentity);
                 }
                 iterator.remove();
                 removed++;
@@ -431,6 +661,203 @@ public class GuardIdentityData extends SavedData {
     }
 
     /**
+     * Links an identity only if the record has no committed identity yet, or already has exactly this
+     * one: the commit gate of a new proxy. A link another transaction made while the proxy was being added
+     * to the world -- a listener of its join -- is never overwritten.
+     *
+     * @return whether the record now names exactly this identity
+     */
+    boolean linkProxyIfAbsent(Entry entry, UUID proxy) {
+        requireWritable();
+        if (entry == null || proxy == null || isQuarantined(entry.uuid())) {
+            return false;
+        }
+        if (entry.proxyUuid != null) {
+            return entry.proxyUuid.equals(proxy);
+        }
+        UUID owner = guardByProxy.get(proxy);
+        if ((owner != null && !owner.equals(entry.uuid())) || pendingByIdentity.containsKey(proxy)) {
+            return false;
+        }
+        linkProxy(entry, proxy);
+        return true;
+    }
+
+    // ----------------------------------------------------------------------------------- quarantine
+
+    /**
+     * Quarantines a conflict found at runtime: two actors claiming one person, or two records claiming one
+     * actor. Both actors are taken out of every lookup, the disputed identity leaves the canonical index,
+     * and the conflict is recorded as an operation with its evidence, so it survives a restart and is
+     * reported by {@code characters status}. Nothing is unlinked on the entities: the evidence stays.
+     *
+     * @return whether this was new
+     */
+    public boolean quarantine(UUID actor, UUID otherActor, UUID identity, int generation, int otherGeneration,
+                              UUID tx, String reason, long time) {
+        if (isReadOnly() || actor == null) {
+            return false;
+        }
+        boolean added = quarantinedGuards.add(actor);
+        if (otherActor != null) {
+            added |= quarantinedGuards.add(otherActor);
+        }
+        guardByProxy.values().removeIf(quarantinedGuards::contains);
+        if (pendingOperation(OperationKind.QUARANTINE, actor) == null) {
+            CompoundTag evidence = new CompoundTag();
+            if (otherActor != null) {
+                evidence.putUUID("OtherActor", otherActor);
+            }
+            evidence.putInt("OtherGeneration", otherGeneration);
+            evidence.putString("Reason", reason == null ? "" : reason);
+            addOperation(OperationKind.QUARANTINE, actor, identity, tx, generation, time, reason, evidence);
+            added = true;
+        }
+        if (added) {
+            setDirty();
+        }
+        return added;
+    }
+
+    /**
+     * An operator's decision on a quarantine: this actor is released, its quarantine operations settle,
+     * and its record's identity returns to the canonical index if nobody else claims it. The other side of
+     * the conflict stays quarantined until it is released too.
+     */
+    public boolean releaseQuarantine(UUID actor, long time, String note) {
+        requireWritable();
+        if (actor == null || !quarantinedGuards.remove(actor)) {
+            return false;
+        }
+        for (Operation operation : List.copyOf(operations)) {
+            if (operation.kind() == OperationKind.QUARANTINE && !operation.settled()
+                    && (actor.equals(operation.actor()) || (operation.data().hasUUID("OtherActor")
+                    && actor.equals(operation.data().getUUID("OtherActor"))))) {
+                settleOperation(operation, note == null ? "released by an operator" : note, time);
+            }
+        }
+        Entry entry = entries.get(actor);
+        if (entry != null && entry.proxyUuid != null) {
+            guardByProxy.putIfAbsent(entry.proxyUuid, actor);
+        }
+        setDirty();
+        return true;
+    }
+
+    // ----------------------------------------------------------------------------------- operations
+
+    /** Records a new durable operation and returns it. */
+    public Operation addOperation(OperationKind kind, UUID actor, UUID identity, UUID tx, int generation, long time,
+                                  String note, CompoundTag data) {
+        requireWritable();
+        Operation operation = new Operation(UUID.randomUUID(), kind, time, actor, identity, tx, generation,
+                note, data == null ? new CompoundTag() : data.copy());
+        operations.add(operation);
+        setDirty();
+        return operation;
+    }
+
+    /** Replaces an operation's evidence and note, keeping it pending. */
+    public void updateOperation(Operation operation, CompoundTag data, String note, long time) {
+        requireWritable();
+        if (operation == null || operation.settled) {
+            return;
+        }
+        if (data != null) {
+            operation.data = data.copy();
+        }
+        if (note != null && !note.isBlank()) {
+            operation.note = note;
+        }
+        operation.updated = time;
+        setDirty();
+    }
+
+    /** Settles an operation: its work is done, or an operator closed it. Kept for diagnostics. */
+    public void settleOperation(Operation operation, String note, long time) {
+        requireWritable();
+        if (operation == null || operation.settled) {
+            return;
+        }
+        operation.settled = true;
+        operation.updated = time;
+        if (note != null && !note.isBlank()) {
+            operation.note = note;
+        }
+        int settled = 0;
+        for (Operation each : operations) {
+            if (each.settled) {
+                settled++;
+            }
+        }
+        for (Iterator<Operation> it = operations.iterator(); it.hasNext() && settled > OPERATION_HISTORY_LIMIT; ) {
+            if (it.next().settled) {
+                it.remove();
+                settled--;
+            }
+        }
+        setDirty();
+    }
+
+    /** Every operation, pending and settled, oldest first. */
+    public List<Operation> operations() {
+        return List.copyOf(operations);
+    }
+
+    /** Every pending operation, oldest first. */
+    public List<Operation> pendingOperations() {
+        List<Operation> pending = new ArrayList<>();
+        for (Operation operation : operations) {
+            if (!operation.settled) {
+                pending.add(operation);
+            }
+        }
+        return pending;
+    }
+
+    /** The pending operation of this kind naming this actor or identity, or null. */
+    public Operation pendingOperation(OperationKind kind, UUID subject) {
+        if (subject == null) {
+            return null;
+        }
+        for (Operation operation : operations) {
+            if (!operation.settled && operation.kind == kind
+                    && (subject.equals(operation.actor) || subject.equals(operation.identity))) {
+                return operation;
+            }
+        }
+        return null;
+    }
+
+    /** Any pending operation naming this actor or identity, or null. */
+    public Operation pendingOperationFor(UUID subject) {
+        if (subject == null) {
+            return null;
+        }
+        for (Operation operation : operations) {
+            if (!operation.settled && (subject.equals(operation.actor) || subject.equals(operation.identity))) {
+                return operation;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether this actor or person must not be paired, adopted or given a new identity right now: it is
+     * quarantined, or an operation still has to decide what it is.
+     */
+    public boolean blocksPairing(UUID subject) {
+        if (subject == null) {
+            return false;
+        }
+        if (isQuarantined(subject)) {
+            return true;
+        }
+        Operation resolve = pendingOperation(OperationKind.RESOLVE_ENLIST, subject);
+        return resolve != null && !"roll_forward".equals(resolve.data.getString("Decision"));
+    }
+
+    /**
      * Moves a record to a new actor: the source mod replaced the entity (a promotion), the character
      * did not change. One step, so no lookup ever sees the record under both keys or under neither.
      * Bumps the association generation, which is what tells clients and stale entities apart.
@@ -467,11 +894,12 @@ public class GuardIdentityData extends SavedData {
         }
     }
 
-    /** Moves the record to a lifecycle state. A deceased record stays deceased. */
+    /** Moves the record to a lifecycle state. A deceased record stays deceased, and a departed one departed. */
     public void setState(Entry entry, CharacterState state) {
         requireWritable();
         if (state == null || state == CharacterState.QUARANTINED || entry.state == state
-                || (entry.deceased && state != CharacterState.DECEASED)) {
+                || (entry.deceased && state != CharacterState.DECEASED)
+                || (entry.state == CharacterState.DEPARTED && !entry.deceased)) {
             return;
         }
         entry.state = state;
@@ -521,10 +949,12 @@ public class GuardIdentityData extends SavedData {
         }
         Transition transition = new Transition(UUID.randomUUID(), kind, TransitionStage.PREPARED, gameTime,
                 sourceActor, null, player, receipt == null ? new CompoundTag() : receipt.copy(), "");
+        transition.priorState = entry.deceased ? CharacterState.DECEASED : entry.state;
+        transition.identity = entry.proxyUuid != null ? entry.proxyUuid : entry.pendingIdentity;
+        transition.generation = entry.generation;
         entry.journal.add(transition);
         entry.trimJournal();
         if (!entry.deceased) {
-            entry.stateBeforeTransition = entry.state;
             entry.state = CharacterState.TRANSITIONING;
         }
         setDirty();
@@ -533,9 +963,12 @@ public class GuardIdentityData extends SavedData {
 
     /**
      * Advances a transition to {@code stage}. Moving to a terminal stage restores the record's
-     * lifecycle state from before the transition, unless {@code settledState} names a new one.
+     * lifecycle state from before the transition -- as recorded in the transition itself, so it survives a
+     * restart -- unless {@code settledState} names a new one. An enlistment reaching its commit promotes
+     * the pending identity in the same step.
      *
      * @return false when the transition is unknown or already settled
+     * @throws IllegalStateException if the commit's identity already belongs to another record
      */
     public boolean advanceTransition(Entry entry, UUID id, TransitionStage stage, UUID targetActor, long gameTime,
                               String note, CharacterState settledState) {
@@ -543,6 +976,13 @@ public class GuardIdentityData extends SavedData {
         Transition transition = entry.transition(id);
         if (transition == null || transition.stage.isTerminal() || stage == null) {
             return false;
+        }
+        if (stage.isCommitted() && transition.kind == TransitionKind.ENLIST && entry.pendingIdentity != null) {
+            commitPendingIdentity(entry);
+        }
+        if (stage == TransitionStage.ROLLED_BACK && transition.kind == TransitionKind.ENLIST
+                && entry.pendingIdentity != null) {
+            dropPendingIdentity(entry);
         }
         transition.stage = stage;
         transition.updated = gameTime;
@@ -556,13 +996,23 @@ public class GuardIdentityData extends SavedData {
             entry.lastTransition = id;
         }
         if (stage.isTerminal() && !entry.deceased) {
-            CharacterState next = settledState != null ? settledState : entry.stateBeforeTransition;
-            entry.state = next == null || next == CharacterState.TRANSITIONING ? CharacterState.ACTIVE : next;
-            entry.stateBeforeTransition = null;
+            CharacterState next = settledState != null ? settledState : transition.priorState;
+            entry.state = next == null || next == CharacterState.TRANSITIONING || next == CharacterState.DECEASED
+                    ? entry.derivedState() : next;
             entry.trimJournal();
         }
         setDirty();
         return true;
+    }
+
+    /** Records repair evidence on an open transition: what a native operation reported, verbatim. */
+    public void recordRepairEvidence(Entry entry, UUID id, CompoundTag evidence) {
+        requireWritable();
+        Transition transition = entry == null ? null : entry.transition(id);
+        if (transition != null && evidence != null) {
+            transition.evidence = evidence.copy();
+            setDirty();
+        }
     }
 
     /**
@@ -670,6 +1120,13 @@ public class GuardIdentityData extends SavedData {
             guards.add(rejected.copy());
         }
         tag.put(KEY_GUARDS, guards);
+        if (!operations.isEmpty()) {
+            ListTag stored = new ListTag();
+            for (Operation operation : operations) {
+                stored.add(operation.save());
+            }
+            tag.put(KEY_OPERATIONS, stored);
+        }
         return tag;
     }
 
@@ -686,6 +1143,14 @@ public class GuardIdentityData extends SavedData {
         private long updated;
         private UUID targetActor;
         private String note;
+        /** The record's lifecycle state when the transition began; what a settlement returns it to. */
+        private CharacterState priorState;
+        /** The person the transition is about, committed or pending, when it began. */
+        private UUID identity;
+        /** The association generation when it began. */
+        private int generation;
+        /** What a native operation reported when the transition stopped for repair; empty otherwise. */
+        private CompoundTag evidence = new CompoundTag();
 
         Transition(UUID id, TransitionKind kind, TransitionStage stage, long started, UUID sourceActor,
                    UUID targetActor, UUID player, CompoundTag receipt, String note) {
@@ -713,6 +1178,14 @@ public class GuardIdentityData extends SavedData {
                     tag.hasUUID("Player") ? tag.getUUID("Player") : null,
                     tag.getCompound("Receipt").copy(), tag.getString("Note"));
             transition.updated = tag.getLong("Updated");
+            if (tag.contains("PriorState", Tag.TAG_STRING)) {
+                transition.priorState = CharacterState.parse(tag.getString("PriorState"), null);
+            }
+            if (tag.hasUUID("Identity")) {
+                transition.identity = tag.getUUID("Identity");
+            }
+            transition.generation = tag.getInt("Generation");
+            transition.evidence = tag.getCompound("Evidence").copy();
             return transition;
         }
 
@@ -735,6 +1208,18 @@ public class GuardIdentityData extends SavedData {
             tag.put("Receipt", receipt.copy());
             if (!note.isEmpty()) {
                 tag.putString("Note", note);
+            }
+            if (priorState != null) {
+                tag.putString("PriorState", priorState.id());
+            }
+            if (identity != null) {
+                tag.putUUID("Identity", identity);
+            }
+            if (generation > 0) {
+                tag.putInt("Generation", generation);
+            }
+            if (!evidence.isEmpty()) {
+                tag.put("Evidence", evidence.copy());
             }
             return tag;
         }
@@ -779,6 +1264,147 @@ public class GuardIdentityData extends SavedData {
         public String note() {
             return note;
         }
+
+        /** The state the record had when this transition began, or null for one written before 0.3.1. */
+        public CharacterState priorState() {
+            return priorState;
+        }
+
+        /** The person this transition is about, or null for one written before 0.3.1. */
+        public UUID identity() {
+            return identity;
+        }
+
+        /** The association generation when it began; zero for one written before 0.3.1. */
+        public int generation() {
+            return generation;
+        }
+
+        /** What a native operation reported when this transition stopped for repair. A copy. */
+        public CompoundTag evidence() {
+            return evidence.copy();
+        }
+    }
+
+    /**
+     * One piece of durable recovery work: what it is about, the evidence it was opened on, and whether
+     * it is still owed. See {@link OperationKind}.
+     */
+    public static final class Operation {
+
+        private final UUID id;
+        private final OperationKind kind;
+        private final long created;
+        private final UUID actor;
+        private final UUID identity;
+        private final UUID tx;
+        private final int generation;
+        private long updated;
+        private boolean settled;
+        private String note;
+        private CompoundTag data;
+
+        Operation(UUID id, OperationKind kind, long created, UUID actor, UUID identity, UUID tx, int generation,
+                  String note, CompoundTag data) {
+            this.id = id;
+            this.kind = kind;
+            this.created = created;
+            this.updated = created;
+            this.actor = actor;
+            this.identity = identity;
+            this.tx = tx;
+            this.generation = generation;
+            this.note = note == null ? "" : note;
+            this.data = data == null ? new CompoundTag() : data;
+        }
+
+        static Operation load(CompoundTag tag) {
+            OperationKind kind = OperationKind.parse(tag.getString("Kind"));
+            if (!tag.hasUUID("Id") || kind == null) {
+                return null;
+            }
+            Operation operation = new Operation(tag.getUUID("Id"), kind, tag.getLong("Created"),
+                    tag.hasUUID("Actor") ? tag.getUUID("Actor") : null,
+                    tag.hasUUID("Identity") ? tag.getUUID("Identity") : null,
+                    tag.hasUUID("Tx") ? tag.getUUID("Tx") : null, tag.getInt("Generation"),
+                    tag.getString("Note"), tag.getCompound("Data").copy());
+            operation.updated = tag.getLong("Updated");
+            operation.settled = tag.getBoolean("Settled");
+            return operation;
+        }
+
+        CompoundTag save() {
+            CompoundTag tag = new CompoundTag();
+            tag.putUUID("Id", id);
+            tag.putString("Kind", kind.id());
+            tag.putLong("Created", created);
+            tag.putLong("Updated", updated);
+            tag.putBoolean("Settled", settled);
+            if (actor != null) {
+                tag.putUUID("Actor", actor);
+            }
+            if (identity != null) {
+                tag.putUUID("Identity", identity);
+            }
+            if (tx != null) {
+                tag.putUUID("Tx", tx);
+            }
+            tag.putInt("Generation", generation);
+            if (!note.isEmpty()) {
+                tag.putString("Note", note);
+            }
+            tag.put("Data", data.copy());
+            return tag;
+        }
+
+        public UUID id() {
+            return id;
+        }
+
+        public OperationKind kind() {
+            return kind;
+        }
+
+        public long created() {
+            return created;
+        }
+
+        public long updated() {
+            return updated;
+        }
+
+        /** Whether the work is done or an operator closed it. */
+        public boolean settled() {
+            return settled;
+        }
+
+        /** The actor this operation is about, or null. */
+        public UUID actor() {
+            return actor;
+        }
+
+        /** The person this operation is about, or null. */
+        public UUID identity() {
+            return identity;
+        }
+
+        /** The transaction it came from, or null. */
+        public UUID tx() {
+            return tx;
+        }
+
+        public int generation() {
+            return generation;
+        }
+
+        public String note() {
+            return note;
+        }
+
+        /** Its evidence and progress. A copy: change it through {@link GuardIdentityData#updateOperation}. */
+        public CompoundTag data() {
+            return data.copy();
+        }
     }
 
     /**
@@ -809,6 +1435,7 @@ public class GuardIdentityData extends SavedData {
         private boolean deceased;
         private long deceasedAt;
         private UUID proxyUuid;
+        private UUID pendingIdentity;
         private boolean seeded;
         private CompoundTag legacyV2;
 
@@ -816,7 +1443,6 @@ public class GuardIdentityData extends SavedData {
         private String actorType = "";
         private CharacterOrigin origin = CharacterOrigin.ADOPTED_ACTOR;
         private CharacterState state = CharacterState.AWAITING_IDENTITY;
-        private CharacterState stateBeforeTransition;
         private int generation = 1;
         private int appearanceRevision;
         private String civilianProfession = "";
@@ -825,6 +1451,9 @@ public class GuardIdentityData extends SavedData {
         private String lastDimension = "";
         private long lastPos;
         private UUID lastTransition;
+        private DepartureCause departure;
+        private long departedAt;
+        private CompoundTag archive;
 
         Entry(UUID uuid, String name, GuardGender gender, String personality, long created) {
             this.uuid = uuid;
@@ -872,6 +1501,9 @@ public class GuardIdentityData extends SavedData {
             // guard has no proxy yet, has never been seeded, and has migrated nobody's hearts.
             if (tag.hasUUID(KEY_PROXY)) {
                 entry.proxyUuid = tag.getUUID(KEY_PROXY);
+            }
+            if (tag.hasUUID(KEY_PENDING_IDENTITY)) {
+                entry.pendingIdentity = tag.getUUID(KEY_PENDING_IDENTITY);
             }
             entry.seeded = tag.getBoolean(KEY_SEEDED);
             ListTag migrated = tag.getList(KEY_HEARTS_MIGRATED, Tag.TAG_COMPOUND);
@@ -922,6 +1554,15 @@ public class GuardIdentityData extends SavedData {
                 // A transitioning record whose journal settled is simply in its derived state.
                 entry.state = derived;
             }
+            entry.departure = DepartureCause.parse(tag.getString(KEY_DEPARTURE));
+            entry.departedAt = tag.getLong(KEY_DEPARTED_AT);
+            if (tag.contains(KEY_ARCHIVE, Tag.TAG_COMPOUND)) {
+                entry.archive = tag.getCompound(KEY_ARCHIVE).copy();
+            }
+            if (entry.state == CharacterState.DEPARTED && entry.departure == null) {
+                // A departed record always says why; one that lost its cause says it does not know.
+                entry.departure = DepartureCause.UNEXPLAINED;
+            }
             return entry;
         }
 
@@ -958,6 +1599,9 @@ public class GuardIdentityData extends SavedData {
 
             if (proxyUuid != null) {
                 tag.putUUID(KEY_PROXY, proxyUuid);
+            }
+            if (pendingIdentity != null) {
+                tag.putUUID(KEY_PENDING_IDENTITY, pendingIdentity);
             }
             tag.putBoolean(KEY_SEEDED, seeded);
             ListTag migrated = new ListTag();
@@ -996,6 +1640,13 @@ public class GuardIdentityData extends SavedData {
                     list.add(transition.save());
                 }
                 tag.put(KEY_JOURNAL, list);
+            }
+            if (departure != null) {
+                tag.putString(KEY_DEPARTURE, departure.id());
+                tag.putLong(KEY_DEPARTED_AT, departedAt);
+            }
+            if (archive != null) {
+                tag.put(KEY_ARCHIVE, archive.copy());
             }
             return tag;
         }
@@ -1082,6 +1733,26 @@ public class GuardIdentityData extends SavedData {
             return proxyUuid;
         }
 
+        /**
+         * The person an uncommitted enlistment is taking, or null. Never the character's identity: nothing
+         * may hide, relink or route a person on the strength of this alone.
+         */
+        public UUID pendingIdentity() {
+            return pendingIdentity;
+        }
+
+        /** The state the record's facts imply, for a settlement that has no recorded prior state. */
+        CharacterState derivedState() {
+            if (deceased) {
+                return CharacterState.DECEASED;
+            }
+            if (proxyUuid != null) {
+                return CharacterState.ACTIVE;
+            }
+            return origin == CharacterOrigin.ENLISTED_PERSON ? CharacterState.AWAITING_ACTOR
+                    : CharacterState.AWAITING_IDENTITY;
+        }
+
         /** Whether the stored name and personality have been pushed onto a proxy already. */
         public boolean seeded() {
             return seeded;
@@ -1161,6 +1832,26 @@ public class GuardIdentityData extends SavedData {
         /** The last committed transition's id, or null. */
         public UUID lastTransition() {
             return lastTransition;
+        }
+
+        /** Why the actor left the world without dying, or null for one that has not. */
+        public DepartureCause departure() {
+            return departure;
+        }
+
+        /** When the actor left, in game time; zero for one that has not. */
+        public long departedAt() {
+            return departedAt;
+        }
+
+        /** The archived person, a copy, or null when nothing was archived. */
+        public CompoundTag archive() {
+            return archive == null ? null : archive.copy();
+        }
+
+        /** Whether an archive of the person is kept. */
+        public boolean hasArchive() {
+            return archive != null;
         }
 
         /** The journal, oldest first. */

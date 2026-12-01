@@ -1,6 +1,10 @@
 package dev.otectus.mcamobcompat.character;
 
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
+import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
+import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
+import dev.otectus.mcamobcompat.bridge.GuardProxy;
+import dev.otectus.mcamobcompat.hook.Hooks;
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaMemories;
@@ -9,9 +13,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,19 +25,29 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Carries MCA's Follow, Stay and Move buttons out through the actor's own mod.
+ * Carries MCA's Follow, Stay and Move buttons out through the actor's own mod, under the name of the
+ * player who actually pressed them.
  *
- * <p>MCA records an order as a movement state on the villager that received it -- the hidden
- * identity -- and the identity cannot walk. Each change of that state is read once a second and handed
- * to the actor's adapter as one {@link CharacterCommand}, with the player MCA recorded as the one to
- * follow. The adapter applies the native mod's own rules: a recruit takes orders from its owner only,
- * a guard follows only whom Guard Villagers' own follow goal accepts.
+ * <p><b>Authenticated at MCA's own command boundary.</b> MCA's network message hands each command to
+ * the villager's command handler together with the server player who sent it, and the command hook
+ * ({@code hook.mixin.McaCommandHook}) enters that handler at its head. For a bridged character's
+ * movement command the order is evaluated there, once, for that sender: the actor must be alive and
+ * loaded, in the sender's level and within reach, still paired with this person, and the native mod's
+ * own rules must accept the sender -- a recruit takes orders from its owner only. Accepted, MCA's handler
+ * then runs as usual, so MCA's state matches what the actor does; refused or unsupported, MCA's handler
+ * is skipped, MCA's state stays as it was, and the sender is told why. Every press is a new order, so the
+ * same order given again after a native one works, and a duplicate packet in the same tick is applied
+ * once. Nothing is attributed to whoever opened the screen last, to a cached follow target or to an old
+ * editor session.
  *
- * <p><b>An order is consumed once.</b> The state that was applied is remembered, and nothing is set
- * again until MCA's state changes, so a native order the owner gave afterwards -- through the native
- * mod's own screen -- is never overwritten by an old MCA state that merely persists. An order the
- * native rules refused puts MCA's own state back to Move and tells the player why, so MCA's screen
- * does not claim a soldier is following somebody it will not follow.
+ * <p><b>Without the hook</b> -- an MCA build whose handler has another shape -- orders fall back to the
+ * heartbeat, which reads MCA's movement state once a second and applies a change. Only what MCA itself
+ * attributes is used: Follow carries the player in MCA's own follow memory, set by MCA from the sender;
+ * Stay and Move carry nobody, so they are applied only by adapters whose native rules need no owner
+ * (Guard Villagers' guards) and refused, with MCA's state put back, elsewhere. Tracking starts when the
+ * association is created, so an order given before the first heartbeat is not mistaken for the
+ * baseline. A Follow whose player is offline is consumed without an order: the native mod's own policy for
+ * an absent leader stands, and the player's return never overwrites a native order given meanwhile.
  *
  * <p>The optional social pause is here too: a recruit or worker a player is talking to through MCA's
  * screen can be held still briefly, released by distance, damage, the player leaving or a time limit,
@@ -48,23 +64,19 @@ public final class CharacterCommandRouter {
      */
     private static final String KEY_APPLIED_MOVE = "mcamobcompat:applied_move";
 
-    /** The intent recorded while the player to follow is offline, so their return applies it again. */
-    private static final String FOLLOW_OFFLINE = "FOLLOW:offline";
-
     /** Longest social pause: thirty seconds. */
     private static final long PAUSE_TICKS = 600L;
 
     /** Distance at which a social pause ends, squared. */
     private static final double PAUSE_RANGE_SQR = 8.0D * 8.0D;
 
-    /**
-     * The last player to open an actor's MCA screen, by actor UUID -- only a fallback for MCA builds
-     * whose following memory cannot be read. MCA's own memory says whom it was told to follow, and
-     * merely opening another player's screen must not steal an existing follow order.
-     */
-    private static final Map<UUID, UUID> LAST_INTERACTION = new ConcurrentHashMap<>();
+    /** How far an order's sender may be from the actor: MCA's own screen is used within this. */
+    private static final double ORDER_RANGE_SQR = 16.0D * 16.0D;
 
-    /** The movement intent last applied to each actor, so it is applied once per change. */
+    /** The last order applied to each actor, by actor UUID: who, what and when, to apply a press once. */
+    private static final Map<UUID, Order> LAST_ORDER = new ConcurrentHashMap<>();
+
+    /** The movement intent the heartbeat fallback last saw applied, per actor. */
     private static final Map<UUID, String> LAST_MOVE = new ConcurrentHashMap<>();
 
     /** Actors held still while a player talks to them. */
@@ -75,45 +87,136 @@ public final class CharacterCommandRouter {
     private record Pause(UUID player, long until) {
     }
 
+    private record Order(UUID player, CharacterCommand command, long tick, long sequence) {
+    }
+
     private CharacterCommandRouter() {
     }
 
-    /** Records who opened an actor's MCA screen, and starts a social pause if the server wants one. */
-    public static void noteInteraction(Mob actor, UUID player) {
-        if (actor == null || player == null) {
-            return;
-        }
-        LAST_INTERACTION.put(actor.getUUID(), player);
-        NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
-        if (adapter != null && adapter != GuardVillagersAdapter.INSTANCE
-                && ConfigAccess.bool(McaMobCompatConfig.SERVER.socialPause, false)) {
-            PAUSES.put(actor.getUUID(), new Pause(player, actor.level().getGameTime() + PAUSE_TICKS));
-        }
+    /** Whether orders carry an authenticated sender on this installation: the command hook landed. */
+    public static boolean authenticatedOrders() {
+        return Hooks.armed(Hooks.MCA_COMMAND) && McaBinding.canReadCommandHandler();
     }
 
-    /** Holds a paused actor still for this tick, or ends the pause. */
-    public static void tickPause(Mob actor) {
-        Pause pause = PAUSES.get(actor.getUUID());
-        if (pause == null) {
-            return;
+    /** The order an MCA command string is, or null for a command that is not a movement order. */
+    static CharacterCommand movementOrder(String command) {
+        if (command == null) {
+            return null;
         }
-        MinecraftServer server = actor.getServer();
-        ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(pause.player());
-        if (player == null || player.level() != actor.level() || actor.level().getGameTime() > pause.until()
-                || actor.hurtTime > 0 || actor.getTarget() != null || player.distanceToSqr(actor) > PAUSE_RANGE_SQR) {
-            PAUSES.remove(actor.getUUID());
-            return;
+        return switch (command.trim().toLowerCase(Locale.ROOT)) {
+            case "follow" -> CharacterCommand.FOLLOW;
+            case "stay" -> CharacterCommand.STAY;
+            case "move" -> CharacterCommand.MOVE;
+            default -> null;
+        };
+    }
+
+    // ------------------------------------------------------------------------------- the command hook
+
+    /**
+     * The command hook's head: MCA's villager command handler is about to handle {@code command} from
+     * {@code player}. Answers null to let MCA handle it as always -- every command to an ordinary villager,
+     * every command that is not Follow, Stay or Move, and an order the native mod accepted -- or the value
+     * MCA's handler returns, having handled it here, when the order was refused.
+     */
+    public static Boolean onMcaCommand(Object handler, ServerPlayer player, String command) {
+        if (command == null || player == null) {
+            return null;
         }
-        actor.getNavigation().stop();
-        actor.getLookControl().setLookAt(player, 30.0F, 30.0F);
+        Entity entity = McaBinding.commandHandlerEntity(handler).orElse(null);
+        if (!(entity instanceof Villager identity) || identity.level().isClientSide || !GuardProxy.isProxy(identity)) {
+            return null;
+        }
+        Mob owner = GuardProxy.guardOf(identity);
+        NativeCharacterAdapter deciding = owner != null ? NativeCharacterAdapters.claimant(owner)
+                : CharacterActions.adapterOfIdentity(player.getServer(), identity.getUUID());
+        if (deciding != null && deciding.decidesMcaActions()) {
+            // Every MCA action of such a person is checked, not only the orders (see CharacterActions).
+            Hooks.called(Hooks.MCA_COMMAND);
+            return CharacterActions.onCommand(deciding, owner, identity, player, command);
+        }
+        if (deciding != null && owner != null && "trade".equals(command.trim().toLowerCase(Locale.ROOT))
+                && deciding.tradesNatively(owner)) {
+            // MCA's Trade on the person of an actor with a shop of its own -- a Workers merchant, a noble -- is that
+            // shop, never the person's: checked for this sender as every vanilla character's actions are.
+            Hooks.called(Hooks.MCA_COMMAND);
+            return CharacterActions.onCommand(deciding, owner, identity, player, command, McaAction.of(McaAction.Kind.NATIVE_TRADE));
+        }
+        CharacterCommand order = movementOrder(command);
+        if (order == null) {
+            return null;
+        }
+        Hooks.called(Hooks.MCA_COMMAND);
+        if (!ConfigAccess.bool(McaMobCompatConfig.SERVER.forwardMcaCommands, true)) {
+            // The server switched forwarding off: MCA's buttons are MCA's alone, as documented.
+            return null;
+        }
+        Mob actor = GuardProxy.guardOf(identity);
+        CharacterCommand.Result result = evaluate(actor, identity, player, order);
+        if (result == null) {
+            // A duplicate of an order already applied this tick: handled, and not applied again.
+            return Boolean.TRUE;
+        }
+        if (result.applied()) {
+            remember(actor, identity, intent(order, order == CharacterCommand.FOLLOW ? player.getUUID() : null));
+            if (order == CharacterCommand.FOLLOW) {
+                identity.getPersistentData().putUUID(KEY_FOLLOW_TARGET, player.getUUID());
+            } else {
+                identity.getPersistentData().remove(KEY_FOLLOW_TARGET);
+            }
+            return null;
+        }
+        tell(player, result.reasonKey(), actor == null ? identity : actor);
+        return Boolean.TRUE;
     }
 
     /**
-     * Applies a change of MCA's movement state through the adapter. Re-applied only when the intent
-     * changes, so an actor an owner commanded by hand is not fought every second.
+     * Evaluates one order from one authenticated sender against the live actor. Null for a duplicate of
+     * the order this actor last applied in this same tick from the same sender.
+     */
+    private static CharacterCommand.Result evaluate(Mob actor, Villager identity, ServerPlayer player,
+                                                    CharacterCommand order) {
+        if (actor == null || !actor.isAlive() || actor.isRemoved()) {
+            return CharacterCommand.Result.refused("message.mcamobcompat.command.actor_unavailable");
+        }
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
+        if (adapter == null || !adapter.opensMcaInteraction()) {
+            return CharacterCommand.Result.unsupported("message.mcamobcompat.command.unsupported");
+        }
+        MinecraftServer server = actor.getServer();
+        GuardIdentityData data = server == null ? null : GuardIdentityStore.get(server);
+        GuardIdentityData.Entry entry = data == null ? null : data.find(actor.getUUID());
+        if (entry == null || !identity.getUUID().equals(entry.proxyUuid()) || entry.openTransition() != null
+                || data.blocksPairing(actor.getUUID())) {
+            return CharacterCommand.Result.refused("message.mcamobcompat.command.actor_unavailable");
+        }
+        if (actor.level() != player.level() || player.distanceToSqr(actor) > ORDER_RANGE_SQR) {
+            return CharacterCommand.Result.refused("message.mcamobcompat.character.too_far");
+        }
+        long tick = actor.level().getGameTime();
+        Order last = LAST_ORDER.get(actor.getUUID());
+        if (last != null && last.tick() == tick && last.command() == order && last.player().equals(player.getUUID())) {
+            return null;
+        }
+        long sequence = SEQUENCE.incrementAndGet();
+        CharacterCommand.Result result = adapter.applyCommand(
+                new CharacterCommand.Context(CharacterCommand.Source.MCA_SCREEN, player.getUUID(), sequence), actor, order);
+        if (result.applied()) {
+            LAST_ORDER.put(actor.getUUID(), new Order(player.getUUID(), order, tick, sequence));
+        }
+        return result;
+    }
+
+    // ------------------------------------------------------------------------- the heartbeat fallback
+
+    /**
+     * The fallback for an MCA build without the command hook: applies a change of MCA's movement state
+     * through the adapter, with only the sender MCA itself recorded. With the hook armed this does nothing:
+     * every order was already evaluated at MCA's command boundary.
      */
     public static void mirrorMoveState(Mob actor, Villager identity, NativeCharacterAdapter adapter) {
-        if (adapter == null || !ConfigAccess.bool(McaMobCompatConfig.SERVER.forwardMcaCommands, true)) {
+        if (adapter == null || authenticatedOrders()
+                || !ConfigAccess.bool(McaMobCompatConfig.SERVER.forwardMcaCommands, true)) {
             return;
         }
         Optional<String> state = McaBinding.moveState(identity);
@@ -123,35 +226,18 @@ public final class CharacterCommandRouter {
         String movement = state.get();
         UUID followTarget = null;
         if ("FOLLOW".equals(movement)) {
+            // MCA sets this memory from the sender of its own Follow command: the one sender MCA records.
             followTarget = McaMemories.followTarget(identity).orElse(null);
-            if (followTarget != null) {
-                identity.getPersistentData().putUUID(KEY_FOLLOW_TARGET, followTarget);
-            } else if (identity.getPersistentData().hasUUID(KEY_FOLLOW_TARGET)) {
+            if (followTarget == null && identity.getPersistentData().hasUUID(KEY_FOLLOW_TARGET)) {
                 followTarget = identity.getPersistentData().getUUID(KEY_FOLLOW_TARGET);
-            } else {
-                followTarget = LAST_INTERACTION.get(actor.getUUID());
             }
-            if (followTarget == null || actor.getServer() == null
-                    || actor.getServer().getPlayerList().getPlayer(followTarget) == null) {
-                // Nobody to follow right now: stop following rather than follow nobody, and try again
-                // when the player is back.
-                if (!FOLLOW_OFFLINE.equals(LAST_MOVE.get(actor.getUUID()))) {
-                    adapter.applyCommand(new CharacterCommand.Context(CharacterCommand.Source.MCA_SCREEN, null,
-                            SEQUENCE.incrementAndGet()), actor, CharacterCommand.FOLLOW);
-                    remember(actor, identity, FOLLOW_OFFLINE);
-                }
-                return;
-            }
-        } else {
-            identity.getPersistentData().remove(KEY_FOLLOW_TARGET);
         }
-
-        String intent = movement + ":" + followTarget;
+        String intent = intent(order(movement), followTarget);
         String applied = LAST_MOVE.get(actor.getUUID());
         if (applied == null) {
-            // The first look since this actor loaded. The identity remembers what was last applied; one
-            // that never had anything applied starts from MCA's state as it stands. A state that merely
-            // persisted is not a new order, and the native mod's own order stands until MCA's changes.
+            // The first look since this actor loaded. The identity remembers what was last applied, and the
+            // association recorded the baseline when it was made (see rebind), so a state that merely
+            // persisted is not a new order and the native mod's own order stands until MCA's changes.
             CompoundTag data = identity.getPersistentData();
             applied = data.contains(KEY_APPLIED_MOVE) ? data.getString(KEY_APPLIED_MOVE) : intent;
             remember(actor, identity, applied);
@@ -159,23 +245,64 @@ public final class CharacterCommandRouter {
         if (intent.equals(applied)) {
             return;
         }
-        remember(actor, identity, intent);
-        CharacterCommand command = switch (movement) {
+        CharacterCommand command = order(movement);
+        if (command == CharacterCommand.FOLLOW) {
+            if (followTarget != null) {
+                identity.getPersistentData().putUUID(KEY_FOLLOW_TARGET, followTarget);
+            }
+            ServerPlayer leader = followTarget == null || actor.getServer() == null ? null
+                    : actor.getServer().getPlayerList().getPlayer(followTarget);
+            if (leader == null) {
+                // Nobody to follow right now, or nobody MCA named: consumed without an order. The native
+                // mod's own policy for an absent leader stands, and a return never overrides a newer order.
+                remember(actor, identity, intent);
+                return;
+            }
+        } else {
+            identity.getPersistentData().remove(KEY_FOLLOW_TARGET);
+        }
+        UUID sender = command == CharacterCommand.FOLLOW ? followTarget : null;
+        if (sender == null && adapter != GuardVillagersAdapter.INSTANCE) {
+            // Stay and Move carry no sender in MCA's state, and this adapter's native rules need one.
+            refuseFallback(actor, identity, applied, intent);
+            return;
+        }
+        CharacterCommand.Result result = adapter.applyCommand(
+                new CharacterCommand.Context(CharacterCommand.Source.MCA_SCREEN, sender, SEQUENCE.incrementAndGet()),
+                actor, command);
+        if (result.applied()) {
+            remember(actor, identity, intent);
+            return;
+        }
+        refuseFallback(actor, identity, applied, intent);
+        if (sender != null && actor.getServer() != null) {
+            ServerPlayer target = actor.getServer().getPlayerList().getPlayer(sender);
+            tell(target, result.reasonKey(), actor);
+        }
+    }
+
+    /** Puts MCA's state back to the order last applied, so MCA's screen tells the truth, once. */
+    private static void refuseFallback(Mob actor, Villager identity, String applied, String refused) {
+        String previous = applied.contains(":") ? applied.substring(0, applied.indexOf(':')) : applied;
+        String restore = "FOLLOW".equals(previous) ? "MOVE" : previous;
+        if (McaBinding.setMoveState(identity, restore)) {
+            remember(actor, identity, intent(order(restore), null));
+        } else {
+            // MCA's state could not be put back: remember the refused intent, so it is not re-tried every second.
+            remember(actor, identity, refused);
+        }
+    }
+
+    private static CharacterCommand order(String movement) {
+        return switch (movement) {
             case "FOLLOW" -> CharacterCommand.FOLLOW;
             case "STAY" -> CharacterCommand.STAY;
             default -> CharacterCommand.MOVE;
         };
-        UUID initiator = followTarget != null ? followTarget : LAST_INTERACTION.get(actor.getUUID());
-        CharacterCommand.Result result = adapter.applyCommand(
-                new CharacterCommand.Context(CharacterCommand.Source.MCA_SCREEN, initiator, SEQUENCE.incrementAndGet()),
-                actor, command);
-        if (result.outcome() == CharacterCommand.Outcome.REFUSED && command != CharacterCommand.MOVE) {
-            if (McaBinding.setMoveState(identity, "MOVE")) {
-                remember(actor, identity, "MOVE:null");
-                identity.getPersistentData().remove(KEY_FOLLOW_TARGET);
-            }
-            tell(actor, initiator, result.reasonKey());
-        }
+    }
+
+    private static String intent(CharacterCommand command, UUID follow) {
+        return command.name() + ":" + follow;
     }
 
     /** Applies a command from a role action, with the same native rules as MCA's buttons. */
@@ -188,19 +315,37 @@ public final class CharacterCommandRouter {
                 SEQUENCE.incrementAndGet()), actor, command);
     }
 
-    private static void tell(Mob actor, UUID player, String reasonKey) {
-        if (player == null || reasonKey == null || reasonKey.isEmpty() || actor.getServer() == null) {
+    private static void tell(ServerPlayer player, String reasonKey, Entity subject) {
+        if (player != null && reasonKey != null && !reasonKey.isEmpty()) {
+            player.displayClientMessage(Component.translatable(reasonKey,
+                    subject == null ? Component.literal("?") : subject.getName()), true);
+        }
+    }
+
+    // --------------------------------------------------------------------------------- association
+
+    /**
+     * Starts order tracking for a new association -- an enlistment, a promotion, a transport's arrival:
+     * MCA's state as it stands now is recorded as already applied, so the next change is a new order and
+     * an order given before the first heartbeat is not mistaken for the baseline.
+     */
+    public static void rebind(Villager identity) {
+        if (identity == null) {
             return;
         }
-        ServerPlayer target = actor.getServer().getPlayerList().getPlayer(player);
-        if (target != null) {
-            target.displayClientMessage(Component.translatable(reasonKey, actor.getName()), true);
+        String movement = McaBinding.moveState(identity).orElse("MOVE");
+        UUID follow = "FOLLOW".equals(movement) ? McaMemories.followTarget(identity).orElse(null) : null;
+        identity.getPersistentData().putString(KEY_APPLIED_MOVE, intent(order(movement), follow));
+        UUID actor = GuardProxy.linkedGuardUuid(identity);
+        if (actor != null) {
+            LAST_MOVE.remove(actor);
+            LAST_ORDER.remove(actor);
         }
     }
 
     /**
-     * Forgets the orders an identity carried in its last role, when it starts a new one or goes back
-     * to civilian life, so MCA's state at that moment is the starting point rather than an order.
+     * Forgets the orders an identity carried in its last role, when it goes back to civilian life, so
+     * MCA's state at that moment is the starting point rather than an order.
      */
     public static void resetOrders(Villager identity) {
         if (identity != null) {
@@ -210,22 +355,59 @@ public final class CharacterCommandRouter {
     }
 
     private static void remember(Mob actor, Villager identity, String intent) {
-        LAST_MOVE.put(actor.getUUID(), intent);
+        if (actor != null) {
+            LAST_MOVE.put(actor.getUUID(), intent);
+        }
         identity.getPersistentData().putString(KEY_APPLIED_MOVE, intent);
+    }
+
+    // --------------------------------------------------------------------------------- social pause
+
+    /** Starts a social pause, when the server wants one, for a player who opened this actor's MCA screen. */
+    public static void noteInteraction(Mob actor, UUID player) {
+        if (actor == null || player == null) {
+            return;
+        }
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
+        long ticks = adapter == null ? 0L : Math.min(PAUSE_TICKS, (long) adapter.socialPauseTicks(actor));
+        if (ticks > 0 && ConfigAccess.bool(McaMobCompatConfig.SERVER.socialPause, false)
+                && !adapter.socialPauseInterrupted(actor)) {
+            PAUSES.put(actor.getUUID(), new Pause(player, actor.level().getGameTime() + ticks));
+        }
+    }
+
+    /** Holds a paused actor still for this tick, or ends the pause. */
+    public static void tickPause(Mob actor) {
+        Pause pause = PAUSES.get(actor.getUUID());
+        if (pause == null) {
+            return;
+        }
+        MinecraftServer server = actor.getServer();
+        ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(pause.player());
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
+        if (player == null || player.level() != actor.level() || actor.level().getGameTime() > pause.until()
+                || actor.hurtTime > 0 || actor.getTarget() != null || player.distanceToSqr(actor) > PAUSE_RANGE_SQR
+                || adapter == null || adapter.socialPauseInterrupted(actor)) {
+            // Danger and the actor's own business always come first; a switched-off integration holds nobody.
+            PAUSES.remove(actor.getUUID());
+            return;
+        }
+        actor.getNavigation().stop();
+        actor.getLookControl().setLookAt(player, 30.0F, 30.0F);
     }
 
     /** Forgets an actor's transient state. */
     public static void forget(Mob actor) {
         if (actor != null) {
             UUID id = actor.getUUID();
-            LAST_INTERACTION.remove(id);
+            LAST_ORDER.remove(id);
             LAST_MOVE.remove(id);
             PAUSES.remove(id);
         }
     }
 
     public static void clear() {
-        LAST_INTERACTION.clear();
+        LAST_ORDER.clear();
         LAST_MOVE.clear();
         PAUSES.clear();
     }

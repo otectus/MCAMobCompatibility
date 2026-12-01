@@ -8,6 +8,7 @@ import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersModule;
 import dev.otectus.mcamobcompat.integration.icysbetterhorses.IcysBetterHorsesModule;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsModule;
 import dev.otectus.mcamobcompat.integration.swem.SwemModule;
+import dev.otectus.mcamobcompat.integration.vanilla.VanillaCharactersModule;
 import dev.otectus.mcamobcompat.integration.workers.WorkersModule;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
@@ -32,15 +33,31 @@ public final class ModIntegrations {
     private static final AlexsMobsModule ALEXS_MOBS = new AlexsMobsModule();
     private static final RecruitsModule RECRUITS = new RecruitsModule();
     private static final WorkersModule WORKERS = new WorkersModule();
+    private static final VanillaCharactersModule VANILLA = new VanillaCharactersModule();
+    private static final dev.otectus.mcamobcompat.integration.carryon.CarryOnModule CARRY_ON =
+            new dev.otectus.mcamobcompat.integration.carryon.CarryOnModule();
+    private static final dev.otectus.mcamobcompat.integration.mobplayeranimator.MobPlayerAnimatorModule MOB_PLAYER_ANIMATOR =
+            new dev.otectus.mcamobcompat.integration.mobplayeranimator.MobPlayerAnimatorModule();
+    private static final dev.otectus.mcamobcompat.integration.bettermobcombat.BetterMobCombatModule BETTER_MOB_COMBAT =
+            new dev.otectus.mcamobcompat.integration.bettermobcombat.BetterMobCombatModule();
+    private static final dev.otectus.mcamobcompat.integration.bettermobcombatreimagined.BetterMobCombatReimaginedModule BETTER_MOB_COMBAT_REIMAGINED =
+            new dev.otectus.mcamobcompat.integration.bettermobcombatreimagined.BetterMobCombatReimaginedModule();
+    private static final dev.otectus.mcamobcompat.integration.townstead.TownsteadModule TOWNSTEAD =
+            new dev.otectus.mcamobcompat.integration.townstead.TownsteadModule();
 
     private static final List<IntegrationModule> MODULES = List.of(GUARD_VILLAGERS, SWEM, GENETIC_ANIMALS,
-            DRAGN_LIVESTOCK, ICYS_BETTER_HORSES, ALEXS_MOBS, RECRUITS, WORKERS);
+            DRAGN_LIVESTOCK, ICYS_BETTER_HORSES, ALEXS_MOBS, RECRUITS, WORKERS, VANILLA, CARRY_ON,
+            MOB_PLAYER_ANIMATOR, BETTER_MOB_COMBAT, BETTER_MOB_COMBAT_REIMAGINED, TOWNSTEAD);
 
     private static final Map<String, IntegrationModule> BY_NAMESPACE = new HashMap<>();
 
     static {
         for (IntegrationModule module : MODULES) {
-            BY_NAMESPACE.put(module.namespace(), module);
+            // A built-in module speaks for Minecraft's own namespace, which must never be suppressed as a
+            // whole: switching off one vanilla integration is that adapter's own option, nothing more.
+            if (!module.isBuiltIn()) {
+                BY_NAMESPACE.put(module.namespace(), module);
+            }
         }
     }
 
@@ -51,7 +68,10 @@ public final class ModIntegrations {
     public static void init() {
         for (IntegrationModule module : MODULES) {
             module.detect();
-            if (!module.isPresent()) {
+            if (module.isBuiltIn()) {
+                McaMobCompat.LOGGER.info("{} is built in; each of its integrations has its own server option.",
+                        module.displayName());
+            } else if (!module.isPresent()) {
                 McaMobCompat.LOGGER.info("{} not installed; integration skipped.", module.displayName());
             } else if (!module.isEnabled()) {
                 McaMobCompat.LOGGER.info("Detected {} {}, but the integration is disabled in the config.",
@@ -59,8 +79,34 @@ public final class ModIntegrations {
             } else {
                 McaMobCompat.LOGGER.info("Detected {} {}; integration enabled.",
                         module.displayName(), module.installedVersion().orElse("(unknown version)"));
+                java.util.Set<String> audited = PlatformArtifacts.auditedVersions(module.modId());
+                if (!audited.isEmpty()
+                        && !PlatformArtifacts.auditedVersion(module.modId(), module.installedVersion().orElse(null))) {
+                    McaMobCompat.LOGGER.warn("{} {} is not an audited build (audited: {}); it is reached by member "
+                                    + "name and its bridge switches itself off if those differ.",
+                            module.displayName(), module.installedVersion().orElse("(unknown version)"),
+                            String.join(", ", new java.util.TreeSet<>(audited)));
+                }
             }
         }
+    }
+
+    /**
+     * Activates every module that was switched on since start-up and has not run its activation yet.
+     * Must run on the server thread (or during setup); a config reload schedules it there. Returns how
+     * many modules activated now.
+     */
+    public static int activatePending() {
+        int activated = 0;
+        for (IntegrationModule module : MODULES) {
+            if (module.needsActivation()) {
+                boolean ok = module.activate();
+                activated++;
+                McaMobCompat.LOGGER.info("{} integration switched on while running: {}", module.displayName(),
+                        ok ? "activated" : "failed to activate (" + module.activationProblem().orElse("?") + ")");
+            }
+        }
+        return activated;
     }
 
     /**
@@ -96,6 +142,26 @@ public final class ModIntegrations {
         return MODULES;
     }
 
+    public static dev.otectus.mcamobcompat.integration.carryon.CarryOnModule carryOn() {
+        return CARRY_ON;
+    }
+
+    public static dev.otectus.mcamobcompat.integration.mobplayeranimator.MobPlayerAnimatorModule mobPlayerAnimator() {
+        return MOB_PLAYER_ANIMATOR;
+    }
+
+    public static dev.otectus.mcamobcompat.integration.bettermobcombat.BetterMobCombatModule betterMobCombat() {
+        return BETTER_MOB_COMBAT;
+    }
+
+    public static dev.otectus.mcamobcompat.integration.bettermobcombatreimagined.BetterMobCombatReimaginedModule betterMobCombatReimagined() {
+        return BETTER_MOB_COMBAT_REIMAGINED;
+    }
+
+    public static dev.otectus.mcamobcompat.integration.townstead.TownsteadModule townstead() {
+        return TOWNSTEAD;
+    }
+
     public static GuardVillagersModule guardVillagers() {
         return GUARD_VILLAGERS;
     }
@@ -126,5 +192,10 @@ public final class ModIntegrations {
 
     public static WorkersModule workers() {
         return WORKERS;
+    }
+
+    /** Pillagers and Wandering Traders as MCA characters: built in, needing no optional mod. */
+    public static VanillaCharactersModule vanilla() {
+        return VANILLA;
     }
 }

@@ -5,6 +5,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Reads config values without letting a not-yet-loaded spec throw.
@@ -25,11 +26,25 @@ public final class ConfigAccess {
     private static final ThreadLocal<Map<ForgeConfigSpec.ConfigValue<?>, Object>> OVERRIDES =
             ThreadLocal.withInitial(IdentityHashMap::new);
 
+    /**
+     * Values pinned for every thread until unpinned: for a GameTest batch that must run with an option
+     * changed across many ticks -- an unbridged control raid -- which {@link #override} cannot give, since it
+     * covers one synchronous block on one thread. Set only by a batch's {@code @BeforeBatch} and cleared by
+     * its {@code @AfterBatch}, around a batch that runs alone. Empty in normal play, which costs one check.
+     */
+    private static final Map<ForgeConfigSpec.ConfigValue<?>, Object> PINNED = new ConcurrentHashMap<>();
+
     private ConfigAccess() {
     }
 
-    public static boolean bool(ForgeConfigSpec.BooleanValue value, boolean fallback) {
+    /** The value forced for this read, by this thread's override first, then by a pin; null for none. */
+    private static Object forced(ForgeConfigSpec.ConfigValue<?> value) {
         Object forced = OVERRIDES.get().get(value);
+        return forced != null || PINNED.isEmpty() ? forced : PINNED.get(value);
+    }
+
+    public static boolean bool(ForgeConfigSpec.BooleanValue value, boolean fallback) {
+        Object forced = forced(value);
         if (forced instanceof Boolean flag) {
             return flag;
         }
@@ -52,7 +67,7 @@ public final class ConfigAccess {
     }
 
     public static int integer(ForgeConfigSpec.IntValue value, int fallback) {
-        Object forced = OVERRIDES.get().get(value);
+        Object forced = forced(value);
         if (forced instanceof Integer number) {
             return number;
         }
@@ -65,7 +80,7 @@ public final class ConfigAccess {
     }
 
     public static <E extends Enum<E>> E enumValue(ForgeConfigSpec.EnumValue<E> value, E fallback) {
-        Object forced = OVERRIDES.get().get(value);
+        Object forced = forced(value);
         if (fallback.getDeclaringClass().isInstance(forced)) {
             return fallback.getDeclaringClass().cast(forced);
         }
@@ -94,5 +109,18 @@ public final class ConfigAccess {
                 overrides.remove(value);
             }
         }
+    }
+
+    /**
+     * Pins {@code value} to {@code replacement} on every thread until {@link #unpin}: a GameTest batch's
+     * {@code @BeforeBatch}, for a batch that runs alone. Gameplay never calls it.
+     */
+    public static <T> void pin(ForgeConfigSpec.ConfigValue<T> value, T replacement) {
+        PINNED.put(value, replacement);
+    }
+
+    /** Releases a pin; the batch's {@code @AfterBatch}, which runs however its tests ended. */
+    public static void unpin(ForgeConfigSpec.ConfigValue<?> value) {
+        PINNED.remove(value);
     }
 }

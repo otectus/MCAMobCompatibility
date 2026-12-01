@@ -1,9 +1,11 @@
 package dev.otectus.mcamobcompat.bridge;
 
+import dev.otectus.mcamobcompat.character.CharacterActions;
 import dev.otectus.mcamobcompat.character.CharacterCommandRouter;
 import dev.otectus.mcamobcompat.character.CharacterSync;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.character.Residency;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
@@ -18,8 +20,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.npc.Villager;
 
+import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -67,6 +71,16 @@ public final class GuardProxySync {
     /** The agreed value for "no target". */
     private static final int NO_TARGET = -1;
 
+    /**
+     * Persons whose effects changed, each with how many more ends of its level's tick it is hidden again at.
+     * Vanilla works out a living entity's invisibility again from its effects, in that entity's own tick and
+     * after the start of tick where the pair hides it: an effect arriving on a person, renewed, removed or
+     * running out (a raid witch's splash reaches the person beside its Pillager; an add-on's effect lands on
+     * the person by design) would leave it shown until the next tick. Two ends of tick cover a change made
+     * before the person's own tick and one made after it. Server thread only.
+     */
+    private static final Map<Villager, Integer> EFFECTS_CHANGED = new WeakHashMap<>();
+
     private GuardProxySync() {
     }
 
@@ -93,8 +107,39 @@ public final class GuardProxySync {
         ProxyEffects.logResolution();
     }
 
+    /** Notes that a person's effects changed, from the loader's effect events; see {@link #EFFECTS_CHANGED}. */
+    public static void noteEffectsChanged(LivingEntity entity) {
+        if (entity instanceof Villager person && !person.level().isClientSide && GuardProxy.isProxy(person)) {
+            EFFECTS_CHANGED.put(person, 2);
+        }
+    }
+
+    /** At the end of a level's tick: every person of that level whose effects changed is hidden again. */
+    public static void endOfLevelTick(ServerLevel level) {
+        if (EFFECTS_CHANGED.isEmpty()) {
+            return;
+        }
+        Iterator<Map.Entry<Villager, Integer>> changed = EFFECTS_CHANGED.entrySet().iterator();
+        while (changed.hasNext()) {
+            Map.Entry<Villager, Integer> entry = changed.next();
+            Villager person = entry.getKey();
+            if (person.level() != level && !person.isRemoved()) {
+                continue;
+            }
+            if (person.isAlive() && GuardProxy.isProxy(person)) {
+                person.setInvisible(true);
+            }
+            if (entry.getValue() <= 1 || person.isRemoved()) {
+                changed.remove();
+            } else {
+                entry.setValue(entry.getValue() - 1);
+            }
+        }
+    }
+
     /** Drops all transient state. Called when the server stops. */
     public static void clear() {
+        EFFECTS_CHANGED.clear();
         ProxyEffects.clear();
         CharacterCommandRouter.clear();
         CharacterSync.clear();
@@ -103,7 +148,15 @@ public final class GuardProxySync {
         LAST_TARGET.clear();
     }
 
-    /** One tick of the pair. Server side; both entities are alive, linked and in the same level. */
+    /**
+     * One tick of the pair. Server side; both entities are alive, linked and in the same level.
+     *
+     * <p>A vanilla integration switched off is <em>suspended</em>, not undone: the pair is still hidden,
+     * pinned, isolated and kept a visitor to MCA, and its bookkeeping (hearts, the client association that
+     * now says "native") continues; but nothing of MCA reaches the actor or is copied between them --
+     * no orders, targets, profession, names, effects or pauses -- until it is switched on again, when the
+     * same person resumes.
+     */
     public static void tick(ServerLevel level, Mob guard, Villager proxy) {
         // MCA's 'ride horse' order can put the proxy on a mount. It has no business riding anything,
         // and dismounting it is also what neutralises that option.
@@ -113,28 +166,61 @@ public final class GuardProxySync {
         pin(guard, proxy);
 
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(guard);
+        NativeCharacterAdapter owner = adapter != null ? adapter : NativeCharacterAdapters.claimant(guard);
+        boolean suspended = adapter == null && owner != null && owner.claimsExclusively();
+        boolean isolated = owner != null && owner.isolatesIdentity();
+        GuardProxy.isolate(proxy, owner);
         boolean mirroring = adapter != null && adapter.opensMcaInteraction();
-        mirrorTargets(guard, proxy, mirroring, adapter);
+        if (isolated) {
+            // An isolated person never holds a target: nothing of MCA may read it as attacking anybody.
+            if (proxy.getTarget() != null) {
+                proxy.setTarget(null);
+            }
+        } else {
+            mirrorTargets(guard, proxy, mirroring, adapter);
+        }
         if (mirroring && adapter.relaysNavigation()) {
             relayNavigation(guard, proxy);
         } else if (!proxy.getNavigation().isDone()) {
             // Nobody may walk an identity, and its own path must not be left to look like an order.
             proxy.getNavigation().stop();
         }
-        ProxyEffects.tick(guard, proxy, proxy.tickCount % SLOW_INTERVAL == 0);
+        if (!suspended) {
+            ProxyEffects.tick(guard, proxy, proxy.tickCount % SLOW_INTERVAL == 0);
+        }
         CharacterCommandRouter.tickPause(guard);
+        if (owner != null && owner.decidesMcaActions() && proxy.tickCount % 4 == 0) {
+            CharacterActions.closeOvertakenSession(guard, proxy, owner);
+        }
 
-        if (proxy.tickCount % HOMING_INTERVAL == 0 && !McaBinding.hasHomeVillage(proxy)) {
-            // The actor may have been made outside any village and walked into one since.
-            McaBinding.seekHome(proxy);
+        Residency residency = owner == null ? Residency.RESIDENT : owner.residency(guard);
+        if (residency.seeksHome()) {
+            if (proxy.tickCount % HOMING_INTERVAL == 0 && !McaBinding.hasHomeVillage(proxy)) {
+                // A visitor who became a resident -- a patrol's soldier, hired -- loses this mod's mark first, so
+                // MCA's residency takes a village for them again.
+                McaBinding.clearVisitorMark(proxy);
+                // The actor may have been made outside any village and walked into one since.
+                McaBinding.seekHome(proxy);
+            }
+        } else if (proxy.tickCount % SLOW_INTERVAL == 0) {
+            // A raider or a visitor stays temporary to MCA, whose residency would otherwise home it; and a home
+            // it somehow has (a world from before this mark) is given back the way MCA itself leaves one.
+            McaBinding.markVisitor(proxy, true);
+            if (McaBinding.hasHomeVillage(proxy)) {
+                McaBinding.leaveHome(proxy);
+            }
         }
 
         if (proxy.tickCount % SLOW_INTERVAL == 0) {
-            reassertProfession(guard, proxy);
+            if (!suspended) {
+                reassertProfession(guard, proxy);
+            }
             if (mirroring) {
                 CharacterCommandRouter.mirrorMoveState(guard, proxy, adapter);
             }
-            reconcileNames(guard, proxy, adapter);
+            if (!suspended) {
+                reconcileNames(guard, proxy, owner);
+            }
             GuardIdentityStore.synchronize(guard);
             CharacterSync.observe(level, guard, proxy);
             sendPairingIfChanged(guard, proxy);
@@ -260,7 +346,7 @@ public final class GuardProxySync {
         ResourceLocation current =
                 BuiltInRegistries.VILLAGER_PROFESSION.getKey(proxy.getVillagerData().getProfession());
         if (!wanted.equals(current)) {
-            GuardProxy.applyVillagerData(proxy, guard);
+            GuardProxy.applyVillagerData(proxy, guard, true);
         }
     }
 
@@ -277,17 +363,25 @@ public final class GuardProxySync {
         String proxyName = proxy.hasCustomName() ? proxy.getCustomName().getString() : "";
         String guardName = guard.hasCustomName() ? guard.getCustomName().getString() : "";
         boolean meaningful = adapter == null || adapter.meaningfulName(guard).isPresent();
+        // An adapter that keeps the person's name off the actor still takes a name tag up into MCA; it never
+        // writes MCA's name down onto the actor, so the actor's own name stays exactly what it was given.
+        boolean down = adapter == null || adapter.namesActor();
         String previous = LAST_NAME.get(guard.getUUID());
         if (previous == null) {
             GuardIdentityData.Entry entry = guard.getServer() == null ? null
                     : GuardIdentityStore.get(guard.getServer()).find(guard.getUUID());
-            previous = entry == null ? proxyName : entry.name();
+            previous = !down ? guardName : entry == null ? proxyName : entry.name();
         }
         if (meaningful && !guardName.isBlank() && !guardName.equals(previous) && !guardName.equals(proxyName)) {
             proxy.setCustomName(guard.getCustomName());
-        } else if (!proxyName.isBlank() && !proxyName.equals(guardName)) {
+        } else if (down && !proxyName.isBlank() && !proxyName.equals(guardName)) {
             GuardProxy.copyNameToGuard(guard, proxy);
         }
-        LAST_NAME.put(guard.getUUID(), proxy.hasCustomName() ? proxy.getCustomName().getString() : guardName);
+        LAST_NAME.put(guard.getUUID(), !down ? guardName
+                : proxy.hasCustomName() ? proxy.getCustomName().getString() : guardName);
+        if (down && adapter != null && adapter.showsNameTag() && guard.hasCustomName() && !guard.isCustomNameVisible()) {
+            // The adapter's nameplate option, switched on since the name was written: only ever turned on.
+            guard.setCustomNameVisible(true);
+        }
     }
 }

@@ -5,27 +5,46 @@ import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.bridge.GuardProxySync;
 import dev.otectus.mcamobcompat.character.CharacterBridge;
+import dev.otectus.mcamobcompat.character.CharacterDepartures;
 import dev.otectus.mcamobcompat.character.CharacterTransitions;
+import dev.otectus.mcamobcompat.character.CharacterTransport;
+import dev.otectus.mcamobcompat.character.EnlistContext;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
+import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.AbstractIllager;
+import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.entity.living.MobEffectEvent;
+import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * The lifecycle of a character's hidden MCA identity: creating it, keeping it with its actor, and
@@ -60,7 +79,18 @@ public final class GuardProxyHandler {
     /** Persistent-data key the orphan timer of builds before 0.2.1 left on proxies; removed on sight. */
     private static final String LEGACY_ORPHAN_KEY = McaMobCompat.MOD_ID + ":orphaned";
 
+    /** Upper bound on fresh spawns queued per level for same-tick identity creation. */
+    private static final int PENDING_LIMIT = 1024;
+
+    private static final Map<ServerLevel, Queue<Mob>> PENDING_IMMEDIATE =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
     private GuardProxyHandler() {
+    }
+
+    /** Clears pending immediate-creation queues. Called when a server stops. */
+    public static void clearPending() {
+        PENDING_IMMEDIATE.clear();
     }
 
     /**
@@ -80,9 +110,23 @@ public final class GuardProxyHandler {
             }
             return;
         }
+        NativeCharacterAdapter claimant = NativeCharacterAdapters.claimant(mob);
+        if ((claimant != null && claimant.hostileRole()) || mob instanceof AbstractIllager || mob instanceof Witch
+                || mob.getType() == EntityType.WANDERING_TRADER) {
+            // The start of a hostile/visitor actor's tick: its despawn check is over, and a trader's timer is
+            // read before its own countdown runs (see VanillaDepartures).
+            VanillaDepartures.onTickStart(mob);
+        }
+        if (claimant == null && !GuardIdentityStore.hasRecord(level.getServer(), mob.getUUID())) {
+            return;
+        }
         boolean linked = mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY);
         NativeCharacterAdapter adapter = CharacterBridge.adapterOf(mob);
         if (!linked && adapter == null) {
+            return;
+        }
+        if (mob.tickCount % CREATE_INTERVAL == 0 && CharacterDepartures.onStaleActor(mob)) {
+            // A stale copy of an actor whose end the store already recorded: removed, never adopted again.
             return;
         }
 
@@ -104,7 +148,8 @@ public final class GuardProxyHandler {
             }
             return;
         }
-        if (mob.tickCount % CREATE_INTERVAL == 0 && mob.isAlive() && adapter != null && adapter.opensMcaInteraction()) {
+        // A person is created apart from whether anyone may talk to it: a hostile Pillager has one too.
+        if (mob.tickCount % CREATE_INTERVAL == 0 && mob.isAlive() && adapter != null && adapter.createsIdentity(mob)) {
             GuardProxy.create(level, mob);
         }
     }
@@ -117,6 +162,9 @@ public final class GuardProxyHandler {
      */
     private static void tickProxy(Villager proxy) {
         if (!proxy.isAlive()) {
+            return;
+        }
+        if (proxy.tickCount % CREATE_INTERVAL == 0 && CharacterDepartures.onStalePerson(proxy)) {
             return;
         }
         GuardProxy.hide(proxy);
@@ -133,6 +181,97 @@ public final class GuardProxyHandler {
     }
 
     /**
+     * A person's effects changed. Vanilla works out its invisibility again in the person's own tick, after the
+     * start of tick that hides it, so the person is hidden again once its level has ticked: see
+     * {@link GuardProxySync#noteEffectsChanged}.
+     */
+    @SubscribeEvent
+    public static void onEffectAdded(MobEffectEvent.Added event) {
+        GuardProxySync.noteEffectsChanged(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void onEffectRemoved(MobEffectEvent.Remove event) {
+        GuardProxySync.noteEffectsChanged(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void onEffectExpired(MobEffectEvent.Expired event) {
+        GuardProxySync.noteEffectsChanged(event.getEntity());
+    }
+
+    /** The end of a level's tick: flush fresh-spawn identities and hide persons whose effects changed. */
+    @SubscribeEvent
+    public static void onLevelTickEnd(TickEvent.LevelTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel level) {
+            drainImmediate(level);
+            GuardProxySync.endOfLevelTick(level);
+        }
+    }
+
+    /**
+     * End of the whole server tick: also drains spawns queued after level ticking (e.g. spawn eggs and
+     * commands handled during player packet processing) on that very same server tick.
+     */
+    @SubscribeEvent
+    public static void onServerTickEnd(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        List<ServerLevel> levels;
+        synchronized (PENDING_IMMEDIATE) {
+            if (PENDING_IMMEDIATE.isEmpty()) {
+                return;
+            }
+            levels = new ArrayList<>(PENDING_IMMEDIATE.keySet());
+        }
+        for (ServerLevel level : levels) {
+            drainImmediate(level);
+        }
+    }
+
+    /**
+     * Fresh non-loaded spawns (spawn eggs, summons, natural/raid spawns) are queued at {@code LOWEST}
+     * once spawn-replacing mods have finalized and accepted the entity, so their MCA person exists on
+     * that same server tick without waiting two seconds.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onFreshActorJoin(EntityJoinLevelEvent event) {
+        if (event.loadedFromDisk() || !(event.getLevel() instanceof ServerLevel level)
+                || !(event.getEntity() instanceof Mob mob) || McaEntities.isMcaVillager(mob)
+                || !mob.isAlive() || mob.isRemoved()
+                || CharacterBridge.adapterOf(mob) == null
+                || mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
+                || mob.getPersistentData().getBoolean(EnlistContext.KEY_ENLISTING)) {
+            return;
+        }
+        Queue<Mob> queue = PENDING_IMMEDIATE.computeIfAbsent(level, ignored -> new ConcurrentLinkedQueue<>());
+        if (queue.size() < PENDING_LIMIT) {
+            queue.add(mob);
+        }
+    }
+
+    private static void drainImmediate(ServerLevel level) {
+        Queue<Mob> queue = PENDING_IMMEDIATE.get(level);
+        if (queue == null || queue.isEmpty()) {
+            return;
+        }
+        Mob mob;
+        while ((mob = queue.poll()) != null) {
+            if (!mob.isAlive() || mob.isRemoved() || mob.level() != level
+                    || CharacterTransitions.isLeavingForTransition(mob)
+                    || mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
+                    || mob.getPersistentData().getBoolean(EnlistContext.KEY_ENLISTING)) {
+                continue;
+            }
+            NativeCharacterAdapter adapter = CharacterBridge.adapterOf(mob);
+            if (adapter != null && adapter.createsIdentity(mob)) {
+                GuardProxy.createImmediate(level, mob);
+            }
+        }
+    }
+
+    /**
      * An actor that changed level takes its identity with it.
      *
      * <p>Moved, never recreated: a new identity would be a different villager to MCA, losing the
@@ -144,9 +283,12 @@ public final class GuardProxyHandler {
             return;
         }
         if (!(event.getEntity() instanceof Mob guard) || McaEntities.isMcaVillager(guard)
+                || (NativeCharacterAdapters.claimant(guard) == null
+                && !GuardIdentityStore.hasRecord(level.getServer(), guard.getUUID()))
                 || !guard.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)) {
             return;
         }
+        CharacterTransport.onActorPlaced(level, guard);
         Villager proxy = GuardProxy.proxyOf(guard);
         if (proxy == null || proxy.level() == level || !proxy.isAlive()) {
             return;
@@ -189,10 +331,17 @@ public final class GuardProxyHandler {
      */
     @SubscribeEvent
     public static void onLeaveLevel(EntityLeaveLevelEvent event) {
-        if (!(event.getLevel() instanceof ServerLevel) || !(event.getEntity() instanceof Mob mob)) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof Mob mob)) {
             return;
         }
         Entity.RemovalReason reason = mob.getRemovalReason();
+        if (reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
+            if (!McaEntities.isMcaVillager(mob) && (mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
+                    || CharacterBridge.isBridgedActor(mob))) {
+                CharacterTransport.onActorUnloadedWithPlayer(level, mob);
+            }
+            return;
+        }
         if (reason != Entity.RemovalReason.KILLED && reason != Entity.RemovalReason.DISCARDED) {
             return;
         }
@@ -214,13 +363,36 @@ public final class GuardProxyHandler {
         }
         if (reason == Entity.RemovalReason.KILLED) {
             GuardDamageRelayHandler.confirmRemoval(mob);
-        } else if (!CharacterTransitions.onActorDiscarded(mob)) {
+        } else if (!CharacterTransitions.onActorDiscarded(mob) && !CharacterDepartures.onActorDiscarded(mob)) {
+            // 0.2's rule, for an adapter whose actors never leave natively: the person made for it goes with it.
             Villager proxy = GuardProxy.proxyOf(mob);
             if (proxy != null) {
                 GuardProxy.discard(proxy);
             }
         }
         GuardProxySync.forget(mob);
+        VanillaDepartures.forget(mob);
+    }
+
+    /**
+     * The loader asks whether a mob may despawn from inside vanilla's despawn check, just before the mob
+     * ticks; a Pillager discarded before its tick starts was discarded by that check. Lowest, and only
+     * observed: the answer is never changed here.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDespawnCheck(MobSpawnEvent.AllowDespawn event) {
+        Mob mob = event.getEntity();
+        if (event.getResult() == Event.Result.DENY) {
+            return;
+        }
+        if (mob instanceof AbstractIllager || mob instanceof Witch || isHostileClaimant(mob)) {
+            VanillaDepartures.noteDespawnCheck(mob);
+        }
+    }
+
+    private static boolean isHostileClaimant(Mob mob) {
+        NativeCharacterAdapter claimant = NativeCharacterAdapters.claimant(mob);
+        return claimant != null && claimant.hostileRole();
     }
 
     /**
@@ -242,15 +414,34 @@ public final class GuardProxyHandler {
         }
     }
 
-    /** A mob that picked the identity picks the actor instead -- the actor is the one that fights. */
+    /**
+     * A mob that picked an identity. Never the identity itself; and never an actor that choice would invent.
+     *
+     * <ul>
+     *   <li>An <b>isolated</b> identity (a vanilla Pillager's or trader's) is never anybody's target: the
+     *       choice is cancelled. Its actor stands where it is and is picked natively, or not, on its own
+     *       merits -- a villager-hunting goal that saw a villager-shaped person must not invent a raider as
+     *       its new target.</li>
+     *   <li>Otherwise the actor is picked instead, as since 0.2 -- the actor is the one that fights -- but
+     *       only an actor the attacker would attack itself: never the attacker, never its ally, never one
+     *       its own rules refuse.</li>
+     * </ul>
+     */
     @SubscribeEvent
     public static void onChangeTarget(LivingChangeTargetEvent event) {
         LivingEntity target = event.getNewTarget();
         if (target == null || target.level().isClientSide || !GuardProxy.isProxy(target)) {
             return;
         }
-        // Null is a fine answer: no actor means nothing worth attacking stood there.
-        event.setNewTarget(GuardProxy.guardOf(target));
+        LivingEntity attacker = event.getEntity();
+        Mob actor = GuardProxy.guardOf(target);
+        NativeCharacterAdapter owner = actor == null ? null : NativeCharacterAdapters.claimant(actor);
+        if (actor == null || (owner != null && owner.isolatesIdentity()) || actor == attacker || !actor.isAlive()
+                || attacker.isAlliedTo(actor) || !attacker.canAttack(actor)) {
+            event.setCanceled(true);
+            return;
+        }
+        event.setNewTarget(actor);
     }
 
     /**

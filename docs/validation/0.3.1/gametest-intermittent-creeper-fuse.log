@@ -1,0 +1,194 @@
+[22Nov2026 16:06:39.991] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgegametestserveruserdev, --gameDir, ., --fml.forgeVersion, 47.4.10, --fml.mcVersion, 1.20.1, --fml.forgeGroup, net.minecraftforge, --fml.mcpVersion, 20230612.114412, -mixin.config=mcamobcompat.mixins.json]
+[22Nov2026 16:06:39.994] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher 10.0.9+10.0.9+main.dcd20f30 starting: java version 17.0.21.1 by Arch Linux; OS Linux arch amd64 version 6.18.60-2-cachyos-lts
+[22Nov2026 16:06:40.089] [main/INFO] [net.minecraftforge.fml.loading.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgegametestserveruserdev
+[22Nov2026 16:06:40.129] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.5 Source=union:/home/otectus/.gradle/caches/modules-2/files-2.1/org.spongepowered/mixin/0.8.5/9d1c0c3a304ae6697ecd477218fa61b850bf57fc/mixin-0.8.5.jar%23117!/ Service=ModLauncher Env=SERVER
+[22Nov2026 16:06:40.353] [main/WARN] [net.minecraftforge.fml.loading.moddiscovery.ModFileParser/LOADING]: Mod file /home/otectus/.gradle/caches/modules-2/files-2.1/net.minecraftforge/javafmllanguage/1.20.1-47.4.10/ccc533c7dd67e0983217197d7549c8b49e7ab453/javafmllanguage-1.20.1-47.4.10.jar is missing mods.toml file
+[22Nov2026 16:06:40.354] [main/WARN] [net.minecraftforge.fml.loading.moddiscovery.ModFileParser/LOADING]: Mod file /home/otectus/.gradle/caches/modules-2/files-2.1/net.minecraftforge/lowcodelanguage/1.20.1-47.4.10/e9a2879fe3612ea34b9728ec2633304a1e67d480/lowcodelanguage-1.20.1-47.4.10.jar is missing mods.toml file
+[22Nov2026 16:06:40.354] [main/WARN] [net.minecraftforge.fml.loading.moddiscovery.ModFileParser/LOADING]: Mod file /home/otectus/.gradle/caches/modules-2/files-2.1/net.minecraftforge/mclanguage/1.20.1-47.4.10/ec5cefbbc65c67302b8fac317010faab85fa14b9/mclanguage-1.20.1-47.4.10.jar is missing mods.toml file
+[22Nov2026 16:06:40.356] [main/WARN] [net.minecraftforge.fml.loading.moddiscovery.ModFileParser/LOADING]: Mod file /home/otectus/.gradle/caches/modules-2/files-2.1/net.minecraftforge/fmlcore/1.20.1-47.4.10/94dae566be650566ea9115a1414ab76bfcf5a804/fmlcore-1.20.1-47.4.10.jar is missing mods.toml file
+[22Nov2026 16:06:40.432] [main/INFO] [net.minecraftforge.fml.loading.moddiscovery.JarInJarDependencyLocator/]: No dependencies to load found. Skipping!
+[22Nov2026 16:06:41.618] [main/INFO] [mixin/]: Compatibility level set to JAVA_17
+[22Nov2026 16:06:41.637] [main/INFO] [cpw.mods.modlauncher.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgegametestserveruserdev' with arguments [--gameDir, .]
+[22Nov2026 16:06:41.929] [main/INFO] [mixin/]: Remapping refMap guardvillagers.refmap.json using /home/otectus/Projects/MCAMobCompatibility/build/createSrgToMcp/output.srg
+[22Nov2026 16:06:41.933] [main/INFO] [mixin/]: Remapping refMap architectury-forge-refmap.json using /home/otectus/Projects/MCAMobCompatibility/build/createSrgToMcp/output.srg
+[22Nov2026 16:06:41.934] [main/INFO] [mixin/]: Remapping refMap architectury-common-refmap.json using /home/otectus/Projects/MCAMobCompatibility/build/createSrgToMcp/output.srg
+[22Nov2026 16:06:46.670] [main/WARN] [mixin/]: @Final field attackTargeting:Lnet/minecraft/world/entity/ai/targeting/TargetingConditions; in guardvillagers.mixins.json:DefendVillageGoalGolemMixin should be final
+[22Nov2026 16:06:48.039] [modloading-worker-0/INFO] [net.minecraftforge.common.ForgeMod/FORGEMOD]: Forge mod loading, version 47.4.10, for MC 1.20.1 with MCP 20230612.114412
+[22Nov2026 16:06:48.039] [modloading-worker-0/INFO] [net.minecraftforge.common.MinecraftForge/FORGE]: MinecraftForge v47.4.10 Initialized
+[22Nov2026 16:06:48.043] [modloading-worker-0/WARN] [net.minecraftforge.common.ForgeConfigSpec/CORE]: Configuration file /home/otectus/Projects/MCAMobCompatibility/run-gametest/config/guardvillagers-common.toml is not correct. Correcting
+[22Nov2026 16:06:48.052] [modloading-worker-0/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: MCA: Mob Compatibility initialising (mod id 'mcamobcompat')
+[22Nov2026 16:06:48.084] [modloading-worker-0/INFO] [dev.architectury.networking.forge.NetworkManagerImpl/]: Registering C2S receiver with id architectury:sync_ids
+[22Nov2026 16:06:48.343] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.343] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.343] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.343] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.343] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.343] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.343] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.343] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 16:06:48.344] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.344] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.344] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.344] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.344] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.344] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.344] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.344] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.344] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.345] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.345] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.345] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 16:06:48.345] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.348] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.349] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 16:06:48.349] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.349] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 16:06:48.349] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 16:06:48.349] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.349] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.349] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.349] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.349] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.350] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.353] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.353] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.353] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.354] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.354] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 16:06:48.354] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.GrimReaperEntity from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 16:06:48.369] [main/WARN] [net.minecraftforge.common.ForgeConfigSpec/CORE]: Configuration file /home/otectus/Projects/MCAMobCompatibility/run-gametest/config/guardvillagers-common.toml is not correct. Correcting
+[22Nov2026 16:06:48.372] [Thread-1/WARN] [net.minecraftforge.fml.config.ConfigFileTypeHandler/CONFIG]: Configuration file /home/otectus/Projects/MCAMobCompatibility/run-gametest/config/guardvillagers-common.toml is not correct. Correcting
+[22Nov2026 16:06:48.395] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Detected Guard Villagers 1.20.1-1.6.19; integration enabled.
+[22Nov2026 16:06:48.396] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: SWEM not installed; integration skipped.
+[22Nov2026 16:06:48.396] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Genetic Animals not installed; integration skipped.
+[22Nov2026 16:06:48.396] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: DragN's Livestock Overhaul not installed; integration skipped.
+[22Nov2026 16:06:48.396] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Icy's Better Horses not installed; integration skipped.
+[22Nov2026 16:06:48.396] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Alex's Mobs not installed; integration skipped.
+[22Nov2026 16:06:48.396] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Villager Recruits not installed; integration skipped.
+[22Nov2026 16:06:48.396] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Villager Workers not installed; integration skipped.
+[22Nov2026 16:06:48.396] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Minecraft (Pillagers, Wandering Traders) is built in; each of its integrations has its own server option.
+[22Nov2026 16:06:48.420] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: MCA binding: root forge.net.mca, MCA 7.6.20+1.20.1, members [VillagerEntityMCA: ok, getVillagerBrain: ok, getCurrentJob: ok, abandonJob: ok, getPersonality: ok, setPersonality: ok, getMemories: ok, getMemoriesForPlayer: ok, getMoveState: ok, setMoveState: ok, getGenetics/getGender: ok, getHearts: ok, modHearts: ok, setHearts: ok, getResidency: ok, seekHome: ok, getHomeVillage: ok, personality shape: enum (MCA 7.6), FamilyTree rollback: ok, EntityCommandHandler.entity (command hook): ok, getClothes/setClothes (role outfits): ok, getRawScaleFactor (seat height): ok, dialogue extension: ok, getDespawnDelay/setDespawnDelay (visitors): ok, leaveHome (visitors): ok, getInteractions/stopInteracting (sessions): ok, SpecialCaseGift (commitment gifts): ok, Constraint.VILLAGE_HAS_SPACE (settlement): ok].
+[22Nov2026 16:06:48.421] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Character adapter mcamobcompat:pillagers: active
+[22Nov2026 16:06:48.421] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Character adapter mcamobcompat:wandering_traders: active
+[22Nov2026 16:06:48.421] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Character adapter mcamobcompat:guardvillagers: active
+[22Nov2026 16:06:48.422] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Hooks: [mca.editor_save: armed (2 call site(s) in forge.net.mca.network.c2s.VillagerEditorSyncRequest, run 0 time(s)), mca.villager_command: armed (1 call site(s) in forge.net.mca.entity.interaction.VillagerCommandHandler, run 0 time(s)), mca.dialogue: armed (2 call site(s) in forge.net.mca.network.c2s.InteractionDialogueInitMessage, run 0 time(s)), recruits.create_recruit: not armed (0 call site(s), run 0 time(s)), recruits.create_noble: not armed (0 call site(s), run 0 time(s)), recruits.hire_from_villager: not armed (0 call site(s), run 0 time(s))]
+[22Nov2026 16:06:48.425] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: MCA: Mob Compatibility ready. MCA villagers recognised as [mca:female_villager, mca:male_villager].
+[22Nov2026 16:06:48.504] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [forge] Starting version check at https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json
+[22Nov2026 16:06:48.826] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [forge] Found status: OUTDATED Current: 47.4.10 Target: 47.4.28
+[22Nov2026 16:06:48.827] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [guardvillagers] Starting version check at https://raw.githubusercontent.com/seymourimadeit/guardvillagers/master/update.json
+[22Nov2026 16:06:48.891] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [guardvillagers] Found status: BETA Current: 1.20.1-1.6.19 Target: 1.20-1.6.5
+[22Nov2026 16:06:49.385] [main/INFO] [com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService/]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[22Nov2026 16:06:49.446] [main/WARN] [net.minecraftforge.common.ForgeHooks/WP]: The following mods have version differences that were not resolved:
+mca (version 7.7.1-alpha.2+1.20.1 -> 7.6.20+1.20.1)
+Things may not work well.
+[22Nov2026 16:06:49.462] [main/INFO] [net.minecraftforge.registries.GameData/REGISTRIES]: Injecting existing registry data into this CLIENT instance
+[22Nov2026 16:06:49.497] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:memory_module_type: Found a missing id from the world mca:mourning_position
+[22Nov2026 16:06:49.498] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:memory_module_type: Found a missing id from the world mca:mourning_site
+[22Nov2026 16:06:49.500] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mca:villager.female.sirben
+[22Nov2026 16:06:49.500] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mca:villager.male.sirben
+[22Nov2026 16:06:49.510] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: Unidentified mapping from registry minecraft:memory_module_type
+	mca:mourning_position: 106
+	mca:mourning_site: 105
+
+[22Nov2026 16:06:49.511] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: Unidentified mapping from registry minecraft:sound_event
+	mca:villager.female.sirben: 1481
+	mca:villager.male.sirben: 1480
+
+[22Nov2026 16:06:49.511] [main/WARN] [net.minecraftforge.registries.GameData/REGISTRIES]: Forge Mod Loader detected missing registry entries.
+
+There are 4 missing entries in this save.
+If you continue the missing entries will get removed.
+A world backup will be automatically created in your saves directory.
+
+
+[22Nov2026 16:06:49.511] [main/WARN] [net.minecraftforge.registries.GameData/REGISTRIES]: Missing minecraft:sound_event:
+    mca:villager.female.sirben
+    mca:villager.male.sirben
+
+Missing minecraft:memory_module_type:
+    mca:mourning_position
+    mca:mourning_site
+
+
+[22Nov2026 16:06:49.511] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: There are unidentified mappings in this world - we are going to attempt to process anyway
+[22Nov2026 16:06:49.514] [main/WARN] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Object did not get ID it asked for. Name: mca:villager.sirben Expected: 1510 Got: 1479
+[22Nov2026 16:06:49.833] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/home/otectus/.gradle/caches/forge_gradle/minecraft_user_repo/net/minecraftforge/forge/1.20.1-47.4.10_mapped_official_1.20.1/forge-1.20.1-47.4.10_mapped_official_1.20.1.jar%23181!/assets/.mcassetsroot' uses unexpected schema
+[22Nov2026 16:06:49.833] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/home/otectus/.gradle/caches/forge_gradle/minecraft_user_repo/net/minecraftforge/forge/1.20.1-47.4.10_mapped_official_1.20.1/forge-1.20.1-47.4.10_mapped_official_1.20.1.jar%23181!/data/.mcassetsroot' uses unexpected schema
+[22Nov2026 16:06:51.147] [main/INFO] [net.minecraft.world.item.crafting.RecipeManager/]: Loaded 7 recipes
+[22Nov2026 16:06:51.203] [main/INFO] [net.minecraft.advancements.AdvancementList/]: Loaded 1493 advancements
+[22Nov2026 16:06:51.214] [main/WARN] [forge.net.mca.MCA/]: Invalid gender for clothing pool: mcamobcompat:roles
+[22Nov2026 16:06:51.550] [main/INFO] [net.minecraftforge.gametest.ForgeGameTestHooks/]: Enabled Gametest Namespaces: [mcamobcompat, mcamobcompat_vanilla]
+[22Nov2026 16:06:52.264] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Preparing start region for dimension minecraft:overworld
+[22Nov2026 16:06:53.808] [Worker-Main-5/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[22Nov2026 16:06:53.821] [Worker-Main-19/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[22Nov2026 16:06:53.831] [Worker-Main-19/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[22Nov2026 16:06:53.840] [Worker-Main-5/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[22Nov2026 16:06:54.267] [Worker-Main-15/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[22Nov2026 16:06:54.765] [Worker-Main-6/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 63%
+[22Nov2026 16:06:54.953] [Server thread/WARN] [net.minecraftforge.common.world.ForgeChunkManager/]: Found chunk loading data for mod recruits which is currently not available or active - it will be removed from the level save.
+[22Nov2026 16:06:54.954] [Server thread/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Time elapsed: 2689 ms
+[22Nov2026 16:06:54.955] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: Started game test server
+[22Nov2026 16:06:54.961] [Server thread/INFO] [net.minecraftforge.server.permission.PermissionAPI/]: Successfully initialized permission handler forge:default_handler
+[22Nov2026 16:06:55.354] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_hostile:1' (5 tests)...
+[22Nov2026 16:06:55.516] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: 55 tests are now running!
+[22Nov2026 16:06:55.517] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [                                                       ]
+[22Nov2026 16:06:55.833] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Afschin'/87, l='ServerLevel[world]', x=65.50, y=-59.00, z=5.50] died, message: 'Afschin died'
+[22Nov2026 16:06:56.147] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [_++++                                                  ]
+[22Nov2026 16:06:56.592] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [_++++                                                  ]
+[22Nov2026 16:06:56.736] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [_++++                                                  ]
+[22Nov2026 16:06:56.814] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [_++++                                                  ]
+[22Nov2026 16:06:56.886] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [_++++                                                  ]
+[22Nov2026 16:06:57.334] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'defaultBatch:1' (38 tests)...
+[22Nov2026 16:06:57.738] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Despawn enlisted MCA villager Guard (186cec17-1bce-4df9-b248-54fddce255f5) as guardvillagers:guard 6b6fb4f5-7c45-4a18-94cb-d416a33e9de2
+[22Nov2026 16:06:57.741] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: The actor of enlisted character 6b6fb4f5-7c45-4a18-94cb-d416a33e9de2 was discarded; Jobless went back to civilian life.
+[22Nov2026 16:06:57.770] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Returner enlisted MCA villager Guard (edece927-f946-47dc-9216-ebbdc221243e) as guardvillagers:guard 2cbf4b43-1c23-41cf-bbe2-e68f805f41cb
+[22Nov2026 16:06:57.773] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Returner returned Jobless (edece927-f946-47dc-9216-ebbdc221243e) to civilian life from guardvillagers:guard 2cbf4b43-1c23-41cf-bbe2-e68f805f41cb
+[22Nov2026 16:06:57.777] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Enlister enlisted MCA villager Edda (e9aceade-36a3-4088-a5c5-18c3438629a8) as guardvillagers:guard 16f755d7-5686-4bca-8b55-2b8ffc0780de
+[22Nov2026 16:06:57.780] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: The actor of enlisted character 16f755d7-5686-4bca-8b55-2b8ffc0780de was discarded; Edda went back to civilian life.
+[22Nov2026 16:06:57.947] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Recovery enlisted MCA villager Guard (c0e4504f-caec-4bff-a285-f10864ec63e4) as guardvillagers:guard 9216bd1a-770a-4061-834d-cbeb5980fefb
+[22Nov2026 16:06:57.948] [Server thread/WARN] [dev.otectus.mcamobcompat.McaMobCompat/]: Recorded the pair of actor 9216bd1a-770a-4061-834d-cbeb5980fefb and identity c0e4504f-caec-4bff-a285-f10864ec63e4 again: the entities were saved after a commit the store was not.
+[22Nov2026 16:06:57.949] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: The actor of enlisted character 9216bd1a-770a-4061-834d-cbeb5980fefb was discarded; Jobless went back to civilian life.
+[22Nov2026 16:06:57.967] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Selwyn'/164, l='ServerLevel[world]', x=25.50, y=-59.00, z=68.50] died, message: 'Selwyn was killed'
+[22Nov2026 16:06:57.967] [Server thread/INFO] [net.minecraft.world.entity.LivingEntity/]: Named entity VillagerEntityMCA['Selwyn'/164, l='ServerLevel[world]', x=25.50, y=-59.00, z=68.50] died: Selwyn was killed
+[22Nov2026 16:06:57.999] [Server thread/INFO] [net.minecraft.world.entity.LivingEntity/]: Named entity Guard['Alden'/174, l='ServerLevel[world]', x=145.50, y=-59.00, z=68.50] died: Alden died
+[22Nov2026 16:06:58.022] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Hoarder enlisted MCA villager Guard (d7101e77-c006-4539-9bf9-904457ee64ce) as guardvillagers:guard a68729ff-c23a-44f7-9e48-117154266217
+[22Nov2026 16:06:58.023] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: The actor of enlisted character a68729ff-c23a-44f7-9e48-117154266217 was discarded; Jobless went back to civilian life.
+[22Nov2026 16:06:58.027] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Alden'/175, l='ServerLevel[world]', x=145.50, y=-59.00, z=68.50] died, message: 'Alden died'
+[22Nov2026 16:06:58.027] [Server thread/INFO] [net.minecraft.world.entity.LivingEntity/]: Named entity VillagerEntityMCA['Alden'/175, l='ServerLevel[world]', x=145.50, y=-59.00, z=68.50] died: Alden died
+[22Nov2026 16:06:58.396] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [+++++++_++_+__++++++++++++++++_+_++++++_+++            ]
+[22Nov2026 16:06:58.460] [Server thread/ERROR] [net.minecraft.gametest.framework.LogTestReporter/]: aburningfusesendsevenaguardrunning failed! The guard has not moved away from a burning fuse (0.46810332)
+[22Nov2026 16:06:58.543] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++__++++++++++++++++_+X++++++_+++            ]
+[22Nov2026 16:06:58.624] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++__++++++++++++++++_+X++++++++++            ]
+[22Nov2026 16:06:58.675] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++__++++++++++++++++++X++++++++++            ]
+[22Nov2026 16:06:58.745] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++__++++++++++++++++++X++++++++++            ]
+[22Nov2026 16:06:58.834] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++__++++++++++++++++++X++++++++++            ]
+[22Nov2026 16:06:59.003] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++__++++++++++++++++++X++++++++++            ]
+[22Nov2026 16:06:59.160] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++__++++++++++++++++++X++++++++++            ]
+[22Nov2026 16:06:59.314] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++__++++++++++++++++++X++++++++++            ]
+[22Nov2026 16:06:59.438] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++_+++++++++++++++++++X++++++++++            ]
+[22Nov2026 16:06:59.506] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++_+++++++++++++++++++X++++++++++            ]
+[22Nov2026 16:06:59.735] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_quiet:1' (11 tests)...
+[22Nov2026 16:06:59.873] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Archived departed person Subhi (80e22931-5cc8-4f8d-8706-843097594d0f) of character record e6d17d45-0ad1-460e-8a4e-002a35aec8b9.
+[22Nov2026 16:06:59.891] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Neighbour settled Sawsan (8dc6b178-8122-46bd-8208-152d83296972) from minecraft:wandering_trader 0cb68f38-8835-4768-bac4-371c3e84c32e by an operator.
+[22Nov2026 16:06:59.892] [Server thread/WARN] [dev.otectus.mcamobcompat.McaMobCompat/]: Person 8dc6b178-8122-46bd-8208-152d83296972 was settled after the store was last saved; the record was rolled forward.
+[22Nov2026 16:06:59.905] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Archived departed person Bilal (ef320091-c78a-4713-b448-86c280e3593a) of character record e5df5d41-b528-4168-b2ba-a20cb295e7a0.
+[22Nov2026 16:06:59.934] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Archived departed person Haytham (ee5f1b81-2713-4efd-93d1-8816a1e0987a) of character record 54c1ebb9-5232-4c94-a2a3-72949df5c058.
+[22Nov2026 16:06:59.943] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++++++++++++++++++++++X+++++++++++++_+++++++ ]
+[22Nov2026 16:06:59.973] [Server thread/WARN] [dev.otectus.mcamobcompat.McaMobCompat/]: minecraft:wandering_trader e5df5d41-b528-4168-b2ba-a20cb295e7a0 came back after its departure was recorded (a chunk saved before the store); removed again.
+[22Nov2026 16:06:59.985] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'mcamobcompat_rebuild:1' (1 tests)...
+[22Nov2026 16:07:00.010] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++++++++++++++++++++++++++X++++++++++++++++++++++]
+[22Nov2026 16:07:00.010] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: ========= 55 GAME TESTS COMPLETE ======================
+[22Nov2026 16:07:00.011] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: 1 required tests failed :(
+[22Nov2026 16:07:00.011] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]:    - aburningfusesendsevenaguardrunning
+[22Nov2026 16:07:00.011] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: ====================================================
+[22Nov2026 16:07:00.012] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Stopping server
+[22Nov2026 16:07:00.012] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving players
+[22Nov2026 16:07:00.012] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving worlds
+[22Nov2026 16:07:00.600] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[22Nov2026 16:07:14.004] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[22Nov2026 16:07:14.005] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[22Nov2026 16:07:14.023] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[22Nov2026 16:07:14.023] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[22Nov2026 16:07:14.023] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[22Nov2026 16:07:14.023] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage: All dimensions are saved
+[22Nov2026 16:07:14.283] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: Game test server shutting down

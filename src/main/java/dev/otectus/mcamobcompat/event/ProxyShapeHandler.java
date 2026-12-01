@@ -2,7 +2,10 @@ package dev.otectus.mcamobcompat.event;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
+import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.mca.McaEntities;
+import dev.otectus.mcamobcompat.network.ProxyPairs;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraftforge.event.entity.EntityEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -20,6 +23,10 @@ import net.minecraftforge.fml.common.Mod;
  * -- piercing, potion effects, trident loyalty, knockback, attribution -- lands on the entity that
  * actually fights, with no rerouting at all.
  *
+ * <p>When the actor is being carried by a player (no actor entity stands around the proxy), the
+ * proxy's box shrinks to {@link #CARRIED_PROXY_SIZE} alongside its carrier offset, so no stray ray
+ * or close-range pick can intercept the hidden identity.
+ *
  * <p>{@link EntityEvent.Size} is the only mixin-free way to change an entity's box that survives
  * every {@code setPos}. It fires on both sides; the client knows a proxy from the explicit pairing
  * packet, which triggers a refresh on arrival. Eye height is left alone, so MCA's look-at and
@@ -29,16 +36,23 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = McaMobCompat.MOD_ID)
 public final class ProxyShapeHandler {
 
+    /** Box width and height of a hidden proxy whose actor is currently being carried via Carry On. */
+    public static final float CARRIED_PROXY_SIZE = 0.01F;
+
     private ProxyShapeHandler() {
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onSize(EntityEvent.Size event) {
         // The registry-id check first: this fires for every entity whose pose changes.
-        if (!McaEntities.isMcaVillager(event.getEntity()) || !GuardProxy.isProxy(event.getEntity())) {
+        Entity entity = event.getEntity();
+        if (!McaEntities.isMcaVillager(entity) || !GuardProxy.isProxy(entity)) {
             return;
         }
-        event.setNewSize(proxyDimensions(event.getNewSize()));
+        boolean carried = entity.level().isClientSide
+                ? ProxyPairs.isClientCarriedProxy(entity)
+                : CharacterTransport.isCarriedProxy(entity);
+        event.setNewSize(carried ? carriedDimensions(event.getNewSize()) : proxyDimensions(event.getNewSize()));
     }
 
     /**
@@ -48,5 +62,10 @@ public final class ProxyShapeHandler {
      */
     public static EntityDimensions proxyDimensions(EntityDimensions original) {
         return EntityDimensions.scalable(Math.min(GuardProxy.PROXY_WIDTH, original.width), original.height * 0.9F);
+    }
+
+    /** The minimal collision shape a proxy takes while its actor is being carried. */
+    public static EntityDimensions carriedDimensions(EntityDimensions original) {
+        return EntityDimensions.fixed(CARRIED_PROXY_SIZE, CARRIED_PROXY_SIZE);
     }
 }

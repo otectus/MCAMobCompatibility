@@ -22,30 +22,37 @@ Machine-generated map of this mod. Read this first when picking the project up.
 
 ```
 dev.otectus.mcamobcompat                             2 files
-dev.otectus.mcamobcompat.api                         5 files
-dev.otectus.mcamobcompat.api.event                   3 files
+dev.otectus.mcamobcompat.api                         6 files
+dev.otectus.mcamobcompat.api.event                   5 files
 dev.otectus.mcamobcompat.bridge                      9 files
-dev.otectus.mcamobcompat.character                   23 files
-dev.otectus.mcamobcompat.classification              6 files
-dev.otectus.mcamobcompat.client                      4 files
+dev.otectus.mcamobcompat.character                   37 files
+dev.otectus.mcamobcompat.classification              7 files
+dev.otectus.mcamobcompat.client                      9 files
+dev.otectus.mcamobcompat.combat                      3 files
 dev.otectus.mcamobcompat.command                     2 files
-dev.otectus.mcamobcompat.event                       13 files
+dev.otectus.mcamobcompat.event                       14 files
 dev.otectus.mcamobcompat.hook                        2 files
-dev.otectus.mcamobcompat.hook.mixin                  2 files
+dev.otectus.mcamobcompat.hook.mixin                  6 files
 dev.otectus.mcamobcompat.integration                 3 files
 dev.otectus.mcamobcompat.integration.alexsmobs       1 file
+dev.otectus.mcamobcompat.integration.bettermobcombat 2 files
+dev.otectus.mcamobcompat.integration.bettermobcombatreimagined 1 file
+dev.otectus.mcamobcompat.integration.carryon         2 files
 dev.otectus.mcamobcompat.integration.dragnlivestock  1 file
 dev.otectus.mcamobcompat.integration.geneticanimals  1 file
 dev.otectus.mcamobcompat.integration.guardvillagers  5 files
 dev.otectus.mcamobcompat.integration.icysbetterhorses 2 files
-dev.otectus.mcamobcompat.integration.recruits        4 files
+dev.otectus.mcamobcompat.integration.mobplayeranimator 1 file
+dev.otectus.mcamobcompat.integration.recruits        5 files
 dev.otectus.mcamobcompat.integration.swem            1 file
+dev.otectus.mcamobcompat.integration.townstead       1 file
+dev.otectus.mcamobcompat.integration.vanilla         8 files
 dev.otectus.mcamobcompat.integration.workers         4 files
 dev.otectus.mcamobcompat.mca                         3 files
 dev.otectus.mcamobcompat.mount                       4 files
 dev.otectus.mcamobcompat.network                     1 file
 dev.otectus.mcamobcompat.threat                      3 files
-dev.otectus.mcamobcompat.util                        2 files
+dev.otectus.mcamobcompat.util                        4 files
 ```
 
 ## Registered content (0 entries)
@@ -79,11 +86,16 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 
 
+
+
+
 ## Current focus
 
-0.3.0, native characters, is implemented, documented and validated on this Forge 1.20.1 build and on
-the NeoForge 1.21.1 build (`../1.21.1 Ports/MCAMobCompatibility_1.21.1`), which are one mod held
-together by `scripts/parity.py`. This build is on `main` and the NeoForge build on `neoforge/1.21.1`.
+0.3.1, vanilla Pillagers and Wandering Traders as MCA characters, and Villager Recruits and Villager
+Workers brought to Guard Villagers' parity (the matrix in `docs/NATIVE_CHARACTER_COMPATIBILITY.md`), is
+implemented, documented and validated on this Forge 1.20.1 build and on the NeoForge 1.21.1 build
+(`../1.21.1 Ports/MCAMobCompatibility_1.21.1`), which are one mod held together by `scripts/parity.py`.
+`mod_version` is still 0.3.0: the version is bumped at release, by decision, never as a side effect. This build is on `main` and the NeoForge build on `neoforge/1.21.1`.
 `docs/VALIDATION.md` records what was run; `docs/NATIVE_CHARACTER_COMPATIBILITY.md` is the design and
 capability record, `docs/PLAYER_GUIDE.md` the player guide.
 
@@ -95,6 +107,13 @@ capability record, `docs/PLAYER_GUIDE.md` the player guide.
 - [x] 0.3.0: Guard Villagers, Villager Recruits and Villager Workers as MCA characters (adapters,
       MCA appearance, MCA's editor, enlistment and civilian return, promotions, schema 4, protocol 2,
       optional hooks); Recruits and Workers unavailable on NeoForge 1.21.1 (no upstream build)
+- [x] 0.3.1: vanilla Pillagers (hostile, isolated) and Wandering Traders (visitors who can settle) as
+      MCA characters, built in; departures and archives, schema 5, protocol 3, the `mca.dialogue` and
+      `mca.dialogue_answers` hooks
+- [x] 0.3.1: Villager Recruits and Workers at Guard Villagers' parity: village defence through each
+      adapter, Crime's restraint and add-on targets per adapter, friendly fire and nameplates as options,
+      patrol members as visitors and their despawns as departures, shops, `CharacterInteractEvent` and
+      `CharacterIdentityCreatedEvent`; Workers 2.1.0; Recruits available on NeoForge 1.21.1
 - [ ] Next: MCA farmer/livestock chores on modded animals
 - [ ] SWEM steering, only if SWEM adopts `docs/UPSTREAM.md`
 
@@ -104,9 +123,9 @@ capability record, `docs/PLAYER_GUIDE.md` the player guide.
   through a real hidden `mca:*_villager` proxy; an imitation screen was built once and rejected.
 - **No access transformers, no optional-mod class names, and Mixin only for optional hooks.** (The
   generated table's "Mixins: no" means no MixinGradle plugin: the hooks are string-targeted and need
-  no refmap, so the build applies no Mixin tooling.) Five
+  no refmap, so the build applies no Mixin tooling.) Seven
   exact classes may hold foreign dotted names: `mca/McaBinding`, `integration/recruits/RecruitsBinding`,
-  `integration/workers/WorkersBinding` and the two hooks in `hook/mixin`. Every hook is string-targeted,
+  `integration/workers/WorkersBinding` and the four hooks in `hook/mixin`. Every hook is string-targeted,
   `require = 0`, counted at start, and refused safely when it did not land. Guard Villagers and Icy's are
   reached by their own member names.
 - **The native mod owns the body.** Combat, work, hiring, payment, promotion, screens, hitbox and stats
@@ -115,6 +134,18 @@ capability record, `docs/PLAYER_GUIDE.md` the player guide.
   never re-rolls, refunds or restores inventories by guessing.
 - **An MCA order is applied once per change**, and the order last applied is remembered on the person.
 - **Nothing deletes a proxy on a timer.** An unloaded partner looks the same as a missing one.
+- **Vanilla characters claim their exact type, first and for good.** The Pillager and trader adapters
+  are asked before the `guard` tag and keep the claim while switched off, so a datapack can never turn
+  a Pillager into a guard and a suspended one is plain vanilla.
+- **A vanilla character's person is isolated.** It is never a target and holds none; a mob's choice of
+  it is cancelled, never redirected to the actor, so no person changes what a raid or a hunter does.
+- **A visitor's actions are decided at MCA's own boundaries.** Every MCA command and dialogue request
+  for a vanilla person is checked on the server for its sender; without MCA's command hook, MCA's
+  screen stays closed for them rather than open and unchecked.
+- **MCA's own answers are admitted, never imitated.** MCA's "stay" is offered to a visiting trader by
+  adding MCA's own answer to MCA's own list (`mca.dialogue_answers`); MCA decides it.
+- **A departure is read from evidence when the actor leaves**, never guessed later: a person somebody
+  knew is archived, a person nobody met leaves no trace.
 - **Guard death is relayed only once confirmed** at the end of the server tick (totems, late cancels).
 - **The client learns proxies from the `proxy_pair` channel**, never from entity flags.
 - **Mounts a villager cannot steer are refused**, not faked: SWEM's horse takes orders only from a
@@ -137,3 +168,28 @@ capability record, `docs/PLAYER_GUIDE.md` the player guide.
   a crouching click with nothing.
 - Guard Villagers' own guards do not attack creepers, because their `MobBlackList` names creepers
   by default; this mod does not edit that list.
+- MCA writes a villager's first memory of a player into the default tag every memory-less villager
+  shares, so zero-hearts entries leak between villagers; knowing somebody is therefore judged from
+  non-zero hearts only. MCA's interaction, dialogue and editor requests do not check their sender.
+  Both are in `docs/UPSTREAM.md`.
+- A long-lived `run-gametest/world`, reused by runs with other mod sets, left a vanilla-suite test
+  chunk that never became entity-ticking (its traders never ticked), failing three `-PmcaOnly` tests.
+  GameTests are reliable on a fresh world; the old one is kept as `run-gametest/world.persisted-20261122`.
+  It happened again on 2026-11-27 (`killingTheProxyReleasesTheLink`, whose proxy never ticked in 300
+  ticks, twice); that world is kept as `run-gametest/world.persisted-20261127`.
+- `aBurningFuseSendsEvenAGuardRunning` stays intermittent (cause not found; no proxy involved).
+- `aRecruitProfessionNeverConvertsAnMcaVillager` and `tippedArrowsKeepNativePotionEffects` checked at a
+  fixed tick and failed in some runs because their own entity never ticked: its chunk was not entity-ticking
+  yet. The test world keeps every chunk a test has forced, and they all load again while the first batches
+  run. Since the 0.3.1 parity work they, and `killingTheProxyReleasesTheLink`, wait for their entity to
+  tick, with the same checks; their failure messages say whether it ever did.
+- MCA: Crime 0.8.0 counts a Pillager's hidden person as a witness to a crime it can see (optional
+  GameTest `aRaidersHiddenPersonIsNoWitnessToMcaCrime`, on both loaders). The fix belongs in Crime's
+  witness filter; no sibling reads `MobCompatibilityAPI.characterInfo`.
+- MCA 7.7 logs `Invalid skin list mcamobcompat:neutral, expected an array` once at load: the role outfits
+  ship in both MCA lines' clothing formats, and each line skips the other's file.
+- The GameTest world is a normal world with its tests underground and natural spawning on, and this
+  server ticks only each test's own 5 x 5 forced chunks (its simulation distance is 0). A raid test builds
+  its village on the surface above, where vanilla spawns the waves, and keeps the land around it ticking
+  as a player standing there would; the resident test runs at Peaceful, so no monster frightens its
+  villager; the settle test first removes any MCA village an earlier run left around its house.

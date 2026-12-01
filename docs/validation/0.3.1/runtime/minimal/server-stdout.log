@@ -1,0 +1,229 @@
+2026-11-23 04:33:23,449 main WARN Advanced terminal features are not available in this environment
+[04:33:23] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgeserver, --fml.forgeVersion, 47.4.10, --fml.mcVersion, 1.20.1, --fml.forgeGroup, net.minecraftforge, --fml.mcpVersion, 20230612.114412, nogui]
+[04:33:23] [main/INFO] [cp.mo.mo.Launcher/MODLAUNCHER]: ModLauncher 10.0.9+10.0.9+main.dcd20f30 starting: java version 17.0.21.1 by Arch Linux; OS Linux arch amd64 version 6.18.60-2-cachyos-lts
+[04:33:23] [main/WARN] [ne.mi.fm.lo.FMLConfig/CORE]: Configuration file /home/otectus/.cache/mcamobcompat-runtime/forge/server/config/fml.toml is not correct. Correcting
+[04:33:23] [main/INFO] [ne.mi.fm.lo.FMLConfig/CORE]: Incorrect key [earlyWindowSkipGLVersions] was corrected from null to []
+[04:33:23] [main/INFO] [ne.mi.fm.lo.FMLConfig/CORE]: Incorrect key [earlyWindowLogHelpMessage] was corrected from null to true
+[04:33:23] [main/INFO] [ne.mi.fm.lo.FMLConfig/CORE]: Incorrect key [earlyWindowSquir] was corrected from null to false
+[04:33:23] [main/INFO] [ne.mi.fm.lo.FMLConfig/CORE]: Incorrect key [earlyWindowShowCPU] was corrected from null to false
+[04:33:23] [main/INFO] [ne.mi.fm.lo.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgeserver
+[04:33:23] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.5 Source=union:/home/otectus/.cache/mcamobcompat-runtime/forge/server/libraries/org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar%2365!/ Service=ModLauncher Env=SERVER
+[04:33:24] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file /home/otectus/.cache/mcamobcompat-runtime/forge/server/libraries/net/minecraftforge/fmlcore/1.20.1-47.4.10/fmlcore-1.20.1-47.4.10.jar is missing mods.toml file
+[04:33:24] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file /home/otectus/.cache/mcamobcompat-runtime/forge/server/libraries/net/minecraftforge/javafmllanguage/1.20.1-47.4.10/javafmllanguage-1.20.1-47.4.10.jar is missing mods.toml file
+[04:33:24] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file /home/otectus/.cache/mcamobcompat-runtime/forge/server/libraries/net/minecraftforge/lowcodelanguage/1.20.1-47.4.10/lowcodelanguage-1.20.1-47.4.10.jar is missing mods.toml file
+[04:33:24] [main/WARN] [ne.mi.fm.lo.mo.ModFileParser/LOADING]: Mod file /home/otectus/.cache/mcamobcompat-runtime/forge/server/libraries/net/minecraftforge/mclanguage/1.20.1-47.4.10/mclanguage-1.20.1-47.4.10.jar is missing mods.toml file
+[04:33:24] [main/INFO] [ne.mi.fm.lo.mo.JarInJarDependencyLocator/]: No dependencies to load found. Skipping!
+[04:33:25] [main/INFO] [mixin/]: Compatibility level set to JAVA_17
+[04:33:25] [main/INFO] [cp.mo.mo.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgeserver' with arguments [nogui]
+[04:33:30] [modloading-worker-0/INFO] [ne.mi.co.ForgeMod/FORGEMOD]: Forge mod loading, version 47.4.10, for MC 1.20.1 with MCP 20230612.114412
+[04:33:30] [modloading-worker-0/INFO] [ne.mi.co.MinecraftForge/FORGE]: MinecraftForge v47.4.10 Initialized
+[04:33:30] [modloading-worker-0/INFO] [de.ot.mc.McaMobCompat/]: MCA: Mob Compatibility initialising (mod id 'mcamobcompat')
+[04:33:30] [modloading-worker-0/INFO] [de.ar.ne.fo.NetworkManagerImpl/]: Registering C2S receiver with id architectury:sync_ids
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[04:33:30] [main/WARN] [minecraft/SynchedEntityData]: defineId called for: class forge.net.mca.entity.GrimReaperEntity from class forge.net.mca.util.network.datasync.CEnumParameter
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Configuration file /home/otectus/.cache/mcamobcompat-runtime/forge/server/config/mcamobcompat-common.toml is not correct. Correcting
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key general was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key general.debugLogging was corrected from null to its default, false. 
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key modules was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key modules.guardVillagers was corrected from null to its default, true. 
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key modules.swem was corrected from null to its default, true. 
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key modules.geneticAnimals was corrected from null to its default, true. 
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key modules.dragnLivestock was corrected from null to its default, true. 
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key modules.icysBetterHorses was corrected from null to its default, true. 
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key modules.alexsMobs was corrected from null to its default, true. 
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key modules.recruits was corrected from null to its default, true. 
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key modules.workers was corrected from null to its default, true. 
+[04:33:30] [main/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key modules.carryOn was corrected from null to its default, true. 
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: Guard Villagers not installed; integration skipped.
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: SWEM not installed; integration skipped.
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: Genetic Animals not installed; integration skipped.
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: DragN's Livestock Overhaul not installed; integration skipped.
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: Icy's Better Horses not installed; integration skipped.
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: Alex's Mobs not installed; integration skipped.
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: Villager Recruits not installed; integration skipped.
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: Villager Workers not installed; integration skipped.
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: Minecraft (Pillagers, Wandering Traders) is built in; each of its integrations has its own server option.
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: MCA binding: root forge.net.mca, MCA 7.6.20+1.20.1, members [VillagerEntityMCA: ok, getVillagerBrain: ok, getCurrentJob: ok, abandonJob: ok, getPersonality: ok, setPersonality: ok, getMemories: ok, getMemoriesForPlayer: ok, getMoveState: ok, setMoveState: ok, getGenetics/getGender: ok, getHearts: ok, modHearts: ok, setHearts: ok, getResidency: ok, seekHome: ok, getHomeVillage: ok, personality shape: enum (MCA 7.6), FamilyTree rollback: ok, EntityCommandHandler.entity (command hook): ok, getClothes/setClothes (role outfits): ok, getRawScaleFactor (seat height): ok, dialogue extension: ok, Question/Answer names (admitted answers): ok, getDespawnDelay/setDespawnDelay (visitors): ok, leaveHome (visitors): ok, getInteractions/stopInteracting (sessions): ok, SpecialCaseGift (commitment gifts): ok, Constraint.VILLAGE_HAS_SPACE (settlement): ok].
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: Character adapter mcamobcompat:pillagers: active
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: Character adapter mcamobcompat:wandering_traders: active
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: Hooks: [mca.editor_save: armed (2 call site(s) in forge.net.mca.network.c2s.VillagerEditorSyncRequest, run 0 time(s)), mca.villager_command: armed (1 call site(s) in forge.net.mca.entity.interaction.VillagerCommandHandler, run 0 time(s)), mca.dialogue: armed (2 call site(s) in forge.net.mca.network.c2s.InteractionDialogueInitMessage, run 0 time(s)), mca.dialogue_answers: armed (1 call site(s) in forge.net.mca.resources.data.dialogue.Question, run 0 time(s)), recruits.create_recruit: not armed (0 call site(s), run 0 time(s)), recruits.create_noble: not armed (0 call site(s), run 0 time(s)), recruits.hire_from_villager: not armed (0 call site(s), run 0 time(s))]
+[04:33:30] [main/INFO] [de.ot.mc.McaMobCompat/]: MCA: Mob Compatibility ready. MCA villagers recognised as [mca:male_villager, mca:female_villager].
+[04:33:30] [Forge Version Check/INFO] [ne.mi.fm.VersionChecker/]: [forge] Starting version check at https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json
+[04:33:31] [Forge Version Check/INFO] [ne.mi.fm.VersionChecker/]: [forge] Found status: OUTDATED Current: 47.4.10 Target: 47.4.28
+[04:33:31] [main/INFO] [mojang/YggdrasilAuthenticationService]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[04:33:31] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/otectus/.cache/mcamobcompat-runtime/forge/server/libraries/net/minecraft/server/1.20.1-20230612.114412/server-1.20.1-20230612.114412-srg.jar%23109!/assets/.mcassetsroot' uses unexpected schema
+[04:33:31] [main/WARN] [minecraft/VanillaPackResourcesBuilder]: Assets URL 'union:/home/otectus/.cache/mcamobcompat-runtime/forge/server/libraries/net/minecraft/server/1.20.1-20230612.114412/server-1.20.1-20230612.114412-srg.jar%23109!/data/.mcassetsroot' uses unexpected schema
+[04:33:31] [main/ERROR] [minecraft/DedicatedServerProperties]: No key layers in MapLike[{}]
+[04:33:32] [main/INFO] [minecraft/RecipeManager]: Loaded 7 recipes
+[04:33:32] [main/INFO] [minecraft/AdvancementList]: Loaded 1492 advancements
+[04:33:32] [main/WARN] [fo.ne.mc.MCA/]: Invalid gender for clothing pool: mcamobcompat:roles
+[04:33:33] [Server thread/INFO] [minecraft/DedicatedServer]: Starting minecraft server version 1.20.1
+[04:33:33] [Server thread/INFO] [minecraft/DedicatedServer]: Loading properties
+[04:33:33] [Server thread/INFO] [minecraft/DedicatedServer]: Default game type: SURVIVAL
+[04:33:33] [Server thread/INFO] [minecraft/MinecraftServer]: Generating keypair
+[04:33:33] [Server thread/INFO] [minecraft/DedicatedServer]: Starting Minecraft server on 127.0.0.1:25576
+[04:33:33] [Server thread/INFO] [minecraft/ServerConnectionListener]: Using epoll channel type
+[04:33:33] [Server thread/WARN] [minecraft/DedicatedServer]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[04:33:33] [Server thread/WARN] [minecraft/DedicatedServer]: The server will make no attempt to authenticate usernames. Beware.
+[04:33:33] [Server thread/WARN] [minecraft/DedicatedServer]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[04:33:33] [Server thread/WARN] [minecraft/DedicatedServer]: To change this, set "online-mode" to "true" in the server.properties file.
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Configuration file ./world/serverconfig/mcamobcompat-server.toml is not correct. Correcting
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.blockGuardConversion was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.protectMcaVillagers was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.preventGuardFriendlyFire was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.retaliateAgainstPlayers was corrected from null to its default, false. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.guardHelpRange was corrected from null to its default, 32. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.maxGuardsAlerted was corrected from null to its default, 8. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.treatGuardsAsMcaGuards was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.guardMcaInteraction was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.recruitMcaVillagersAsGuards was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.guardRecruitmentMode was corrected from null to its default, NATIVE_GUARD. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.guardAppearance was corrected from null to its default, MCA. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.guardShowNameTag was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key guard_villagers.followAddonTargets was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key recruits was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key recruits.mcaCharacters was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key recruits.mcaInteraction was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key recruits.appearance was corrected from null to its default, MCA. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key recruits.villagerConversion was corrected from null to its default, ENLIST. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key recruits.lawEnforcement was corrected from null to its default, false. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key workers was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key workers.mcaCharacters was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key workers.mcaInteraction was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key workers.appearance was corrected from null to its default, MCA. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key pillagers was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key pillagers.enabled was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key pillagers.appearance was corrected from null to its default, MCA. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key wandering_traders was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key wandering_traders.enabled was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key wandering_traders.appearance was corrected from null to its default, MCA. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key wandering_traders.allowSettlement was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key characters was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key characters.editorPermission was corrected from null to its default, OWNER_OR_UNOWNED. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key characters.editorAdminPermissionLevel was corrected from null to its default, 2. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key characters.editorSessionMinutes was corrected from null to its default, 10. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key characters.playerEnlistment was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key characters.playerCivilianReturn was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key characters.forwardMcaCommands was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key characters.socialPause was corrected from null to its default, false. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key characters.roleOutfits was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key characters.roleDialogue was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key combat was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key combat.protectAlliedFire was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key combat.protectNeutralCivilians was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key carry_on was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key carry_on.carryCharacters was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key chores was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key chores.protectOwnedAnimals was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key chores.protectedRoles was corrected from null to its default, [mount, pet]. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key chores.protectNamedAnimals was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key chores.protectLeashedAnimals was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key chores.abandonHuntOnProtectedTarget was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key threats was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key threats.creeperAwareness was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key threats.creeperAlertRange was corrected from null to its default, 8. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key threats.swellingFleeRange was corrected from null to its default, 4. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key threats.guardsEngageCreepers was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key threats.dismountToFlee was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key mounts was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key mounts.npcRidingPolicy was corrected from null to its default, REFUSE. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key swem was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key swem.recognizeAsMounts was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key genetic_animals was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key genetic_animals.recognizeLivestock was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key dragn_livestock was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key dragn_livestock.recognizeLivestock was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key icys_better_horses was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key icys_better_horses.recognizeOwnership was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key alexs_mobs was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key alexs_mobs.recognizeAnimals was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Configuration file ./world/serverconfig/forge-server.toml is not correct. Correcting
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server was corrected from null to its default, SimpleCommentedConfig:{}. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.removeErroringBlockEntities was corrected from null to its default, false. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.removeErroringEntities was corrected from null to its default, false. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.fullBoundingBoxLadders was corrected from null to its default, false. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.zombieBaseSummonChance was corrected from null to its default, 0.1. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.zombieBabyChance was corrected from null to its default, 0.05. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.permissionHandler was corrected from null to its default, forge:default_handler. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.advertiseDedicatedServerToLan was corrected from null to its default, true. 
+[04:33:33] [Server thread/WARN] [ne.mi.co.ForgeConfigSpec/CORE]: Incorrect key server.useItemWithDurationZero was corrected from null to its default, false. 
+[04:33:33] [Server thread/INFO] [minecraft/DedicatedServer]: Preparing level "world"
+[04:33:34] [Server thread/INFO] [minecraft/MinecraftServer]: Preparing start region for dimension minecraft:overworld
+[04:33:34] [Worker-Main-17/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 0%
+[04:33:34] [Worker-Main-17/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 0%
+[04:33:35] [Worker-Main-4/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 8%
+[04:33:35] [Worker-Main-9/INFO] [minecraft/LoggerChunkProgressListener]: Preparing spawn area: 50%
+[04:33:36] [Server thread/INFO] [minecraft/LoggerChunkProgressListener]: Time elapsed: 1969 ms
+[04:33:36] [Server thread/INFO] [minecraft/DedicatedServer]: Done (2.629s)! For help, type "help"
+[04:33:36] [Server thread/INFO] [ne.mi.se.pe.PermissionAPI/]: Successfully initialized permission handler forge:default_handler
+[04:33:57] [Server thread/INFO] [minecraft/PlayerList]: ProbeMinimal[/127.0.0.1:44490] logged in with entity id 1 at (-7.5, -60.0, -2.5)
+[04:33:57] [Server thread/INFO] [minecraft/MinecraftServer]: ProbeMinimal joined the game
+[04:33:58] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE VANILLA_PAIR player=ProbeMinimal type=minecraft:pillager actor=975bcebe-6777-474d-ab69-9248e0216fc9 person=cca6ef13-5514-4fc8-b1b5-bb9392ffb997 invisible=false clothes=mcamobcompat:skins/clothing/pillager/3.png name=Emanuel
+[04:33:58] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE VANILLA_PAIR player=ProbeMinimal type=minecraft:wandering_trader actor=cf713bc9-cacc-4faa-8437-f902bcffcc46 person=51625466-de37-4c8d-9a9f-157c2c03af7c invisible=false clothes=mcamobcompat:skins/clothing/wandering_trader/3.png name=Ferko
+[04:33:58] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE VANILLA_PAIR player=ProbeMinimal type=minecraft:wandering_trader actor=38bdd1ce-0bf6-4eb3-b9ff-48359a353f9a person=44a0d1c2-4930-484b-8bb0-a8df85c3c484 invisible=true clothes=mcamobcompat:skins/clothing/wandering_trader/2.png name=Jaroslava
+[04:33:58] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE CARAVAN_SERVER player=ProbeMinimal trader=cf713bc9-cacc-4faa-8437-f902bcffcc46 llamas=2 traderBridged=true
+[04:33:58] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE MINIMAL_PLAYER_JOIN ProbeMinimal
+[04:33:58] [Server thread/WARN] [minecraft/ServerGamePacketListenerImpl]: ProbeMinimal moved too quickly! 24.0,160.0,5.5
+[04:33:58] [Server thread/INFO] [minecraft/MinecraftServer]: ProbeMinimal has made the advancement [Minecraft Comes Alive]
+[04:34:07] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE NATIVE_CLICK specific player=ProbeMinimal actor=minecraft:pillager crouching=false effectiveAi=false targetsPlayer=false hero=false hand=Villager Editor canceled=true
+[04:34:17] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE EDITOR_SERVER player=ProbeMinimal kind=pillager character=cca6ef13-5514-4fc8-b1b5-bb9392ffb997 size=0.45000002 revision=1 invisible=true noAi=true actorNamed=false
+[04:34:19] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE NATIVE_CLICK specific player=ProbeMinimal actor=minecraft:wandering_trader crouching=false effectiveAi=false targetsPlayer=false hero=false hand=Villager Editor canceled=true
+[04:34:29] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE EDITOR_SERVER player=ProbeMinimal kind=trader character=51625466-de37-4c8d-9a9f-157c2c03af7c size=0.25 revision=1 invisible=true noAi=true actorNamed=false
+[04:34:31] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE CHARGE_SERVER player=ProbeMinimal pillager=975bcebe-6777-474d-ab69-9248e0216fc9 using=true duration=28
+[04:34:34] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE PILLAGERS_AWAY player=ProbeMinimal removed=1
+[04:34:34] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE BEFRIEND player=ProbeMinimal person=51625466-de37-4c8d-9a9f-157c2c03af7c hearts=20
+[04:34:35] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE PROXY_SPECIFIC player=ProbeMinimal canceled=false
+[04:34:35] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE PROXY_GENERIC player=ProbeMinimal canceled=false
+[04:34:35] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE NATIVE_CLICK specific player=ProbeMinimal actor=minecraft:wandering_trader crouching=false effectiveAi=false targetsPlayer=false hero=false hand=Air canceled=true
+[04:34:44] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE STAY_SERVER player=ProbeMinimal traderPresent=true personHidden=true refusal=message.mcamobcompat.settle.no_space answersHookRuns=1
+[04:34:45] [Server thread/INFO] [de.ot.mc.McaMobCompat/]: RUNTIME_PROBE DRINK_SERVER player=ProbeMinimal trader=cf713bc9-cacc-4faa-8437-f902bcffcc46 using=true
+[04:34:52] [Server thread/INFO] [minecraft/ServerGamePacketListenerImpl]: ProbeMinimal lost connection: Disconnected
+[04:34:52] [Server thread/INFO] [minecraft/MinecraftServer]: ProbeMinimal left the game
+[04:34:53] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping the server
+[04:34:53] [Server thread/INFO] [minecraft/MinecraftServer]: Stopping server
+[04:34:53] [Server thread/INFO] [minecraft/MinecraftServer]: Saving players
+[04:34:53] [Server thread/INFO] [minecraft/MinecraftServer]: Saving worlds
+[04:34:53] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[04:35:02] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[04:35:02] [Server thread/INFO] [minecraft/MinecraftServer]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[04:35:02] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[04:35:02] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[04:35:02] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[04:35:02] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved

@@ -79,13 +79,27 @@ class NoOptionalModStaticLinkTest {
             "codx/codxlib",                  // CodxLib, required by Alex's Mobs Continued
             "dev/terminalmc/golemskillcreepers", // Golems Kill Creepers
             "com/talhanation",               // Villager Recruits and Villager Workers
+            "com/aetherianartificer/townstead", // Townstead
+            "fuzs/illagerinvasion",          // Illager Invasion
+            "com/teamabnormals/savage_and_ravage", // Savage & Ravage
+            "com/izofar/takesapillage",      // It Takes a Pillage
+            "com/faboslav/friendsandfoes",   // Friends & Foes
+            "baguchan/enchantwithmob",       // Enchant with Mob
+            "com/yellowbrossproductions/illageandspillage", // Illage and Spillage
+            "me/Thelnfamous1/",              // Better Mob Combat and Mob Player Animator
+            "bmc_re/better_mob_combat",      // Better Mob Combat - Reimagined
+            "net/bettercombat",              // Better Combat
+            "dev/kosmx/playerAnim",          // Player Animator
             // Architectury is a runtime dependency of MCA's Forge build, never ours.
             "dev/architectury",
             // Optional mods reached through tags, events and their own member names only: their
             // dotted form has no legitimate use anywhere in this jar.
             "tallestegg.guardvillagers", "com.alaharranhonor.swem", "mokiyoki.enhancedanimals",
             "com.dragn0007", "icy.betterhorses", "com.github.alexthe666", "codx.codxlib",
-            "dev.terminalmc.golemskillcreepers", "dev.architectury",
+            "dev.terminalmc.golemskillcreepers", "fuzs.illagerinvasion",
+            "com.teamabnormals.savage_and_ravage", "com.izofar.takesapillage",
+            "com.faboslav.friendsandfoes", "baguchan.enchantwithmob",
+            "com.yellowbrossproductions.illageandspillage", "dev.architectury",
     };
 
     /**
@@ -96,7 +110,11 @@ class NoOptionalModStaticLinkTest {
 
     private static Map<String, Set<String>> dottedAllowlist() {
         Set<String> mca = Set.of("dev/otectus/mcamobcompat/mca/McaBinding.class",
-                "dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class");
+                "dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class",
+                "dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class",
+                "dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class",
+                "dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class",
+                "dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class");
         Map<String, Set<String>> map = new LinkedHashMap<>();
         map.put("forge.net.mca", mca);
         map.put("net.conczin.mca", mca);
@@ -106,6 +124,16 @@ class NoOptionalModStaticLinkTest {
                 "dev/otectus/mcamobcompat/hook/mixin/RecruitsConversionHook.class"));
         map.put("com.talhanation.workers", Set.of(
                 "dev/otectus/mcamobcompat/integration/workers/WorkersBinding.class"));
+        map.put("com.aetherianartificer.townstead", Set.of(
+                "dev/otectus/mcamobcompat/client/TownsteadRenderBridge.class"));
+        map.put("bmc_re.better_mob_combat", Set.of(
+                "dev/otectus/mcamobcompat/client/AnimationBridge.class"));
+        map.put("dev.kosmx.playerAnim", Set.of(
+                "dev/otectus/mcamobcompat/client/AnimationBridge.class"));
+        map.put("me.Thelnfamous1.bettermobcombat", Set.of(
+                "dev/otectus/mcamobcompat/integration/bettermobcombat/BetterMobCombatBridge.class"));
+        map.put("net.bettercombat", Set.of(
+                "dev/otectus/mcamobcompat/integration/bettermobcombat/BetterMobCombatBridge.class"));
         return map;
     }
 

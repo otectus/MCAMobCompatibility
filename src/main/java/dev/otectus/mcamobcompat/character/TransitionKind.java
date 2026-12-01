@@ -12,7 +12,14 @@ public enum TransitionKind {
     RETURN_TO_CIVILIAN,
 
     /** The source mod replaces the actor with another (a Recruits promotion): new actor, same person. */
-    HOST_REPLACEMENT;
+    HOST_REPLACEMENT,
+
+    /**
+     * A visiting actor's role ends by choice: the actor goes as a role change and the same person becomes
+     * an ordinary, visible MCA resident where it stood (a Wandering Trader settling down). The person was
+     * born for the role, so this is not a civilian return to an earlier life.
+     */
+    SETTLE;
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);

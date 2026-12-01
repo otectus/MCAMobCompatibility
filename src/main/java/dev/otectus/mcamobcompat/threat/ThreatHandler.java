@@ -3,7 +3,6 @@ package dev.otectus.mcamobcompat.threat;
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.event.GuardAlerts;
-import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.mca.McaMemories;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
@@ -45,7 +44,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li><b>Watch</b>: a look target, and nothing else.</li>
  * </ul>
  *
- * <p>Nearby Guard Villagers guards are alerted through the shared, bounded {@link GuardAlerts}; Guard
+ * <p>Nearby defenders -- Guard Villagers guards and Villager Recruits recruits, each by its own adapter --
+ * are alerted through the shared, bounded {@link GuardAlerts}; Guard
  * Villagers' own do-not-attack list names creepers by default, and that list is respected, never
  * edited. Creepers, their explosions, iron golems and every gamerule -- including Golems Kill
  * Creepers' {@code doIronGolemsAttackCreepers} and {@code doIronGolemsInstakillCreepers} -- are left
@@ -162,10 +162,10 @@ public final class ThreatHandler {
                 if (ThreatPolicy.deadly(assessment.facts(), ThreatAssessor.settings())) {
                     EMERGENCIES.put(villager.getUUID(), new Emergency(threat, level.getGameTime() + EMERGENCY_TICKS));
                 }
-                if (threat instanceof Creeper && ModIntegrations.guardVillagers().protectsVillagers()) {
-                    GuardAlerts.alert(level, villager, threat,
-                            ConfigAccess.integer(McaMobCompatConfig.SERVER.guardHelpRange, 32),
-                            ConfigAccess.integer(McaMobCompatConfig.SERVER.maxGuardsAlerted, 8));
+                if (threat instanceof Creeper) {
+                    // Each defender's own adapter decides, with its own options: guards under [guard_villagers],
+                    // recruits under [recruits].
+                    GuardAlerts.alert(level, villager, threat);
                 }
                 McaMobCompat.debug("{} flees {} ({})", villager.getName().getString(),
                         threat.getName().getString(), assessment.facts());

@@ -37,7 +37,11 @@ public final class HookPlugin implements IMixinConfigPlugin {
 
     /** Hook class simple name to the mod whose jar must contain its target. */
     private static final Map<String, String> OWNERS = Map.of(
+            "McaCombatTaskHook", "mca",
+            "McaCommandHook", "mca",
+            "McaDialogueHook", "mca",
             "McaEditorSaveHook", "mca",
+            "McaModelAnimationHook", "mca",
             "RecruitsConversionHook", "recruits");
 
     @Override

@@ -55,10 +55,21 @@ import java.util.concurrent.ConcurrentHashMap;
  * association, matched by UUID and runtime id -- never from flags or nearness -- so a real villager an
  * operator made invisible still renders, and an ordinary MCA villager is never hidden.
  *
+ * <p><b>A carried actor</b> (Carry On) is a copy its carrier's client makes from the carried entity's save data
+ * and draws in the carrier's arms: never in the level, with the actor's UUID and a runtime id of its own. It is
+ * matched to its character by that UUID alone, and only while it is not an entity of the level
+ * ({@link ProxyPairs#clientPairOfCarried}); its person travels with the carrier, so it is drawn as the person.
+ *
+ * <p><b>Animations.</b> With {@code [rendering] animationBridge} and {@code [modules] betterMobCombat} on,
+ * and Better Mob Combat (with Mob Player Animator) or Better Mob Combat - Reimagined installed, the view is lent
+ * the actor's own animation state for world/actor draws ({@link AnimationBridge}), so weapon stances, swings,
+ * combos, and ranged animations play cleanly on MCA's model.
+ *
  * <p><b>Failure is visible, never invisible.</b> Until a view exists -- the identity has not arrived
- * on this client, the server draws this mod natively, the player turned it off -- the native renderer
- * draws the actor. If MCA's renderer throws for an actor type, that is logged once and that type is
- * drawn natively from then on.
+ * on this client, the server draws this mod natively, the player turned it off or listed the actor's type
+ * in {@code [rendering] nativeRenderTypes} -- the native renderer draws the actor. If MCA's renderer throws
+ * for an actor type, that is logged once, the actor is drawn by its own renderer in that same frame, and that
+ * type is drawn natively from then on.
  */
 @Mod.EventBusSubscriber(modid = McaMobCompat.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class CharacterRenderHandler {
@@ -72,7 +83,15 @@ public final class CharacterRenderHandler {
     /** Actor types MCA's renderer failed for this session: drawn natively from then on. */
     private static final Set<EntityType<?>> FAILED = ConcurrentHashMap.newKeySet();
 
+    /** How many client ticks to hold off drawing the native body of a brand-new actor expecting MCA appearance. */
+    private static final int PENDING_APPEARANCE_TICKS = 15;
+
     private CharacterRenderHandler() {
+    }
+
+    /** Clears per-session render failures so a reconnect or reload can retry MCA rendering. */
+    public static void resetFailures() {
+        FAILED.clear();
     }
 
     @SubscribeEvent
@@ -105,20 +124,35 @@ public final class CharacterRenderHandler {
             return;
         }
         if (!(entity instanceof Mob actor) || actor.isInvisible() || FAILED.contains(actor.getType())
-                || !ConfigAccess.bool(McaMobCompatConfig.CLIENT.mcaAppearance, true)) {
+                || !ConfigAccess.bool(McaMobCompatConfig.CLIENT.mcaAppearance, true)
+                || NativeRenderTypes.drawnNatively(actor.getType())) {
             return;
         }
         ProxyPairs.Pair pair = ProxyPairs.clientPairOfActor(actor);
-        if (pair == null || !pair.mcaAppearance()) {
+        if (pair == null) {
+            pair = ProxyPairs.clientPairOfCarried(actor);
+        }
+        if (pair == null) {
+            if (inWorld && actor.tickCount < PENDING_APPEARANCE_TICKS && ProxyPairs.clientExpectsMcaAppearance(actor)) {
+                event.setCanceled(true);
+            }
             return;
         }
-        Villager identity = ProxyPairs.clientIdentityOf(actor);
-        Villager view = identity == null ? null : CharacterRenderViews.viewOf(identity, pair);
+        if (!pair.mcaAppearance()) {
+            return;
+        }
+        Villager identity = ProxyPairs.clientIdentityOf(actor.level(), pair);
+        Villager view = identity == null ? null : CharacterRenderViews.viewOf(identity, pair, actor);
         if (view == null) {
+            if (inWorld && actor.tickCount < PENDING_APPEARANCE_TICKS) {
+                event.setCanceled(true);
+            }
             return;
         }
         event.setCanceled(true);
-        draw(view, actor, actor, event);
+        if (!draw(view, actor, actor, event)) {
+            drawNatively(actor, event);
+        }
     }
 
     /**
@@ -130,19 +164,26 @@ public final class CharacterRenderHandler {
         Mob actor = GuardProxy.nearbyGuardOf(identity);
         ProxyPairs.Pair pair = actor == null ? null : ProxyPairs.clientPairOfActor(actor);
         Villager view = pair != null && pair.mcaAppearance() && ConfigAccess.bool(McaMobCompatConfig.CLIENT.mcaAppearance, true)
-                && (actor == null || !FAILED.contains(actor.getType()))
-                ? CharacterRenderViews.viewOf(identity, pair) : null;
+                && (actor == null || (!FAILED.contains(actor.getType()) && !NativeRenderTypes.drawnNatively(actor.getType())))
+                ? CharacterRenderViews.viewOf(identity, pair, actor) : null;
         if (view != null) {
-            draw(view, actor != null ? actor : identity, identity, event);
+            if (!draw(view, actor != null ? actor : identity, identity, event) && actor != null) {
+                drawActorInsteadOf(identity, actor, event);
+            }
         } else if (actor != null) {
             drawActorInsteadOf(identity, actor, event);
         }
     }
 
-    /** Draws the view with the actor's frame, through MCA's own renderer for it. */
-    private static void draw(Villager view, LivingEntity actor, LivingEntity facing, RenderLivingEvent.Pre<?, ?> event) {
+    /**
+     * Draws the view with the actor's frame, through MCA's own renderer for it. False when MCA's renderer
+     * failed, so the caller can draw the actor natively in the same frame instead of leaving a gap.
+     */
+    private static boolean draw(Villager view, LivingEntity actor, LivingEntity facing, RenderLivingEvent.Pre<?, ?> event) {
         HumanoidModel<?> model = null;
         HumanoidModel.ArmPose[] arms = null;
+        AnimationBridge.Lease lease = null;
+        boolean drawn = false;
         substituting = true;
         event.getPoseStack().pushPose();
         try {
@@ -156,18 +197,43 @@ public final class CharacterRenderHandler {
                 }
             }
             float yaw = Mth.lerp(event.getPartialTick(), facing.yRotO, facing.getYRot());
+            lease = facing == actor ? AnimationBridge.lend(actor, view) : null;
             renderer.render(view, yaw, event.getPartialTick(), event.getPoseStack(), event.getMultiBufferSource(),
                     event.getPackedLight());
+            drawn = true;
         } catch (RuntimeException failure) {
             if (FAILED.add(actor.getType())) {
                 McaMobCompat.LOGGER.warn("MCA's renderer failed for {}; drawing it with its own renderer from now on.",
                         EntityType.getKey(actor.getType()), failure);
             }
         } finally {
+            if (lease != null) {
+                lease.restore();
+            }
             if (model != null) {
                 NativePoseAdapter.restoreArms(model, arms);
             }
             event.getPoseStack().popPose();
+            substituting = false;
+        }
+        return drawn;
+    }
+
+    /**
+     * Draws the actor with its own renderer, in this frame, after MCA's renderer failed for it: the frame's
+     * event was already cancelled, so without this the actor would be missing for a frame.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void drawNatively(LivingEntity actor, RenderLivingEvent.Pre<?, ?> event) {
+        substituting = true;
+        try {
+            LivingEntityRenderer renderer = event.getRenderer();
+            float yaw = Mth.lerp(event.getPartialTick(), actor.yRotO, actor.getYRot());
+            renderer.render(actor, yaw, event.getPartialTick(), event.getPoseStack(), event.getMultiBufferSource(),
+                    event.getPackedLight());
+        } catch (RuntimeException failure) {
+            McaMobCompat.debug("Could not draw {} natively either: {}", actor.getUUID(), failure.toString());
+        } finally {
             substituting = false;
         }
     }

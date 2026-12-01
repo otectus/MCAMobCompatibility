@@ -79,6 +79,8 @@ class RecruitsBindingProbeTest {
             RecruitsBinding.bindAgainst(loader);
             assertEquals(Map.of(), RecruitsBinding.failures(), "Villager Recruits renamed or removed a bound member.");
             assertTrue(RecruitsBinding.isAvailable() && RecruitsBinding.canHire() && RecruitsBinding.canDisband());
+            // The owner's stance and ranged-fire orders, which village defence and add-on targets respect.
+            assertTrue(RecruitsBinding.canReadOrders(), "Recruits' stance or ranged-fire accessor moved");
             for (String line : RecruitsBinding.describeBindings()) {
                 assertTrue(line.endsWith(": ok"), "Unbound: " + line);
             }

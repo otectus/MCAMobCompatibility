@@ -108,6 +108,10 @@ public final class GuardDamageRelayHandler {
                 || McaEntities.isMcaVillager(guard) || isRelaying(guard)) {
             return;
         }
+        if (NativeCharacterAdapters.claimant(guard) == null
+                && !GuardIdentityStore.hasRecord(guard.getServer(), guard.getUUID())) {
+            return;
+        }
         if (!guard.getPersistentData().hasUUID(GuardProxy.KEY_PROXY) && !CharacterBridge.isBridgedActor(guard)) {
             return;
         }
@@ -184,39 +188,107 @@ public final class GuardDamageRelayHandler {
         }
     }
 
-    /** Whether a hit counts to MCA as an assault on the person, by the actor's adapter. */
+    /**
+     * Whether a hit counts to MCA as an assault on the person, by the actor's adapter. The adapter is asked
+     * about the entity <em>responsible</em> -- the shooter of an arrow, the igniter of an explosion, the mob
+     * that swung -- so a projectile never slips past a policy for not being its owner. A hostile role's
+     * person is never assaulted: fighting a raider is not a crime, whoever lands the blow.
+     */
     private static boolean socialConsequences(Mob guard, DamageSource source) {
         NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(guard);
-        return adapter == null || source.getEntity() == null
-                || adapter.relaysSocialConsequences(guard, source.getDirectEntity() != null
-                ? source.getDirectEntity() : source.getEntity());
+        if (adapter != null && adapter.hostileRole()) {
+            return false;
+        }
+        Entity responsible = responsible(source);
+        return adapter == null || responsible == null || adapter.relaysSocialConsequences(guard, responsible);
+    }
+
+    /** The entity responsible for a hit: its owner or causing entity, else whatever struck directly. */
+    public static Entity responsible(DamageSource source) {
+        if (source == null) {
+            return null;
+        }
+        return source.getEntity() != null ? source.getEntity() : source.getDirectEntity();
+    }
+
+    /** MCA's outlaw profession: the one MCA itself calls hostile ({@code VillagerEntityMCA#isHostile}). */
+    private static final net.minecraft.resources.ResourceLocation OUTLAW =
+            McaMobCompat.location(dev.otectus.mcamobcompat.util.ModIds.MCA, "outlaw");
+
+    /**
+     * Enters a hostile role's person into MCA as an outlaw for its death, so MCA's own death takes its
+     * hostile-villager branch: nobody nearby mourns a raider, no village's tombstone takes its body, and MCA
+     * itself clears the family-tree entries of one nobody remembers. Only at the moment of a confirmed death;
+     * never while alive, where MCA's guards would hunt an outlaw's hidden person. MCA does not reroll the
+     * person's clothes for this change.
+     */
+    public static void markHostileForDeath(Villager person) {
+        net.minecraft.world.entity.npc.VillagerProfession outlaw =
+                net.minecraft.core.registries.BuiltInRegistries.VILLAGER_PROFESSION.getOptional(OUTLAW).orElse(null);
+        if (outlaw != null && OUTLAW.equals(net.minecraft.core.registries.BuiltInRegistries.VILLAGER_PROFESSION.getKey(outlaw))
+                && person.getVillagerData().getProfession() != outlaw) {
+            person.setVillagerData(person.getVillagerData().setProfession(outlaw));
+        }
     }
 
     private static void finishDeath(Mob guard, DamageSource relayedSource) {
         // A death in battle is still a death to MCA -- family, grave, announcement -- but with no named
         // killer, so no crime or reputation penalty is invented for a fight the native mod started.
         DamageSource source = socialConsequences(guard, relayedSource) ? relayedSource : guard.damageSources().generic();
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(guard);
+        boolean hostile = adapter != null && adapter.hostileRole();
         DEATHS.remove(guard.getUUID());
-        if (guard.getServer() != null) {
-            GuardIdentityStore.get(guard.getServer()).markDeceased(guard.getUUID(), guard.level().getGameTime());
-        }
         Villager proxy = GuardProxy.proxyOf(guard);
+        GuardIdentityData data = null;
+        GuardIdentityData.Entry entry = null;
+        if (guard.getServer() != null) {
+            data = GuardIdentityStore.get(guard.getServer());
+            data.markDeceased(guard.getUUID(), guard.level().getGameTime());
+            entry = data.find(guard.getUUID());
+            if (proxy == null && entry != null && entry.proxyUuid() != null) {
+                // The person is not loaded. Their death is owed, durably, until they load: no living,
+                // hidden orphan is left behind a body that died.
+                dev.otectus.mcamobcompat.character.RecoveryOperations.deferDeath(guard.getServer(), entry, source,
+                        source == relayedSource);
+            }
+        }
         GuardProxySync.forget(guard);
         if (proxy == null) {
             return;
         }
+        // A raider nobody ever met leaves no record behind once MCA has had its death; read while it lives.
+        boolean disposable = hostile && entry != null && dev.otectus.mcamobcompat.character.CharacterDepartures.disposable(entry, proxy);
         if (proxy.isAlive()) {
+            if (hostile) {
+                markHostileForDeath(proxy);
+            }
             relay(proxy, source, proxy.getMaxHealth() + 1.0F, true);
         }
         if (proxy.isDeadOrDying() || proxy.isRemoved()) {
             // The last snapshot of MCA's hearts, while the link can still reach them.
             GuardIdentityStore.synchronize(guard);
             GuardProxy.unlink(guard);
+            if (disposable && data != null && data.forgetDisposable(entry)) {
+                McaMobCompat.debug("Raider {} died met by nobody; its record was not kept.", guard.getUUID());
+            }
             McaMobCompat.debug("Relayed the death of bridged guard {} onto proxy {}", guard.getUUID(), proxy.getUUID());
         } else {
             McaMobCompat.LOGGER.warn("Guard {} died but its MCA proxy {} rejected the death; keeping the link "
                     + "for diagnosis rather than retrying.", guard.getUUID(), proxy.getUUID());
         }
+    }
+
+    /**
+     * A death owed since the actor died while its person was not loaded, applied now that the person is:
+     * through {@code hurt}, like any relayed death, so MCA's own death handling runs. Answers whether the
+     * person is dying; false when another mod cancelled it, which is never retried.
+     */
+    public static boolean applyDeferredDeath(Villager person, DamageSource source) {
+        if (person == null || !person.isAlive()) {
+            return person != null;
+        }
+        relay(person, source, person.getMaxHealth() + 1.0F, true);
+        return person.isDeadOrDying() || person.isRemoved();
     }
 
     private static void relay(Villager proxy, DamageSource source, float amount, boolean lethal) {

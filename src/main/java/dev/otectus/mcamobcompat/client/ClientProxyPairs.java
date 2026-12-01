@@ -38,17 +38,29 @@ public final class ClientProxyPairs {
         if (level == null) {
             return;
         }
+        ProxyPairs.Pair previous = ProxyPairs.clientPairs(level).get(pair.proxy());
+        boolean changed = pair.remove() || !pair.equals(previous);
         ProxyPairs.store(level, pair);
-        CharacterRenderViews.invalidate(pair.proxy());
+        if (changed) {
+            CharacterRenderViews.invalidate(pair.proxy());
+        }
         Entity proxy = level.getEntity(pair.proxyId());
         if (proxy instanceof Villager villager) {
             if (pair.remove()) {
                 villager.refreshDimensions();
-            } else if (GuardProxy.isProxy(villager)) {
+            } else if (GuardProxy.isProxy(villager) && (changed || villager.getBbWidth() > GuardProxy.PROXY_WIDTH + 1.0E-3F)) {
+                // An unchanged pair still reshapes an identity that arrived after it: the pair is sent when the
+                // player starts tracking the actor and again for the identity, and the identity's spawn sized it
+                // before anything here could know it was one.
                 GuardProxy.hide(villager);
                 villager.refreshDimensions();
             }
         }
+    }
+
+    /** Stores the server's routing and drawing policy, which every later click and frame reads. */
+    public static void acceptPolicy(ProxyPairs.Policy policy) {
+        ProxyPairs.storePolicy(policy);
     }
 
     @SubscribeEvent
@@ -72,6 +84,9 @@ public final class ClientProxyPairs {
         if (event.getLevel() instanceof Level level && level.isClientSide()) {
             ProxyPairs.clearClient(level);
             CharacterRenderViews.clear();
+            CharacterRenderHandler.resetFailures();
+            AnimationBridge.reset();
+            TownsteadRenderBridge.reset();
         }
     }
 
@@ -79,5 +94,8 @@ public final class ClientProxyPairs {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ProxyPairs.clearClient();
         CharacterRenderViews.clear();
+        CharacterRenderHandler.resetFailures();
+        AnimationBridge.reset();
+        TownsteadRenderBridge.reset();
     }
 }

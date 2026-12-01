@@ -1,7 +1,9 @@
 package dev.otectus.mcamobcompat.gametest;
 
+import com.google.gson.JsonPrimitive;
 import com.mojang.authlib.GameProfile;
 import dev.otectus.mcamobcompat.McaMobCompat;
+import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
@@ -9,15 +11,20 @@ import dev.otectus.mcamobcompat.character.CharacterCommandRouter;
 import dev.otectus.mcamobcompat.character.CharacterOrigin;
 import dev.otectus.mcamobcompat.character.CharacterState;
 import dev.otectus.mcamobcompat.character.CharacterTransitions;
+import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.McaEditorBridge;
+import dev.otectus.mcamobcompat.character.OperationKind;
+import dev.otectus.mcamobcompat.character.RoleDialogue;
 import dev.otectus.mcamobcompat.character.TransitionKind;
 import dev.otectus.mcamobcompat.character.TransitionStage;
+import dev.otectus.mcamobcompat.event.ProxyShapeHandler;
 import dev.otectus.mcamobcompat.hook.Hooks;
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardReflection;
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsAdapter;
 import dev.otectus.mcamobcompat.integration.workers.WorkersAdapter;
 import dev.otectus.mcamobcompat.mca.McaBinding;
+import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -27,13 +34,17 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Pillager;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -101,6 +112,45 @@ public final class CharacterGameTests {
         }
     }
 
+    /**
+     * The enlistment gesture is decided at the click's first packet, the positional one the client sends
+     * before the plain one: claimed there and consumed, so no listener after this mod's sees it. An add-on
+     * that reads the same click from that packet -- MCA: Crime's armed menu does, on the 1.21.1 line --
+     * never acts on a click that enlists.
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 60)
+    public static void theEnlistmentGestureIsClaimedAtTheClicksFirstPacket(GameTestHelper h) {
+        floor(h);
+        Villager villager = ProxyGameTests.mcaVillager(h, new BlockPos(5, 1, 5));
+        UUID person = villager.getUUID();
+        ServerPlayer player = player(h, "FirstPacket");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        boolean[] seenAfter = {false};
+        Consumer<PlayerInteractEvent.EntityInteractSpecific> after = event -> {
+            if (event.getTarget() == villager) {
+                seenAfter[0] = true;
+            }
+        };
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOW, false, PlayerInteractEvent.EntityInteractSpecific.class, after);
+        player.setShiftKeyDown(true);
+        try {
+            var click = new PlayerInteractEvent.EntityInteractSpecific(player, InteractionHand.MAIN_HAND, villager,
+                    net.minecraft.world.phys.Vec3.ZERO);
+            MinecraftForge.EVENT_BUS.post(click);
+            h.assertTrue(click.isCanceled() && click.getCancellationResult() == net.minecraft.world.InteractionResult.SUCCESS,
+                    "The enlistment was not claimed at the click's first packet");
+        } finally {
+            player.setShiftKeyDown(false);
+            MinecraftForge.EVENT_BUS.unregister(after);
+        }
+        h.assertTrue(!seenAfter[0], "A listener after this mod's saw a click that enlists");
+        Mob actor = GuardProxy.guardOf(villager);
+        h.assertTrue(actor != null && GuardProxy.isProxy(villager) && person.equals(villager.getUUID()),
+                "The click did not enlist the same person");
+        actor.discard();
+        h.succeed();
+    }
+
     @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 80)
     public static void nativeRecruitmentKeepsThePerson(GameTestHelper h) {
         floor(h);
@@ -108,6 +158,7 @@ public final class CharacterGameTests {
         villager.setCustomName(Component.literal("Edda"));
         UUID person = villager.getUUID();
         String name = villager.getName().getString();
+        String clothes = ProxyGameTests.dress(h, villager);
         ServerPlayer player = player(h, "Enlister");
         Mob actor = enlist(h, villager, player, "Heirloom");
         try {
@@ -128,6 +179,8 @@ public final class CharacterGameTests {
             h.assertTrue("minecraft:none".equals(entry.civilianProfession()), "The civilian profession was not kept");
             h.assertTrue(GuardProxy.GUARD_PROFESSION.equals(BuiltInRegistries.VILLAGER_PROFESSION.getKey(
                     villager.getVillagerData().getProfession())), "The person is not an MCA guard while serving");
+            h.assertTrue(clothes.equals(McaBinding.clothes(villager).orElse("")),
+                    "Becoming an MCA guard re-dressed the person: " + McaBinding.clothes(villager).orElse(""));
             GuardIdentityData.Transition enlistment = entry.journal().get(entry.journal().size() - 1);
             h.assertTrue(enlistment.kind() == TransitionKind.ENLIST && enlistment.stage() == TransitionStage.CLEANED,
                     "The enlistment is not journaled as settled");
@@ -142,6 +195,7 @@ public final class CharacterGameTests {
     public static void civilianReturnKeepsThePersonAndTheirPossessions(GameTestHelper h) {
         floor(h);
         Villager villager = ProxyGameTests.mcaVillager(h, new BlockPos(5, 1, 5));
+        String clothes = ProxyGameTests.dress(h, villager);
         ServerPlayer player = player(h, "Returner");
         Mob actor = enlist(h, villager, player, "Keepsake");
         actor.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
@@ -153,6 +207,8 @@ public final class CharacterGameTests {
                     "The person was not brought back");
             h.assertTrue("minecraft:none".equals(BuiltInRegistries.VILLAGER_PROFESSION.getKey(
                     villager.getVillagerData().getProfession()).toString()), "The civilian profession was not restored");
+            h.assertTrue(clothes.equals(McaBinding.clothes(villager).orElse("")),
+                    "Coming home re-dressed the person: " + McaBinding.clothes(villager).orElse(""));
             boolean sword = false;
             boolean shield = false;
             for (int i = 0; i < villager.getInventory().getContainerSize(); i++) {
@@ -162,7 +218,7 @@ public final class CharacterGameTests {
             }
             h.assertTrue(sword && shield, "The guard's possessions did not reach the person exactly once");
             GuardIdentityData.Entry entry = GuardIdentityStore.get(h.getLevel().getServer()).find(actor.getUUID());
-            h.assertTrue(entry != null && entry.state() == CharacterState.SUSPENDED && entry.proxyUuid() == null,
+            h.assertTrue(entry != null && entry.state() == CharacterState.RELEASED && entry.proxyUuid() == null,
                     "The record still links the person");
         } finally {
             villager.discard();
@@ -347,13 +403,27 @@ public final class CharacterGameTests {
     /**
      * An MCA order is carried out once per change. One that merely persisted on the person is not applied
      * again after a restart, over an order the guard was given since through Guard Villagers itself.
+     *
+     * <p>The order is given the way a player gives it: through MCA's own villager command handler, which the
+     * command hook enters with its authenticated sender (0.3.1). With the hook armed, MCA's state merely
+     * changing is never an order, so nothing here relies on the heartbeat's fallback.
      */
     @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 220)
     public static void aPersistedMcaOrderIsNotAppliedAgainAfterARestart(GameTestHelper h) {
         Mob guard = ProxyGameTests.guard(h);
         Villager identity = ProxyGameTests.proxy(h, guard);
-        // The pair's first heartbeat takes MCA's state as it stands; the order below is a change.
-        h.runAtTickTime(45, () -> h.assertTrue(McaBinding.setMoveState(identity, "STAY"), "MCA's Stay could not be set"));
+        ServerPlayer player = player(h, "Sergeant");
+        h.runAtTickTime(45, () -> {
+            h.assertTrue(dev.otectus.mcamobcompat.hook.Hooks.armed(dev.otectus.mcamobcompat.hook.Hooks.MCA_COMMAND),
+                    "MCA's command hook did not land");
+            try {
+                Object handler = identity.getClass().getMethod("getInteractions").invoke(identity);
+                handler.getClass().getMethod("handle", ServerPlayer.class, String.class).invoke(handler, player, "stay");
+            } catch (ReflectiveOperationException failure) {
+                throw new IllegalStateException("MCA's command handler is not reachable", failure);
+            }
+            h.assertTrue("STAY".equals(McaBinding.moveState(identity).orElse("")), "MCA did not take its own Stay");
+        });
         h.runAtTickTime(100, () -> {
             h.assertTrue(GuardReflection.patrolling(guard).orElse(false), "MCA's Stay did not make the guard patrol");
             // What a restart forgets for this guard (only this one: other tests run beside it), then the
@@ -369,5 +439,118 @@ public final class CharacterGameTests {
             identity.discard();
             h.succeed();
         });
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 40)
+    public static void roleDialogueConditionMatchesOnlyTheServingOwner(GameTestHelper h) {
+        floor(h);
+        Mob guard = ProxyGameTests.guard(h);
+        Villager person = GuardProxy.create(h.getLevel(), guard);
+        h.assertTrue(person != null, "No MCA person was created for the guard");
+        Villager plain = ProxyGameTests.mcaVillager(h, new BlockPos(7, 1, 5));
+        ServerPlayer player = player(h, "Listener");
+        ServerPlayer stranger = player(h, "Stranger");
+        GuardReflection.setOwnerId(guard, player.getUUID());
+
+        RoleDialogue.extend();
+        h.assertTrue(RoleDialogue.available(), "MCA dialogue condition registry was not reached");
+        h.assertTrue(RoleDialogue.weight(person, player, new JsonPrimitive("guard")) > 0.0F,
+                "Guard person did not match 'guard' role dialogue condition");
+        h.assertTrue(RoleDialogue.weight(person, stranger, new JsonPrimitive("guard")) == 0.0F,
+                "Guard person matched 'guard' role dialogue condition for a non-owner");
+        h.assertTrue(RoleDialogue.weight(person, player, new JsonPrimitive("recruit")) == 0.0F,
+                "Guard person matched 'recruit' role dialogue condition");
+        h.assertTrue(RoleDialogue.weight(plain, player, new JsonPrimitive("guard")) == 0.0F,
+                "Plain villager matched 'guard' role dialogue condition");
+
+        ConfigAccess.override(McaMobCompatConfig.SERVER.roleDialogue, false, () ->
+                h.assertTrue(RoleDialogue.weight(person, player, new JsonPrimitive("guard")) == 0.0F,
+                        "Role dialogue condition remained active when roleDialogue was disabled"));
+
+        guard.discard();
+        plain.discard();
+        h.succeed();
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 60)
+    public static void transportOperationReunitesCarriedActorWithItsPersonAcrossRelocation(GameTestHelper h) {
+        floor(h);
+        Mob guard = ProxyGameTests.guard(h);
+        Villager person = GuardProxy.create(h.getLevel(), guard);
+        h.assertTrue(person != null, "No MCA person was created for the guard");
+        UUID guardId = guard.getUUID();
+        UUID personId = person.getUUID();
+        double beforeY = person.getY();
+
+        CompoundTag saved = new CompoundTag();
+        h.assertTrue(guard.save(saved), "Could not serialize the guard before pickup removal");
+        guard.remove(Entity.RemovalReason.UNLOADED_WITH_PLAYER);
+
+        h.assertTrue(GuardIdentityStore.get(h.getLevel().getServer()).pendingOperation(OperationKind.TRANSPORT, guardId) != null,
+                "Unloading a linked actor with player did not open a TRANSPORT operation");
+        h.assertTrue(!person.isRemoved(), "Transport removal discarded or removed the hidden person");
+        h.assertTrue(person.getY() >= beforeY + CharacterTransport.CARRIER_Y_OFFSET - 0.5D,
+                "Carried person remained at player height instead of parking clear of placement rays");
+        h.assertTrue(person.getBbWidth() <= ProxyShapeHandler.CARRIED_PROXY_SIZE + 1.0E-3F
+                        && person.getBbHeight() <= ProxyShapeHandler.CARRIED_PROXY_SIZE + 1.0E-3F,
+                "Carried person kept full proxy dimensions while its actor was carried");
+
+        Entity placed = EntityType.loadEntityRecursive(saved, h.getLevel(), entity -> {
+            entity.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 1, 5))));
+            return entity;
+        });
+        h.assertTrue(placed instanceof Mob, "Could not reload the transported guard");
+        h.getLevel().addFreshEntity(placed);
+        Mob placedMob = (Mob) placed;
+
+        Villager reunited = GuardProxy.proxyOf(placedMob);
+        h.assertTrue(reunited == person && personId.equals(reunited.getUUID()),
+                "Transport placement did not reunite the exact person");
+        h.assertTrue(Math.abs(person.getY() - placed.getY()) < 0.5D,
+                "Reunited person did not return to its placed actor's height");
+        h.assertTrue(person.getBbWidth() > ProxyShapeHandler.CARRIED_PROXY_SIZE,
+                "Reunited person did not restore normal proxy dimensions");
+        h.assertTrue(GuardIdentityStore.get(h.getLevel().getServer()).pendingOperation(OperationKind.TRANSPORT, guardId) == null,
+                "Pending TRANSPORT operation was not settled after placement");
+        h.assertTrue(CharacterTransport.activeTicketCount() == 0,
+                "Temporary rendezvous chunk tickets remained active after reunion");
+
+        placedMob.discard();
+        if (!person.isRemoved()) {
+            person.discard();
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 60)
+    public static void hiddenProxyBlocksOffhandAndHostileClicks(GameTestHelper h) {
+        floor(h);
+        Pillager pillager = EntityType.PILLAGER.create(h.getLevel());
+        h.assertTrue(pillager != null, "Could not create a Pillager");
+        pillager.moveTo(h.absoluteVec(new Vec3(5.5D, 1.0D, 5.5D)));
+        pillager.setItemSlot(EquipmentSlot.HEAD, Raid.getLeaderBannerInstance());
+        h.assertTrue(h.getLevel().addFreshEntity(pillager), "Could not spawn the Pillager captain");
+        Villager person = GuardProxy.createImmediate(h.getLevel(), pillager);
+        h.assertTrue(person != null, "No MCA person was created for the Pillager");
+        ServerPlayer player = player(h, "ClickTester");
+        player.moveTo(h.absoluteVec(new Vec3(6.5D, 1.0D, 5.5D)));
+
+        try {
+            var offhand = new PlayerInteractEvent.EntityInteract(player, InteractionHand.OFF_HAND, person);
+            MinecraftForge.EVENT_BUS.post(offhand);
+            h.assertTrue(offhand.isCanceled(),
+                    "Off-hand interaction on a hidden proxy was not blocked and could bypass Carry On / MCA routing");
+
+            var mainhand = new PlayerInteractEvent.EntityInteract(player, InteractionHand.MAIN_HAND, person);
+            MinecraftForge.EVENT_BUS.post(mainhand);
+            h.assertTrue(mainhand.isCanceled(),
+                    "Main-hand interaction on a hostile Pillager's hidden proxy leaked past the bridge");
+        } finally {
+            pillager.discard();
+            if (!person.isRemoved()) {
+                person.discard();
+            }
+        }
+        h.succeed();
     }
 }

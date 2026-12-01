@@ -105,7 +105,9 @@ class McaBindingProbeTest {
 
                 String nodeReport = familyNodeReport(loader, root.get(), name);
                 String editorReport = editorHookReport(loader, root.get(), name);
-                System.out.println("[probe] " + name + " -> " + root.get() + "; " + nodeReport + "; " + editorReport);
+                String answersReport = answersHookReport(loader, root.get(), name);
+                System.out.println("[probe] " + name + " -> " + root.get() + "; " + nodeReport + "; " + editorReport
+                        + "; " + answersReport);
             }
         }
     }
@@ -167,6 +169,46 @@ class McaBindingProbeTest {
                 && m.getReturnType().getName().equals("net.minecraft.nbt.CompoundTag"));
         assertTrue(data, jar + ": VillagerEditorSyncRequest has no payload accessor");
         return "editor hook target " + bracketed.getName() + "(ServerPlayer)";
+    }
+
+    /**
+     * The dialogue-answers hook's target, as its contract names it: {@code Question#getValidAnswers(ServerPlayer,
+     * VillagerEntityMCA)} returning a {@code List}, whose villager parameter extends vanilla's {@code Villager}
+     * (the hook takes it as one, through {@code @Coerce}); and the answer this mod admits for a visiting
+     * trader, MCA's own {@code stay} on its main menu, still there and still reserved for its adventurers.
+     */
+    private static String answersHookReport(URLClassLoader loader, String root, String jar) throws Exception {
+        Class<?> dialogues = Class.forName(root + ".resources.Dialogues", false, loader);
+        Class<?> question = Class.forName(root + ".resources.data.dialogue.Question", false, loader);
+        Class<?> answerClass = Class.forName(root + ".resources.data.dialogue.Answer", false, loader);
+        Class<?> player = Class.forName("net.minecraft.server.level.ServerPlayer", false, loader);
+        Class<?> villager = Class.forName(root + ".entity.VillagerEntityMCA", false, loader);
+        Method answers = question.getDeclaredMethod("getValidAnswers", player, villager);
+        assertEquals(List.class, answers.getReturnType(), jar + ": getValidAnswers changed shape");
+        Method select = dialogues.getDeclaredMethod("selectAnswer", villager, player, String.class, String.class);
+        assertEquals(void.class, select.getReturnType(), jar + ": Dialogues#selectAnswer changed shape");
+        Method constraintCheck = answerClass.getDeclaredMethod("isValidForConstraint", java.util.Set.class);
+        assertEquals(boolean.class, constraintCheck.getReturnType(), jar + ": Answer#isValidForConstraint changed shape");
+        assertTrue(Class.forName("net.minecraft.world.entity.npc.Villager", false, loader).isAssignableFrom(villager),
+                jar + ": MCA's villager no longer extends Villager, so the hook's @Coerce would not bind");
+        // findResource: this jar's own file; the parent loader carries the development MCA's.
+        URL dialogue = loader.findResource("data/mca/dialogues/main.json");
+        assertNotNull(dialogue, jar + ": MCA's main dialogue is missing");
+        try (var stream = dialogue.openStream()) {
+            var main = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(stream,
+                    java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            boolean stay = false;
+            for (var element : main.getAsJsonArray("answers")) {
+                var answer = element.getAsJsonObject();
+                if ("stay".equals(answer.get("name").getAsString())) {
+                    stay = "adventurer".equals(answer.has("constraints") ? answer.get("constraints").getAsString() : "")
+                            && answer.toString().contains("stay_in_village");
+                }
+            }
+            assertTrue(stay, jar + ": MCA's main menu no longer has its adventurer-only \"stay\" answer with the "
+                    + "stay_in_village command, which a visiting trader is offered");
+        }
+        return "answers hook target getValidAnswers(ServerPlayer, " + villager.getSimpleName() + ")";
     }
 
     /**

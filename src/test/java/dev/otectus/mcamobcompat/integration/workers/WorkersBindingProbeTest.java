@@ -19,8 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Replays {@link WorkersBinding} against the audited Villager Workers jar (with the Recruits jar it
- * extends), each in a loader that hides any development copy. Skipped without the jars, as on NeoForge.
+ * Replays {@link WorkersBinding} against every audited Villager Workers jar (with the Recruits jar it
+ * extends), each in a loader of its own that hides any development copy. Skipped without the jars, as on
+ * NeoForge, where Workers has no build.
  */
 class WorkersBindingProbeTest {
 
@@ -58,26 +59,38 @@ class WorkersBindingProbeTest {
         }
     }
 
+    /**
+     * Each Villager Workers build of the fleet ({@code workers_probe_versions}: 2.0.3 and 2.1.0), each in a loader
+     * of its own beside the Recruits jar it extends, so two builds never shadow each other.
+     */
     @Test
-    void everyMemberBinds() throws Exception {
+    void everyMemberBindsInEveryBuild() throws Exception {
         List<URL> workers = jars("mcamobcompat.probe.workers");
         Assumptions.assumeFalse(workers.isEmpty(), "No Villager Workers jar to probe; run via Gradle on Forge.");
-        List<URL> all = new ArrayList<>(workers);
-        all.addAll(jars("mcamobcompat.probe.recruits"));
-        try (URLClassLoader loader = new URLClassLoader(all.toArray(URL[]::new),
-                new HidingLoader(WorkersBindingProbeTest.class.getClassLoader()))) {
-            WorkersBinding.bindAgainst(loader);
-            assertEquals(Map.of(), WorkersBinding.failures(), "Villager Workers renamed or removed a bound member.");
-            assertTrue(WorkersBinding.isAvailable());
-            for (String line : WorkersBinding.describeBindings()) {
-                assertTrue(line.endsWith(": ok"), "Unbound: " + line);
+        List<URL> recruits = jars("mcamobcompat.probe.recruits");
+        for (URL build : workers) {
+            WorkersBinding.resetForProbe();
+            List<URL> all = new ArrayList<>();
+            all.add(build);
+            all.addAll(recruits);
+            try (URLClassLoader loader = new URLClassLoader(all.toArray(URL[]::new),
+                    new HidingLoader(WorkersBindingProbeTest.class.getClassLoader()))) {
+                WorkersBinding.bindAgainst(loader);
+                assertEquals(Map.of(), WorkersBinding.failures(), build + ": Villager Workers renamed or removed a bound member.");
+                assertTrue(WorkersBinding.isAvailable(), build + " did not bind");
+                for (String line : WorkersBinding.describeBindings()) {
+                    assertTrue(line.endsWith(": ok"), build + " unbound: " + line);
+                }
+                // Workers' working state is read through isWorking(); its follow-state number is Workers'
+                // own, kept in WorkersAdapter.WORKING and checked here against the shipped bytecode's intent.
+                Class<?> worker = Class.forName("com.talhanation.workers.entities.AbstractWorkerEntity", false, loader);
+                Method working = worker.getMethod("isWorking");
+                assertEquals(boolean.class, working.getReturnType(), build + ": isWorking changed");
+                assertEquals(6, WorkersAdapter.WORKING, "The adapter's working follow state drifted from Workers.");
+                // The merchant's stall opens on a click that does not crouch: its entity is still the merchant.
+                Class.forName("com.talhanation.workers.entities.MerchantEntity", false, loader);
             }
-            // Workers' working state is read through isWorking(); its follow-state number is Workers'
-            // own, kept in WorkersAdapter.WORKING and checked here against the shipped bytecode's intent.
-            Class<?> worker = Class.forName("com.talhanation.workers.entities.AbstractWorkerEntity", false, loader);
-            Method working = worker.getMethod("isWorking");
-            assertEquals(boolean.class, working.getReturnType());
-            assertEquals(6, WorkersAdapter.WORKING, "The adapter's working follow state drifted from Workers 2.0.3.");
         }
+        assertTrue(workers.size() >= 2, "The fleet lists fewer than the two audited Workers builds: " + workers);
     }
 }

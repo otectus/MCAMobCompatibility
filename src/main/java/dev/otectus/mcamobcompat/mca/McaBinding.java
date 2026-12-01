@@ -3,9 +3,11 @@ package dev.otectus.mcamobcompat.mca;
 import dev.otectus.mcamobcompat.McaMobCompat;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -131,10 +133,100 @@ public final class McaBinding {
     private static volatile Method personalityId;
     private static volatile Method personalityLookup;
 
+    /**
+     * {@code EntityCommandHandler#entity}: the villager a command handler belongs to. Read by the command
+     * hook, which receives the handler and must know whose order it is.
+     */
+    private static volatile java.lang.reflect.Field commandHandlerEntity;
+
+    /** {@code VillagerLike#getClothes()} and {@code #setClothes(String)}: a render view's role outfit. */
+    private static volatile Method getClothes;
+    private static volatile Method setClothes;
+
+    /**
+     * {@code VillagerLike#getRawScaleFactor()}: the vertical scale MCA's renderer draws a person at. MCA's
+     * 1.21.1 7.7 line names it {@code getRawVerticalScaleFactor()}, and 7.8+ names it
+     * {@code getVisualVerticalScaleFactor()}, unchanged in its body.
+     */
+    private static volatile Method rawScaleFactor;
+
+    /**
+     * Optional static {@code VillagerEditorSyncRequest#createEditorPatch(CompoundTag)}: present on MCA
+     * 7.7.36+ / 7.8.0+ (null on 7.6 and earlier 7.7 builds), filtering an editor payload down to keys MCA's
+     * allowlist accepts.
+     */
+    private static volatile Method createEditorPatch;
+
+    /**
+     * MCA's dialogue: {@code Dialogues#getInstance()}, {@code #getQuestion(String)},
+     * {@code Question#getAnswers()}, {@code Answer#getResults()}, static {@code Result#fromJson(JsonObject)},
+     * and the condition registry {@code GiftPredicate#register(String, BiFunction, Factory)} with its
+     * {@code Condition} and {@code Factory} interfaces, which a {@link java.lang.reflect.Proxy} implements.
+     */
+    private static volatile Method dialoguesInstance;
+    private static volatile Method dialoguesQuestion;
+    private static volatile Method questionAnswers;
+    private static volatile Method answerResults;
+
+    /**
+     * {@code Question#getName()} and {@code Answer#getName()}: which question MCA is listing answers for, and
+     * each of its answers in MCA's own order -- what the dialogue-answers hook needs to admit one of MCA's own
+     * answers for a role MCA's constraints do not know.
+     */
+    private static volatile Method questionName;
+    private static volatile Method answerName;
+    private static volatile Method resultFromJson;
+    private static volatile Method registerCondition;
+    private static volatile Class<?> conditionInterface;
+    private static volatile Class<?> factoryInterface;
+
+    /**
+     * {@code VillagerEntityMCA#getDespawnDelay()} and {@code #setDespawnDelay(int)}: MCA's own mark of a
+     * temporary villager. MCA's residency asks {@code requiresHome()}, which is false while the delay is
+     * positive, so a visitor's person never takes a home village -- the same rule MCA applies to its own
+     * hired adventurers.
+     */
+    private static volatile Method getDespawnDelay;
+    private static volatile Method setDespawnDelay;
+
+    /** {@code Residency#leaveHome()}: how MCA itself takes a villager off a village's residents. */
+    private static volatile Method leaveHome;
+
+    /**
+     * {@code VillagerEntityMCA#getInteractions()}, its command handler's {@code stopInteracting()} and
+     * {@code getInteractingPlayer()}: MCA's own session with the player whose screen is open, closed the
+     * way MCA closes it.
+     */
+    private static volatile Method getInteractions;
+    private static volatile Method stopInteracting;
+    private static volatile Method getInteractingPlayer;
+
+    /**
+     * {@code item.SpecialCaseGift}: the marker MCA's gift handling hands its relationship items to --
+     * engagement and wedding rings, the matchmaker's ring -- instead of scoring them as gifts. Each is a
+     * permanent commitment, refused for a person whose role cannot keep one.
+     */
+    private static volatile Class<?> specialCaseGift;
+
+    /**
+     * {@code entity.interaction.Constraint.VILLAGE_HAS_SPACE}, as the {@code BiPredicate} it is: MCA's own
+     * move-in rule, true when the player's last seen village has room. MCA's dialogue refuses to let a
+     * villager stay without it.
+     */
+    private static volatile java.util.function.BiPredicate<Object, Object> villageSpaceRule;
+
+    /** Its field, bound by shape at start without initialising MCA's enum; read on first use. */
+    private static volatile java.lang.reflect.Field villageSpaceField;
+
     /** {@code FamilyTree#get(ServerLevel)}, {@code #getOrEmpty(UUID)}, {@code #remove(UUID)}. */
     private static volatile Method familyGet;
     private static volatile Method familyLookup;
     private static volatile Method familyRemove;
+
+    /** {@code Config#getInstance()} and its {@code useMCAVoices} / {@code useVanillaVoices} flags. */
+    private static volatile Method configInstance;
+    private static volatile Field useMcaVoicesField;
+    private static volatile Field useVanillaVoicesField;
 
     /** Members that failed to bind or were retired, with the reason, for {@code /mcamobcompat mca}. */
     private static final Map<String, String> FAILURES = new ConcurrentHashMap<>();
@@ -184,6 +276,118 @@ public final class McaBinding {
             }
         } catch (ReflectiveOperationException | LinkageError t) {
             warnMissing("FamilyTree", t);
+        }
+
+        // The command handler's villager field, for the command hook. Its declared type is the handler's
+        // type variable, which erases to Entity; anything else is a different shape.
+        try {
+            Class<?> handler = Class.forName(packageRoot + ".entity.interaction.EntityCommandHandler", false, loader);
+            java.lang.reflect.Field field = handler.getDeclaredField("entity");
+            if (!Entity.class.isAssignableFrom(field.getType())) {
+                throw new NoSuchFieldException("entity is a " + field.getType().getName());
+            }
+            field.setAccessible(true);
+            commandHandlerEntity = field;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+            warnMissing("EntityCommandHandler.entity", t);
+        }
+
+        try {
+            Class<?> marker = Class.forName(packageRoot + ".item.SpecialCaseGift", false, loader);
+            if (!marker.isInterface()) {
+                throw new ClassNotFoundException("SpecialCaseGift is not an interface");
+            }
+            specialCaseGift = marker;
+        } catch (ReflectiveOperationException | LinkageError t) {
+            warnMissing("SpecialCaseGift", t);
+        }
+
+        try {
+            // Bound by shape only: reading an enum constant initialises MCA's enum, which waits for first use.
+            Class<?> constraint = Class.forName(packageRoot + ".entity.interaction.Constraint", false, loader);
+            java.lang.reflect.Field field = constraint.getField("VILLAGE_HAS_SPACE");
+            if (!field.isEnumConstant() || !java.util.function.BiPredicate.class.isAssignableFrom(constraint)) {
+                throw new NoSuchFieldException("Constraint.VILLAGE_HAS_SPACE is not a BiPredicate constant");
+            }
+            villageSpaceField = field;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+            warnMissing("Constraint.VILLAGE_HAS_SPACE", t);
+        }
+
+        // A visitor's temporary mark, and MCA's own interaction session. getInteractions() has a covariant
+        // bridge twin, so it is bound by getMethod, which picks the most specific return type.
+        getDespawnDelay = typed(villagerClass, "getDespawnDelay", int.class);
+        setDespawnDelay = typed(villagerClass, "setDespawnDelay", void.class, int.class);
+        getInteractions = typed(villagerClass, "getInteractions", null);
+        if (getInteractions != null) {
+            stopInteracting = typed(getInteractions.getReturnType(), "stopInteracting", void.class);
+            getInteractingPlayer = typed(getInteractions.getReturnType(), "getInteractingPlayer", Optional.class);
+        }
+
+        // Clothes and scale: MCA's own VillagerLike defaults, on the villager class.
+        getClothes = typed(villagerClass, "getClothes", String.class);
+        setClothes = typed(villagerClass, "setClothes", void.class, String.class);
+        String scaleMethod = hasPublicMethod(villagerClass, "getRawScaleFactor") ? "getRawScaleFactor"
+                : hasPublicMethod(villagerClass, "getRawVerticalScaleFactor") ? "getRawVerticalScaleFactor"
+                : "getVisualVerticalScaleFactor";
+        rawScaleFactor = typed(villagerClass, scaleMethod, float.class);
+
+        // Optional editor patch filter introduced on MCA 7.7.36+ / 7.8.0+; legitimately absent on older jars.
+        try {
+            Class<?> editorRequestClass = Class.forName(packageRoot + ".network.c2s.VillagerEditorSyncRequest", false, loader);
+            Method patch = editorRequestClass.getMethod("createEditorPatch", net.minecraft.nbt.CompoundTag.class);
+            if (Modifier.isStatic(patch.getModifiers()) && patch.getReturnType() == net.minecraft.nbt.CompoundTag.class) {
+                createEditorPatch = patch;
+            }
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            createEditorPatch = null;
+        }
+
+        // Dialogue and its conditions. Each type comes off a bound accessor's return type where it can, so
+        // the class names written here are the two the chain starts from.
+        try {
+            Class<?> dialogues = Class.forName(packageRoot + ".resources.Dialogues", false, loader);
+            dialoguesInstance = dialogues.getMethod("getInstance");
+            dialoguesQuestion = dialogues.getMethod("getQuestion", String.class);
+            Class<?> question = dialoguesQuestion.getReturnType();
+            questionAnswers = question.getMethod("getAnswers");
+            questionName = typed(question, "getName", String.class);
+            Class<?> answer = (Class<?>) ((java.lang.reflect.ParameterizedType) questionAnswers.getGenericReturnType())
+                    .getActualTypeArguments()[0];
+            answerResults = answer.getMethod("getResults");
+            answerName = typed(answer, "getName", String.class);
+            Class<?> result = (Class<?>) ((java.lang.reflect.ParameterizedType) answerResults.getGenericReturnType())
+                    .getActualTypeArguments()[0];
+            resultFromJson = result.getMethod("fromJson", com.google.gson.JsonObject.class);
+            if (!Modifier.isStatic(dialoguesInstance.getModifiers()) || !Modifier.isStatic(resultFromJson.getModifiers())) {
+                throw new NoSuchMethodException("Dialogues.getInstance or Result.fromJson is not static");
+            }
+        } catch (ReflectiveOperationException | LinkageError | ClassCastException t) {
+            dialoguesInstance = null;
+            warnMissing("Dialogues", t);
+        }
+        try {
+            Class<?> gifts = Class.forName(packageRoot + ".entity.interaction.gifts.GiftPredicate", false, loader);
+            for (Method method : gifts.getMethods()) {
+                if (method.getName().equals("register") && method.getParameterCount() == 3
+                        && Modifier.isStatic(method.getModifiers())
+                        && method.getParameterTypes()[0] == String.class
+                        && method.getParameterTypes()[1] == java.util.function.BiFunction.class
+                        && method.getParameterTypes()[2].isInterface()) {
+                    registerCondition = method;
+                    factoryInterface = method.getParameterTypes()[2];
+                }
+            }
+            if (factoryInterface != null) {
+                Method parse = findMethod(factoryInterface, "parse", 1);
+                conditionInterface = parse == null || !parse.getReturnType().isInterface() ? null : parse.getReturnType();
+            }
+            if (registerCondition == null || conditionInterface == null) {
+                registerCondition = null;
+                throw new NoSuchMethodException("GiftPredicate.register(String, BiFunction, Factory)");
+            }
+        } catch (ReflectiveOperationException | LinkageError t) {
+            warnMissing("GiftPredicate.register", t);
         }
 
         // One catch per member, so one MCA rename disables one feature rather than all of them.
@@ -264,8 +468,11 @@ public final class McaBinding {
         getResidency = findMethod(villagerClass, "getResidency", 0);
         if (getResidency != null) {
             Class<?> residencyClass = getResidency.getReturnType();
-            seekHome = typed(residencyClass, "seekHome", void.class);
+            seekHome = typed(residencyClass,
+                    hasPublicMethod(residencyClass, "seekHome") ? "seekHome" : "reconcileVillageMembership", void.class);
             getHomeVillage = typed(residencyClass, "getHomeVillage", Optional.class);
+            leaveHome = typed(residencyClass,
+                    hasPublicMethod(residencyClass, "leaveHome") ? "leaveHome" : "leaveVillage", void.class);
         }
 
         // Same trick as the brain class itself: the memories type is the return type of the
@@ -276,6 +483,40 @@ public final class McaBinding {
             getHearts = typed(memoriesClass, "getHearts", int.class);
             modHearts = typed(memoriesClass, "modHearts", void.class, int.class);
             setHearts = typed(memoriesClass, "setHearts", void.class, int.class);
+        }
+
+        try {
+            Class<?> configClass = Class.forName(packageRoot + ".Config", false, loader);
+            Method instance = configClass.getMethod("getInstance");
+            if (!Modifier.isStatic(instance.getModifiers())) {
+                throw new NoSuchMethodException("Config.getInstance is not static");
+            }
+            Field mcaVoices = configClass.getField("useMCAVoices");
+            if (mcaVoices.getType() != boolean.class) {
+                throw new NoSuchFieldException("Config.useMCAVoices is a " + mcaVoices.getType().getName());
+            }
+            Field vanillaVoices = configClass.getField("useVanillaVoices");
+            if (vanillaVoices.getType() != boolean.class) {
+                throw new NoSuchFieldException("Config.useVanillaVoices is a " + vanillaVoices.getType().getName());
+            }
+            configInstance = instance;
+            useMcaVoicesField = mcaVoices;
+            useVanillaVoicesField = vanillaVoices;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+            configInstance = null;
+            useMcaVoicesField = null;
+            useVanillaVoicesField = null;
+            warnMissing("Config.voices", t);
+        }
+    }
+
+    /** Whether the class has a public method of this name taking nothing; asked without a warning. */
+    private static boolean hasPublicMethod(Class<?> owner, String name) {
+        try {
+            owner.getMethod(name);
+            return true;
+        } catch (ReflectiveOperationException | LinkageError absent) {
+            return false;
         }
     }
 
@@ -468,6 +709,226 @@ public final class McaBinding {
             setPersonality = null;
             retire("setPersonality", t);
             return false;
+        }
+    }
+
+    /**
+     * The villager an MCA command handler belongs to, read from the handler the command hook received.
+     * Empty for anything that is not such a handler, or when the member is unbound.
+     */
+    public static Optional<Entity> commandHandlerEntity(Object handler) {
+        java.lang.reflect.Field field = commandHandlerEntity;
+        if (field == null || handler == null || !field.getDeclaringClass().isInstance(handler)) {
+            return Optional.empty();
+        }
+        try {
+            Object value = field.get(handler);
+            return value instanceof Entity entity ? Optional.of(entity) : Optional.empty();
+        } catch (Throwable t) {
+            commandHandlerEntity = null;
+            retire("EntityCommandHandler.entity", t);
+            return Optional.empty();
+        }
+    }
+
+    /** Whether the command hook can tell whose command it received. */
+    public static boolean canReadCommandHandler() {
+        return commandHandlerEntity != null;
+    }
+
+    /** This villager's clothing texture id, as MCA stores it. Empty when unbound. */
+    public static Optional<String> clothes(Entity entity) {
+        Method accessor = getClothes;
+        if (accessor == null || !isBoundVillager(entity)) {
+            return Optional.empty();
+        }
+        try {
+            Object value = accessor.invoke(entity);
+            return value instanceof String text ? Optional.of(text) : Optional.empty();
+        } catch (Throwable t) {
+            getClothes = null;
+            retire("getClothes", t);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Sets a villager's clothing texture id through MCA's own setter: a role outfit on a client's detached
+     * render view, the outfit a built-in role's new person is born in, and a person's own clothes put back by
+     * {@link #keepingClothes}. Never anything else on a person: their own clothes stay theirs.
+     */
+    public static boolean setClothes(Entity entity, String clothes) {
+        Method setter = setClothes;
+        if (setter == null || clothes == null || !isBoundVillager(entity)) {
+            return false;
+        }
+        try {
+            setter.invoke(entity, clothes);
+            return true;
+        } catch (Throwable t) {
+            setClothes = null;
+            retire("setClothes", t);
+            return false;
+        }
+    }
+
+    /**
+     * Runs a profession change this mod makes on an existing person without letting it re-dress them. MCA
+     * dresses a villager for its new job whenever its profession changes on the server -- its
+     * {@code setVillagerData} calls {@code randomizeClothes}, outlaws excepted (and on 7.7 not when the
+     * clothing is locked) -- but the profession a serving person carries for MCA, or is given back on coming
+     * home, is no change of job: the person keeps the clothes they wore. A change MCA itself makes is never
+     * routed through here.
+     */
+    public static void keepingClothes(Entity person, Runnable change) {
+        String worn = clothes(person).orElse("");
+        change.run();
+        if (!worn.isEmpty() && !worn.equals(clothes(person).orElse(""))) {
+            setClothes(person, worn);
+        }
+    }
+
+    /** Whether role outfits can be drawn: MCA's clothes can be read and set by id. */
+    public static boolean canDress() {
+        return getClothes != null && setClothes != null;
+    }
+
+    /** The vertical scale MCA's renderer draws this person at, or 1 when it cannot be read. */
+    public static float verticalScale(Entity entity) {
+        Method accessor = rawScaleFactor;
+        if (accessor == null || !isBoundVillager(entity)) {
+            return 1.0F;
+        }
+        try {
+            Object value = accessor.invoke(entity);
+            return value instanceof Float scale && Float.isFinite(scale) && scale > 0.0F ? scale : 1.0F;
+        } catch (Throwable t) {
+            rawScaleFactor = null;
+            retire(accessor.getName(), t);
+            return 1.0F;
+        }
+    }
+
+    /** Whether MCA's dialogue can be extended: its questions read, and a condition type registered. */
+    public static boolean canExtendDialogue() {
+        return dialoguesInstance != null && resultFromJson != null && registerCondition != null
+                && conditionInterface != null && factoryInterface != null;
+    }
+
+    /**
+     * Registers a dialogue condition type with MCA, under this name, evaluated by {@code test}: given the
+     * villager, the player and the condition's own JSON, a weight MCA multiplies into the result's chance.
+     * Implemented as a {@link java.lang.reflect.Proxy} of MCA's own {@code Condition} and {@code Factory}
+     * interfaces, so no MCA type is named. A name MCA already has is left as it is.
+     *
+     * @return whether the type is registered now
+     */
+    public static boolean registerDialogueCondition(String name, DialogueCondition test) {
+        Method register = registerCondition;
+        Class<?> condition = conditionInterface;
+        Class<?> factory = factoryInterface;
+        if (register == null || condition == null || factory == null || name == null || test == null) {
+            return false;
+        }
+        try {
+            ClassLoader loader = condition.getClassLoader();
+            java.util.function.BiFunction<com.google.gson.JsonElement, String, Object> parser = (json, key) -> json;
+            Object factoryProxy = java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[]{factory},
+                    (proxy, method, args) -> {
+                        if (method.getName().equals("parse") && args != null && args.length == 1) {
+                            com.google.gson.JsonElement json = args[0] instanceof com.google.gson.JsonElement element
+                                    ? element : new com.google.gson.JsonObject();
+                            return conditionProxy(loader, condition, json, test);
+                        }
+                        return objectMethod(proxy, method, args, "mcamobcompat dialogue factory");
+                    });
+            register.invoke(null, name, parser, factoryProxy);
+            return true;
+        } catch (Throwable t) {
+            registerCondition = null;
+            retire("GiftPredicate.register", t);
+            return false;
+        }
+    }
+
+    private static Object conditionProxy(ClassLoader loader, Class<?> condition, com.google.gson.JsonElement json,
+                                         DialogueCondition test) {
+        return java.lang.reflect.Proxy.newProxyInstance(loader, new Class<?>[]{condition}, (proxy, method, args) -> {
+            if (method.getName().equals("test") && args != null && args.length == 3) {
+                try {
+                    Entity villager = args[0] instanceof Entity entity ? entity : null;
+                    net.minecraft.server.level.ServerPlayer player =
+                            args[2] instanceof net.minecraft.server.level.ServerPlayer serverPlayer ? serverPlayer : null;
+                    return test.weight(villager, player, json);
+                } catch (RuntimeException failure) {
+                    return 0.0F;
+                }
+            }
+            if (method.isDefault()) {
+                return java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args);
+            }
+            return objectMethod(proxy, method, args, "mcamobcompat dialogue condition");
+        });
+    }
+
+    private static Object objectMethod(Object proxy, Method method, Object[] args, String label) {
+        return switch (method.getName()) {
+            case "equals" -> args != null && args.length == 1 && proxy == args[0];
+            case "hashCode" -> System.identityHashCode(proxy);
+            case "toString" -> label;
+            default -> throw new UnsupportedOperationException(method.getName());
+        };
+    }
+
+    /** A dialogue condition this mod evaluates: a weight for one villager, player and JSON condition. */
+    @FunctionalInterface
+    public interface DialogueCondition {
+        float weight(Entity villager, net.minecraft.server.level.ServerPlayer player, com.google.gson.JsonElement json);
+    }
+
+    /**
+     * Adds results, built by MCA's own {@code Result.fromJson} from these JSON objects, to the first answer of
+     * one of MCA's loaded questions. MCA rebuilds its questions on every reload, so this is repeated after
+     * each one; {@code marker} lets the caller recognise an answer it already extended.
+     *
+     * @return how many results were added; -1 when the question is missing or cannot be extended
+     */
+    public static int addDialogueResults(String question, List<com.google.gson.JsonObject> results,
+                                         java.util.Set<Object> alreadyExtended) {
+        Method instance = dialoguesInstance;
+        if (instance == null || !canExtendDialogue()) {
+            return -1;
+        }
+        try {
+            Object dialogues = instance.invoke(null);
+            Object found = dialogues == null ? null : dialoguesQuestion.invoke(dialogues, question);
+            Object answers = found == null ? null : questionAnswers.invoke(found);
+            if (!(answers instanceof List<?> list) || list.isEmpty()) {
+                return -1;
+            }
+            Object answer = list.get(0);
+            if (alreadyExtended.contains(answer)) {
+                return 0;
+            }
+            Object current = answerResults.invoke(answer);
+            if (!(current instanceof List<?>)) {
+                return -1;
+            }
+            @SuppressWarnings("unchecked")
+            List<Object> target = (List<Object>) current;
+            List<Object> built = new ArrayList<>();
+            for (com.google.gson.JsonObject json : results) {
+                built.add(resultFromJson.invoke(null, json));
+            }
+            target.addAll(built);
+            alreadyExtended.add(answer);
+            return built.size();
+        } catch (UnsupportedOperationException immutable) {
+            return -1;
+        } catch (Throwable t) {
+            dialoguesInstance = null;
+            retire("Dialogues", t);
+            return -1;
         }
     }
 
@@ -749,6 +1210,24 @@ public final class McaBinding {
         }
     }
 
+    /**
+     * Loads MCA's two dialogue requests, so the dialogue hook lands -- or is seen not to -- before the start-up
+     * report, rather than on the first conversation. Answers whether both exist.
+     */
+    public static boolean loadDialogueRequestClasses() {
+        String root = packageRoot;
+        if (root == null) {
+            return false;
+        }
+        try {
+            Class.forName(root + ".network.c2s.InteractionDialogueMessage", false, McaBinding.class.getClassLoader());
+            Class.forName(root + ".network.c2s.InteractionDialogueInitMessage", false, McaBinding.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError absent) {
+            return false;
+        }
+    }
+
     /** A record accessor where there is one, the private field of that name where there is not. */
     private static Object readMember(Class<?> type, Object target, String name) throws ReflectiveOperationException {
         try {
@@ -762,6 +1241,32 @@ public final class McaBinding {
 
     /** One editor save request: what MCA's editor asked for, and for whom. */
     public record EditorRequest(String command, UUID target, net.minecraft.nbt.CompoundTag data) {
+    }
+
+    /**
+     * Narrows a rebuilt editor payload in place using MCA's own {@code createEditorPatch} filter when
+     * present (MCA 7.7.36+ / 7.8.0+). On 7.8+, {@code VillagerEditorSyncRequest#handleServer} rejects any
+     * payload containing keys outside MCA's top-level/MCA allowlist; older MCA builds lack
+     * {@code createEditorPatch} and accept the full rebuilt tag unchanged.
+     */
+    public static void narrowEditorPatch(net.minecraft.nbt.CompoundTag payload) {
+        Method filter = createEditorPatch;
+        if (filter == null || payload == null) {
+            return;
+        }
+        try {
+            if (filter.invoke(null, payload) instanceof net.minecraft.nbt.CompoundTag narrowed) {
+                for (String key : Set.copyOf(payload.getAllKeys())) {
+                    payload.remove(key);
+                }
+                for (String key : narrowed.getAllKeys()) {
+                    payload.put(key, narrowed.get(key).copy());
+                }
+            }
+        } catch (Throwable t) {
+            createEditorPatch = null;
+            retire("VillagerEditorSyncRequest.createEditorPatch", t);
+        }
     }
 
     /**
@@ -812,6 +1317,358 @@ public final class McaBinding {
     }
 
     /** The brain of a bound MCA villager, but only when {@code member} bound too. Null otherwise. */
+    // ------------------------------------------------------------------------------- visitors
+
+    /**
+     * The despawn delay MCA gives a temporary villager of its own. A visitor's person carries one this
+     * large, re-asserted by its pair's heartbeat, so it never runs out while this mod looks after it.
+     */
+    public static final int VISITOR_DELAY = Integer.MAX_VALUE / 2;
+
+    /** Whether residency can be withheld from a person on this MCA build: the temporary mark binds. */
+    public static boolean canMarkVisitors() {
+        return getDespawnDelay != null && setDespawnDelay != null;
+    }
+
+    /**
+     * Marks this person as a visitor to MCA -- {@code requiresHome()} false, so MCA's residency never
+     * takes a village for it -- or, with {@code visitor} false, as an ordinary resident again. Re-asserted
+     * only when it has drifted, so it costs nothing per tick. Answers whether the mark is as asked.
+     */
+    public static boolean markVisitor(Entity entity, boolean visitor) {
+        Method get = getDespawnDelay;
+        Method set = setDespawnDelay;
+        if (get == null || set == null || !isBoundVillager(entity)) {
+            return false;
+        }
+        try {
+            int delay = (int) get.invoke(entity);
+            if (visitor && delay < VISITOR_DELAY / 2) {
+                set.invoke(entity, VISITOR_DELAY);
+            } else if (!visitor && delay != 0) {
+                set.invoke(entity, 0);
+            }
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException t) {
+            retire("setDespawnDelay", t);
+            return false;
+        }
+    }
+
+    /**
+     * Takes this mod's own visitor mark off a person who is a resident now -- a patrol's soldier who was hired --
+     * and nothing else: MCA's own despawn countdown, which an adventurer of MCA's carries in the same field, is far
+     * shorter than the mark and is left alone. Answers whether a mark was taken off.
+     */
+    public static boolean clearVisitorMark(Entity entity) {
+        Method get = getDespawnDelay;
+        Method set = setDespawnDelay;
+        if (get == null || set == null || !isBoundVillager(entity)) {
+            return false;
+        }
+        try {
+            if ((int) get.invoke(entity) >= VISITOR_DELAY / 2) {
+                set.invoke(entity, 0);
+                return true;
+            }
+            return false;
+        } catch (ReflectiveOperationException | RuntimeException t) {
+            retire("setDespawnDelay", t);
+            return false;
+        }
+    }
+
+    /** Whether MCA currently counts this person as temporary (a positive despawn delay). */
+    public static boolean isMarkedVisitor(Entity entity) {
+        Method get = getDespawnDelay;
+        if (get == null || !isBoundVillager(entity)) {
+            return false;
+        }
+        try {
+            return (int) get.invoke(entity) > 0;
+        } catch (ReflectiveOperationException | RuntimeException t) {
+            retire("getDespawnDelay", t);
+            return false;
+        }
+    }
+
+    /** Takes this person off its home village's residents, as MCA itself does. Answers whether it ran. */
+    public static boolean leaveHome(Entity entity) {
+        Method residency = getResidency;
+        Method leave = leaveHome;
+        if (residency == null || leave == null || !isBoundVillager(entity)) {
+            return false;
+        }
+        try {
+            leave.invoke(residency.invoke(entity));
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException t) {
+            retire("leaveHome", t);
+            return false;
+        }
+    }
+
+    /**
+     * Whether a held item would make a permanent family commitment if given to a person through MCA's gift:
+     * one of MCA's relationship items, or a cake (MCA's gestation gift). With the marker unbound, every item
+     * of MCA's own namespace is treated as one, so an unrecognised MCA build fails closed rather than open.
+     */
+    public static boolean isCommitmentGift(net.minecraft.world.item.ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        if (stack.is(net.minecraft.world.item.Items.CAKE)) {
+            return true;
+        }
+        Class<?> marker = specialCaseGift;
+        if (marker != null) {
+            return marker.isInstance(stack.getItem());
+        }
+        return dev.otectus.mcamobcompat.util.ModIds.MCA.equals(
+                net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace());
+    }
+
+    /**
+     * Whether MCA holds non-zero hearts between this person and any player: anybody whose standing with them
+     * means something -- a conversation, a gift, a slight. True when it cannot be read, so a person is never
+     * treated as unmet on an MCA build this mod could not bind.
+     *
+     * <p>Not "any memory": MCA's memories tag defaults to one shared instance, and its
+     * {@code getMemoriesForPlayer} adds a player's entry to the tag in place before storing it, so the first
+     * player remembered by any villager still holding the default appears, with zero hearts, on every other
+     * one holding it too. A zero-hearts entry is therefore no evidence that anybody met this person.
+     */
+    public static boolean hasHeartsWithAnyone(Entity entity) {
+        Method accessor = getMemories;
+        Method reader = getHearts;
+        Object brain = boundBrain(entity, accessor);
+        if (brain == null || reader == null) {
+            return true;
+        }
+        try {
+            if (!(accessor.invoke(brain) instanceof Map<?, ?> map)) {
+                return true;
+            }
+            for (Object memory : map.values()) {
+                if (memory != null && reader.invoke(memory) instanceof Number hearts && hearts.intValue() != 0) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Throwable t) {
+            retire("getMemories", t);
+            return true;
+        }
+    }
+
+    /**
+     * Whether MCA's family tree says this person will be remembered: a partner, children, or a parent who
+     * is not one MCA generated. MCA asks exactly this at a death to decide whether a person leaves a trace.
+     * True when it cannot be read.
+     */
+    public static boolean willBeRemembered(Entity entity) {
+        if (!canRollbackSpawn() || entity == null || !(entity.level() instanceof ServerLevel level)) {
+            return true;
+        }
+        try {
+            Object tree = familyGet.invoke(null, level);
+            Object node = ((Optional<?>) familyLookup.invoke(tree, entity.getUUID())).orElse(null);
+            if (node == null) {
+                return false;
+            }
+            return !Boolean.FALSE.equals(node.getClass().getMethod("willBeRemembered").invoke(node));
+        } catch (Throwable t) {
+            retire("FamilyTreeNode.willBeRemembered", t);
+            return true;
+        }
+    }
+
+    /**
+     * MCA's own move-in rule for this person and player: whether the village the player was last in has
+     * room. Empty when it cannot be asked on this MCA build.
+     */
+    public static Optional<Boolean> villageHasSpace(Entity person, ServerPlayer player) {
+        if (villageSpaceRule == null && villageSpaceField != null) {
+            try {
+                @SuppressWarnings("unchecked")
+                java.util.function.BiPredicate<Object, Object> rule =
+                        (java.util.function.BiPredicate<Object, Object>) villageSpaceField.get(null);
+                villageSpaceRule = rule;
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError t) {
+                villageSpaceField = null;
+                retire("Constraint.VILLAGE_HAS_SPACE", t);
+            }
+        }
+        java.util.function.BiPredicate<Object, Object> test = villageSpaceRule;
+        if (test == null || player == null || !isBoundVillager(person)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(test.test(person, player));
+        } catch (RuntimeException t) {
+            retire("Constraint.VILLAGE_HAS_SPACE", t);
+            return Optional.empty();
+        }
+    }
+
+    /** The name of one of MCA's dialogue questions ({@code Question#getName()}), or empty. */
+    public static Optional<String> questionName(Object question) {
+        Method name = questionName;
+        if (question == null || name == null || !name.getDeclaringClass().isInstance(question)) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.ofNullable((String) name.invoke(question));
+        } catch (ReflectiveOperationException | RuntimeException t) {
+            questionName = null;
+            retire("Question.getName", t);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * The names of one of MCA's dialogue questions' answers, in MCA's own order (its answers sorted by
+     * priority when loaded), or an empty list when they cannot be read.
+     */
+    public static List<String> answerNames(Object question) {
+        Method answers = questionAnswers;
+        Method name = answerName;
+        if (question == null || answers == null || name == null || !answers.getDeclaringClass().isInstance(question)) {
+            return List.of();
+        }
+        try {
+            if (!(answers.invoke(question) instanceof List<?> list)) {
+                return List.of();
+            }
+            List<String> names = new ArrayList<>(list.size());
+            for (Object answer : list) {
+                if (answer != null && name.getDeclaringClass().isInstance(answer) && name.invoke(answer) instanceof String text) {
+                    names.add(text);
+                }
+            }
+            return names;
+        } catch (ReflectiveOperationException | RuntimeException t) {
+            answerName = null;
+            retire("Answer.getName", t);
+            return List.of();
+        }
+    }
+
+    /** The name of one of MCA's dialogue answers ({@code Answer#getName()}), or empty. */
+    public static Optional<String> answerName(Object answer) {
+        Method name = answerName;
+        if (answer == null || name == null || !name.getDeclaringClass().isInstance(answer)) {
+            return Optional.empty();
+        }
+        try {
+            return name.invoke(answer) instanceof String text ? Optional.of(text) : Optional.empty();
+        } catch (ReflectiveOperationException | RuntimeException t) {
+            answerName = null;
+            retire("Answer.getName", t);
+            return Optional.empty();
+        }
+    }
+
+    /** Whether one of MCA's own answers can be admitted for a role its constraints do not know. */
+    public static boolean canAdmitDialogueAnswers() {
+        return questionName != null && answerName != null && questionAnswers != null;
+    }
+
+    /** Dialogue request class to its villager-UUID field, bound on first use; a class without one maps to null. */
+    private static final Map<Class<?>, java.util.Optional<java.lang.reflect.Field>> DIALOGUE_FIELDS = new ConcurrentHashMap<>();
+
+    /**
+     * The villager one of MCA's dialogue requests names ({@code villagerUUID}, the same field in every MCA
+     * build of the fleet, a record component on NeoForge). Empty when the request has no such field, which
+     * the dialogue hook treats as "not a character's person".
+     */
+    public static Optional<UUID> dialogueVillager(Object request) {
+        if (request == null) {
+            return Optional.empty();
+        }
+        java.util.Optional<java.lang.reflect.Field> field = DIALOGUE_FIELDS.computeIfAbsent(request.getClass(), type -> {
+            try {
+                java.lang.reflect.Field found = type.getDeclaredField("villagerUUID");
+                if (found.getType() != UUID.class) {
+                    return java.util.Optional.empty();
+                }
+                found.setAccessible(true);
+                return java.util.Optional.of(found);
+            } catch (ReflectiveOperationException | RuntimeException t) {
+                FAILURES.putIfAbsent(type.getSimpleName() + ".villagerUUID", t.toString());
+                return java.util.Optional.empty();
+            }
+        });
+        try {
+            return field.isPresent() && field.get().get(request) instanceof UUID id ? Optional.of(id) : Optional.empty();
+        } catch (ReflectiveOperationException | RuntimeException t) {
+            return Optional.empty();
+        }
+    }
+
+    // ------------------------------------------------------------------------- MCA's own session
+
+    /** The player whose MCA screen this villager has open, if any, as MCA itself records it. */
+    public static Optional<Player> interactingPlayer(Entity entity) {
+        Method handler = getInteractions;
+        Method player = getInteractingPlayer;
+        if (handler == null || player == null || !isBoundVillager(entity)) {
+            return Optional.empty();
+        }
+        try {
+            Object value = player.invoke(handler.invoke(entity));
+            return value instanceof Optional<?> optional && optional.orElse(null) instanceof Player found
+                    ? Optional.of(found) : Optional.empty();
+        } catch (ReflectiveOperationException | RuntimeException t) {
+            retire("getInteractingPlayer", t);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Ends MCA's own session with this villager, the way MCA ends it: the player's screen is closed and
+     * MCA forgets who was interacting. Answers whether it ran.
+     */
+    public static boolean stopInteracting(Entity entity) {
+        Method handler = getInteractions;
+        Method stop = stopInteracting;
+        if (handler == null || stop == null || !isBoundVillager(entity)) {
+            return false;
+        }
+        try {
+            stop.invoke(handler.invoke(entity));
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException t) {
+            retire("stopInteracting", t);
+            return false;
+        }
+    }
+
+    /** Whether MCA's own config has MCA villager voices enabled (defaults to {@code true} if unbound). */
+    public static boolean usesMcaVoices() {
+        return readConfigFlag(useMcaVoicesField, true);
+    }
+
+    /** Whether MCA's own config falls back to vanilla villager voices (defaults to {@code false} if unbound). */
+    public static boolean usesVanillaVoices() {
+        return readConfigFlag(useVanillaVoicesField, false);
+    }
+
+    private static boolean readConfigFlag(Field field, boolean fallback) {
+        Method instance = configInstance;
+        if (instance == null || field == null) {
+            return fallback;
+        }
+        try {
+            Object cfg = instance.invoke(null);
+            return cfg != null ? field.getBoolean(cfg) : fallback;
+        } catch (Throwable t) {
+            configInstance = null;
+            retire("Config." + field.getName(), t);
+            return fallback;
+        }
+    }
+
     private static Object boundBrain(Entity entity, Method member) {
         return member == null || !isBoundVillager(entity) ? null : brainOf(entity);
     }
@@ -838,11 +1695,24 @@ public final class McaBinding {
         lines.add("getHomeVillage: " + state(getHomeVillage != null));
         lines.add("personality shape: " + personalityShape());
         lines.add("FamilyTree rollback: " + state(canRollbackSpawn()));
+        lines.add("EntityCommandHandler.entity (command hook): " + state(commandHandlerEntity != null));
+        lines.add("getClothes/setClothes (role outfits): " + state(canDress()));
+        lines.add("getRawScaleFactor (seat height): " + state(rawScaleFactor != null));
+        lines.add("dialogue extension: " + state(canExtendDialogue()));
+        lines.add("Question/Answer names (admitted answers): " + state(canAdmitDialogueAnswers()));
+        lines.add("getDespawnDelay/setDespawnDelay (visitors): " + state(getDespawnDelay != null && setDespawnDelay != null));
+        lines.add("leaveHome (visitors): " + state(leaveHome != null));
+        lines.add("getInteractions/stopInteracting (sessions): "
+                + state(getInteractions != null && stopInteracting != null && getInteractingPlayer != null));
+        lines.add("SpecialCaseGift (commitment gifts): " + state(specialCaseGift != null));
+        lines.add("Constraint.VILLAGE_HAS_SPACE (settlement): " + state(villageSpaceField != null));
+        lines.add("Config.voices (MCA/vanilla voice toggles): "
+                + state(configInstance != null && useMcaVoicesField != null && useVanillaVoicesField != null));
         return lines;
     }
 
     /** How many lines {@link #describeBindings} always returns, bound or not. */
-    public static final int BINDING_LINES = 19;
+    public static final int BINDING_LINES = 30;
 
     /** Members that failed to bind or were retired this session, with the reason. */
     public static Map<String, String> failures() {
@@ -919,6 +1789,33 @@ public final class McaBinding {
         familyGet = null;
         familyLookup = null;
         familyRemove = null;
+        commandHandlerEntity = null;
+        getClothes = null;
+        setClothes = null;
+        rawScaleFactor = null;
+        createEditorPatch = null;
+        dialoguesInstance = null;
+        dialoguesQuestion = null;
+        questionAnswers = null;
+        answerResults = null;
+        questionName = null;
+        answerName = null;
+        resultFromJson = null;
+        registerCondition = null;
+        conditionInterface = null;
+        factoryInterface = null;
+        getDespawnDelay = null;
+        setDespawnDelay = null;
+        leaveHome = null;
+        getInteractions = null;
+        stopInteracting = null;
+        getInteractingPlayer = null;
+        specialCaseGift = null;
+        villageSpaceRule = null;
+        villageSpaceField = null;
+        configInstance = null;
+        useMcaVoicesField = null;
+        useVanillaVoicesField = null;
         FAILURES.clear();
     }
 

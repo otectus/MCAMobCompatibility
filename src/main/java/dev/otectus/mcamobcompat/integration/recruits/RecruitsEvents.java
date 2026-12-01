@@ -50,7 +50,8 @@ public final class RecruitsEvents {
         }
         Entity recruit = RecruitsBinding.eventRecruit(event);
         if (recruit instanceof Mob mob && !mob.level().isClientSide) {
-            CharacterTransitions.onPromotion(mob, RecruitsBinding.promotingPlayer(event));
+            CharacterTransitions.onPromotion(mob, RecruitsBinding.promotingPlayer(event),
+                    RecruitsBinding.promotionTarget(event), RecruitsBinding.promotionName(event));
         }
     }
 }

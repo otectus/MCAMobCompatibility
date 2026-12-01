@@ -1,11 +1,16 @@
 package dev.otectus.mcamobcompat.integration.recruits;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
+import dev.otectus.mcamobcompat.util.Faults;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -15,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -75,6 +81,19 @@ public final class RecruitsBinding {
     private static volatile Method checkLevel;
     private static volatile Method applyRecruitValues;
     private static volatile Field maxXpForLevelUp;
+    private static volatile Field recruitCurrency;
+    private static volatile Method promotedProfession;
+    private static volatile Method promotedName;
+    private static volatile Field entitiesByProfession;
+    private static volatile Field diplomacyManager;
+    private static volatile Method diplomacyRelation;
+    private static volatile Method getState;
+    private static volatile Method getShouldRanged;
+    private static volatile Method getProtectUuid;
+    private static volatile Field despawnTimer;
+
+    /** Members that threw once and are not trusted again this session, by the name they were called by. */
+    private static final Set<String> RETIRED = ConcurrentHashMap.newKeySet();
 
     /** Members that failed to bind or were retired, with the reason, for the adapters report. */
     private static final Map<String, String> FAILURES = new ConcurrentHashMap<>();
@@ -119,6 +138,22 @@ public final class RecruitsBinding {
             applyVariantFromVillager = null;
             warnMissing("applyVariantFromVillager", new NoSuchMethodException("applyVariantFromVillager is not static"));
         }
+        // The owner's standing orders a defence must respect: the stance (0 neutral, 1 aggressive, 2 raid,
+        // 3 passive), ranged fire on or held, and whom the recruit protects. And the despawn timer Recruits arms
+        // on a patrol member (-1, never, until then and again once hired), which is what tells its own despawn
+        // apart from any other removal.
+        getState = typed(recruitClass, "getState", int.class);
+        getShouldRanged = typed(recruitClass, "getShouldRanged", boolean.class);
+        getProtectUuid = typed(recruitClass, "getProtectUUID", UUID.class);
+        try {
+            Field field = recruitClass.getField("despawnTimer");
+            despawnTimer = field.getType() == int.class && !Modifier.isStatic(field.getModifiers()) ? field : null;
+            if (despawnTimer == null) {
+                warnMissing("despawnTimer", new NoSuchFieldException("despawnTimer is not an instance int"));
+            }
+        } catch (ReflectiveOperationException | LinkageError t) {
+            warnMissing("despawnTimer", t);
+        }
 
         Class<?> commands = load(loader, "CommandEvents");
         if (commands != null && groupClass != null) {
@@ -135,6 +170,8 @@ public final class RecruitsBinding {
         }
         if (promotedEvent != null) {
             promotingPlayer = typed(promotedEvent, "getPromotingPlayer", Player.class);
+            promotedProfession = typed(promotedEvent, "getNewProfession", int.class);
+            promotedName = typed(promotedEvent, "getNewName", String.class);
         }
         if (hiredEvent != null) {
             hiredPlayer = typed(hiredEvent, "getPlayer", Player.class);
@@ -142,6 +179,13 @@ public final class RecruitsBinding {
 
         Class<?> events = load(loader, "RecruitEvents");
         if (events != null) {
+            try {
+                Field field = events.getField("entitiesByProfession");
+                entitiesByProfession = Modifier.isStatic(field.getModifiers()) && java.util.Map.class.isAssignableFrom(field.getType())
+                        ? field : null;
+            } catch (ReflectiveOperationException | LinkageError t) {
+                warnMissing("entitiesByProfession", t);
+            }
             try {
                 Field field = events.getField("recruitsGroupsManager");
                 if (Modifier.isStatic(field.getModifiers())) {
@@ -176,6 +220,28 @@ public final class RecruitsBinding {
                 maxXpForLevelUp = Modifier.isStatic(field.getModifiers()) ? field : null;
             } catch (ReflectiveOperationException | LinkageError t) {
                 warnMissing("RecruitsMaxXpForLevelUp", t);
+            }
+            try {
+                Field field = config.getField("RecruitCurrency");
+                recruitCurrency = Modifier.isStatic(field.getModifiers()) ? field : null;
+            } catch (ReflectiveOperationException | LinkageError t) {
+                warnMissing("RecruitCurrency", t);
+            }
+        }
+
+        // Diplomacy between Recruits' factions: which teams are allies, neutral or at war. Its own manager,
+        // a static field of FactionEvents, and its own getRelation(team, team).
+        Class<?> factions = load(loader, "FactionEvents");
+        if (factions != null) {
+            try {
+                Field field = factions.getField("recruitsDiplomacyManager");
+                if (Modifier.isStatic(field.getModifiers())) {
+                    diplomacyManager = field;
+                    Method relation = field.getType().getMethod("getRelation", String.class, String.class);
+                    diplomacyRelation = relation.getReturnType().isEnum() ? relation : null;
+                }
+            } catch (ReflectiveOperationException | LinkageError t) {
+                warnMissing("recruitsDiplomacyManager.getRelation", t);
             }
         }
     }
@@ -249,7 +315,18 @@ public final class RecruitsBinding {
         checkLevel = null;
         applyRecruitValues = null;
         maxXpForLevelUp = null;
+        recruitCurrency = null;
+        promotedProfession = null;
+        promotedName = null;
+        entitiesByProfession = null;
+        diplomacyManager = null;
+        diplomacyRelation = null;
+        getState = null;
+        getShouldRanged = null;
+        getProtectUuid = null;
+        despawnTimer = null;
         FAILURES.clear();
+        RETIRED.clear();
     }
 
     /** Whether the actor-recognition core bound: the class and the owner and follow accessors. */
@@ -276,7 +353,17 @@ public final class RecruitsBinding {
 
     /** Whether a civilian return can release the recruit through Recruits' own {@code disband}. */
     public static boolean canDisband() {
-        return isAvailable() && disband != null;
+        return isAvailable() && disband != null && !RETIRED.contains("disband");
+    }
+
+    /** Whether a recruit's whole inventory can be read, which a civilian return needs before it starts. */
+    public static boolean canReadInventory() {
+        return getInventory != null && !RETIRED.contains("getInventory");
+    }
+
+    /** Whether a member threw this session and is no longer trusted. */
+    public static boolean retired(String member) {
+        return RETIRED.contains(member);
     }
 
     /** The event classes, for the loader's event bus; null when the build does not have them. */
@@ -339,12 +426,60 @@ public final class RecruitsBinding {
     }
 
     public static Optional<SimpleContainer> inventory(Entity recruit) {
+        Faults.Mode fault = Faults.mode(Faults.RECRUITS_INVENTORY);
+        if (fault == Faults.Mode.MISSING) {
+            return Optional.empty();
+        }
+        if (fault == Faults.Mode.THROW) {
+            return Optional.empty();
+        }
         Object value = call(getInventory, "getInventory", recruit);
         return value instanceof SimpleContainer container ? Optional.of(container) : Optional.empty();
     }
 
     public static boolean canBeHired(Entity recruit) {
         return Boolean.TRUE.equals(call(canBeHired, "canBeHired", recruit));
+    }
+
+    /** Recruits' stance: 0 neutral, 1 aggressive, 2 raid, 3 passive; empty when it cannot be read. */
+    public static OptionalInt stance(Entity recruit) {
+        Object value = call(getState, "getState", recruit);
+        return value instanceof Integer state ? OptionalInt.of(state) : OptionalInt.empty();
+    }
+
+    /** Whether the recruit's ranged fire is on (false: the owner told it to hold fire); empty when unknown. */
+    public static Optional<Boolean> rangedFire(Entity recruit) {
+        Object value = call(getShouldRanged, "getShouldRanged", recruit);
+        return value instanceof Boolean fire ? Optional.of(fire) : Optional.empty();
+    }
+
+    /** Whom the recruit protects on its owner's order, if anyone. */
+    public static Optional<UUID> protecting(Entity recruit) {
+        Object value = call(getProtectUuid, "getProtectUUID", recruit);
+        return value instanceof UUID uuid ? Optional.of(uuid) : Optional.empty();
+    }
+
+    /**
+     * Recruits' despawn timer: -1 for a recruit that never despawns (every hired one), otherwise the ticks left
+     * before Recruits' own despawn check starts, which is 0 once it runs. Empty when it cannot be read.
+     */
+    public static OptionalInt despawnTimer(Entity recruit) {
+        Field field = despawnTimer;
+        if (field == null || !isRecruit(recruit) || RETIRED.contains("despawnTimer")) {
+            return OptionalInt.empty();
+        }
+        try {
+            return OptionalInt.of(field.getInt(recruit));
+        } catch (Throwable t) {
+            retire("despawnTimer", t);
+            return OptionalInt.empty();
+        }
+    }
+
+    /** Whether the stance, ranged-fire and despawn members bound: what defence and departures read. */
+    public static boolean canReadOrders() {
+        return getState != null && getShouldRanged != null && !RETIRED.contains("getState")
+                && !RETIRED.contains("getShouldRanged");
     }
 
     /** Whether Recruits would accept a command from this player for this recruit. */
@@ -398,7 +533,107 @@ public final class RecruitsBinding {
 
     /** Recruits' own dismissal: owner, team, group and unit count, without killing anything. */
     public static boolean disband(Entity recruit, Player player) {
-        return callVoid(disband, "disband", recruit, player, false, false);
+        return disbandChecked(recruit, player) == Call.COMPLETED;
+    }
+
+    /** How one call into Recruits went: it ran to the end, threw part-way, or was never made. */
+    public enum Call {
+        COMPLETED,
+        THREW,
+        MISSING
+    }
+
+    /**
+     * Recruits' own dismissal, telling apart a call that never happened (the binding is missing), one
+     * that threw (Recruits may have changed some of the recruit's state first: its owner flag, unit count,
+     * team or group), and one that returned. A returned call may still have been cancelled by Recruits'
+     * own {@code Dismissed} event, which changes nothing; the caller checks the recruit afterwards.
+     */
+    public static Call disbandChecked(Entity recruit, Player player) {
+        Method method = disband;
+        Faults.Mode fault = Faults.mode(Faults.RECRUITS_DISBAND);
+        if (method == null || RETIRED.contains("disband") || fault == Faults.Mode.MISSING
+                || !method.getDeclaringClass().isInstance(recruit)) {
+            return Call.MISSING;
+        }
+        try {
+            Faults.maybeThrow(Faults.RECRUITS_DISBAND);
+            method.invoke(recruit, player, false, false);
+            return Call.COMPLETED;
+        } catch (Throwable t) {
+            if (!Faults.injected(t)) {
+                retire("disband", t);
+            }
+            return Call.THREW;
+        }
+    }
+
+    /** The item Recruits takes as payment for a hire ({@code RecruitCurrency}), when it can be read. */
+    public static Optional<Item> currency() {
+        Field field = recruitCurrency;
+        if (field == null) {
+            return Optional.empty();
+        }
+        try {
+            Object value = field.get(null);
+            Object id = value == null ? null : value.getClass().getMethod("get").invoke(value);
+            ResourceLocation location = id instanceof String text ? ResourceLocation.tryParse(text) : null;
+            return location == null ? Optional.empty() : BuiltInRegistries.ITEM.getOptional(location);
+        } catch (Throwable t) {
+            recruitCurrency = null;
+            retire("RecruitCurrency", t);
+            return Optional.empty();
+        }
+    }
+
+    /** The entity type a {@code Promoted} event will replace its recruit with, or null when unknown. */
+    public static EntityType<?> promotionTarget(Object event) {
+        Object profession = call(promotedProfession, "Promoted.getNewProfession", event);
+        Field field = entitiesByProfession;
+        if (!(profession instanceof Integer number) || field == null) {
+            return null;
+        }
+        try {
+            Object map = field.get(null);
+            Object type = map instanceof java.util.Map<?, ?> byProfession ? byProfession.get(number) : null;
+            return type instanceof EntityType<?> entityType ? entityType : null;
+        } catch (Throwable t) {
+            entitiesByProfession = null;
+            retire("entitiesByProfession", t);
+            return null;
+        }
+    }
+
+    /** The name a {@code Promoted} event gives the new companion, or empty. */
+    public static String promotionName(Object event) {
+        Object value = call(promotedName, "Promoted.getNewName", event);
+        return value instanceof String text ? text : "";
+    }
+
+    /**
+     * Recruits' own diplomacy between two of its factions (scoreboard team names): {@code ALLY},
+     * {@code NEUTRAL} or {@code ENEMY}. Empty when either team is missing or diplomacy cannot be read.
+     */
+    public static Optional<String> relation(String team, String other) {
+        Field field = diplomacyManager;
+        Method method = diplomacyRelation;
+        if (field == null || method == null || team == null || other == null) {
+            return Optional.empty();
+        }
+        try {
+            Object manager = field.get(null);
+            Object status = manager == null ? null : method.invoke(manager, team, other);
+            return status instanceof Enum<?> constant ? Optional.of(constant.name()) : Optional.empty();
+        } catch (Throwable t) {
+            diplomacyRelation = null;
+            retire("recruitsDiplomacyManager.getRelation", t);
+            return Optional.empty();
+        }
+    }
+
+    /** Whether faction diplomacy can be read on this build. */
+    public static boolean canReadDiplomacy() {
+        return diplomacyManager != null && diplomacyRelation != null;
     }
 
     /** Sets the recruit's group by UUID, as Recruits' own conversion does after hiring. */
@@ -517,6 +752,17 @@ public final class RecruitsBinding {
         lines.add("Hired event: " + state(hiredEvent != null));
         lines.add("companion setup: " + state(addXp != null && checkLevel != null && applyRecruitValues != null
                 && maxXpForLevelUp != null));
+        lines.add("inventory (civilian return): " + state(canReadInventory()));
+        lines.add("hire currency: " + state(recruitCurrency != null));
+        lines.add("promotion target and name: " + state(promotedProfession != null && entitiesByProfession != null
+                && promotedName != null));
+        lines.add("faction diplomacy: " + state(canReadDiplomacy()));
+        lines.add("stance and ranged fire (village defence, add-on targets): " + state(canReadOrders()));
+        lines.add("protect order: " + state(getProtectUuid != null));
+        lines.add("despawn timer (patrol departures): " + state(despawnTimer != null && !RETIRED.contains("despawnTimer")));
+        if (!RETIRED.isEmpty()) {
+            lines.add("retired this session: " + RETIRED);
+        }
         return lines;
     }
 
@@ -606,6 +852,7 @@ public final class RecruitsBinding {
     }
 
     private static void retire(String member, Throwable t) {
+        RETIRED.add(member);
         if (FAILURES.putIfAbsent(member, "retired: " + t) == null) {
             McaMobCompat.LOGGER.warn("Villager Recruits binding: '{}' threw and is not used again this session.",
                     member, t);

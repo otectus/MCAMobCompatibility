@@ -14,6 +14,12 @@ public final class McaMobCompatTests {
     /** The core suite's namespace, which is also the template namespace every suite uses. */
     public static final String CORE = "mcamobcompat";
 
+    /**
+     * Vanilla Pillagers and Wandering Traders. Needs MCA alone: enabled in every run, and the only suite
+     * {@code -PmcaOnly} runs, without Guard Villagers on the classpath.
+     */
+    public static final String VANILLA = "mcamobcompat_vanilla";
+
     /** Suites that need an optional mod, enabled by the matching -Pwith* flag. */
     public static final String SWEM = "mcamobcompat_swem";
     public static final String ICY = "mcamobcompat_icy";
@@ -22,6 +28,8 @@ public final class McaMobCompatTests {
     public static final String CRIME = "mcamobcompat_crime";
     public static final String RECRUITS = "mcamobcompat_recruits";
     public static final String WORKERS = "mcamobcompat_workers";
+    /** MCA: Crime's law on a recruit's person: enabled with -PwithCrime and -PwithRecruits (or -PwithWorkers). */
+    public static final String CRIME_RECRUITS = "mcamobcompat_crime_recruits";
 
     /** The one template: a 16x8x16 air box; each test lays its own floor. */
     public static final String EMPTY = "empty";

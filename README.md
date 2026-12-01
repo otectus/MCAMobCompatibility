@@ -1,8 +1,9 @@
 # MCA: Mob Compatibility
 
 A Minecraft Forge 1.20.1 addon that teaches **MCA Reborn** to recognise the animals, mounts,
-livestock and guards that other mods add, gives Guard Villagers' guards, Villager Recruits' recruits
-and Villager Workers' workers a persistent MCA person, and stops those mods destroying your villagers.
+livestock and guards that other mods add, gives Guard Villagers' guards, Villager Recruits' recruits,
+Villager Workers' workers and vanilla Pillagers, Witches and Wandering Traders a persistent MCA person, and stops
+those mods destroying your villagers.
 
 This is the Forge 1.20.1 build. The NeoForge 1.21.1 build is the same mod with the same version
 number, features, configuration, commands and datapack tags; the two are kept in step by a check
@@ -24,6 +25,17 @@ can take a native role (enlist) and come home again as the same person, possessi
 promoted recruit keeps its person. How to play with it: [docs/PLAYER_GUIDE.md](docs/PLAYER_GUIDE.md).
 The design, the capability table and the tested builds:
 [docs/NATIVE_CHARACTER_COMPATIBILITY.md](docs/NATIVE_CHARACTER_COMPATIBILITY.md).
+
+**Pillagers, Witches and Wandering Traders are MCA people too** (0.3.1), with no other mod needed. Each keeps
+its vanilla body, AI and rules, and a hidden MCA person behind it gives it a name, a face and a raider's
+or travelling merchant's outfit. A Pillager stays hostile: it raids, patrols, fights and despawns as
+in vanilla, its person talks only while it provably cannot fight, and its death is no villager's
+tragedy. Its person is never a target either, so no mob picks a fight, or a side, because of it. A
+Wandering Trader is a visitor: a plain click talks to its person, a crouching click opens its own shop
+with its real offers, and it keeps its llamas, potions and timer and leaves as usual. A visitor takes
+no home or job; a player it likes can ask it to settle (`character settle`), and the same person then
+becomes an ordinary resident. Each is a server option (`[pillagers]`, `[witches]`, `[wandering_traders]`), and
+switching one off suspends it without deleting anybody.
 
 **It stops Guard Villagers destroying MCA villagers.** This is the headline, and it is not a
 hypothetical. Guard Villagers converts a villager into a guard when you crouch and right-click it
@@ -106,17 +118,17 @@ The full design, with the evidence for every claim, is in
 ## Installing
 
 Requires **MCA Reborn** 7.6 or 7.7 for 1.20.1, and Forge 1.20.1. Install it on the server and on
-every client, at the same version: the client learns which villager is an NPC's hidden person over
-the `mcamobcompat:proxy_pair` channel (protocol 2 since 0.3.0), and a client without it, or with 0.2,
-is refused at login. Everything else
-is optional — the mod loads and works with any combination of the mods below installed or absent,
-including none of them.
+every client, at the same version: the client learns which villager is an NPC's hidden person, and the
+server's policy for each kind of character, over the `mcamobcompat:proxy_pair` channel (protocol 3
+since 0.3.1), and a client with an older protocol, or without the mod, is refused at login. Everything
+else is optional — the mod loads and works with any combination of the mods below installed or absent,
+including none of them. Pillagers, Witches and Wandering Traders need only MCA.
 
 | Mod | Mod id | What it gets |
 |---|---|---|
 | Guard Villagers | `guardvillagers` | Conversion block and enlistment, village defence, friendly-fire prevention, guards as MCA people |
-| Villager Recruits | `recruits` | Recruits, companions and nobles as MCA people; enlistment through a noble's hire; promotions keep the person; its conversions never take an MCA villager |
-| Villager Workers | `workers` | Workers as MCA people; MCA's Move sends a worker back to work; enlistment through a noble's hire |
+| Villager Recruits | `recruits` | Recruits, companions and nobles as MCA people; enlistment through a noble's hire; promotions keep the person; village defence on the recruit's own stance and orders, and a noble's hire screen as its shop (0.3.1); its conversions never take an MCA villager |
+| Villager Workers | `workers` | Workers as MCA people, defended as villagers; MCA's Move sends a worker back to work; a merchant's stall for its customers (0.3.1); enlistment through a noble's hire |
 | SWEM | `swem` | `swem:swem_horse` as horse + mount, ownership recognised, refuses villager riders |
 | Genetic Animals | `eanimod` | `enhanced_cow`, `enhanced_pig`, … classified as livestock |
 | DragN's Livestock Overhaul | `dragnlivestock` | O-Animals classified as livestock, equines as mounts |
@@ -134,12 +146,18 @@ and how, in [docs/VALIDATION.md](docs/VALIDATION.md).
 - **`character info`** — the name, native role, owner and current activity of the guard, recruit or
   worker you are looking at.
 - **`character controls`** — opens its own mod's screen, as a crouching click does.
+- **`character trade`** (0.3.1) — opens the shop of the character you are looking at, as its customer: a
+  Workers merchant's stall or a Villager Recruits noble's hire screen. Within eight blocks.
 - **`character enlist <role>`** — gives the MCA adult you are looking at a native role, for example
   `guardvillagers:guard`, `recruits:bowman` or `workers:farmer`, through that mod's own hiring and
   costs (`playerEnlistment`).
 - **`character release`** — sends the enlisted person you are looking at home: the same MCA villager
   comes back with everything the NPC carried (`playerCivilianReturn`). Whoever enlisted the person, a
   recruit's or worker's owner, or an operator.
+- **`character settle [target]`** — asks the Wandering Trader you are looking at (or `target`) to
+  settle down: its person becomes an ordinary resident where it stood, with the trader's belongings,
+  and the shop ends. Needs `wandering_traders.allowSettlement`, the person's hearts with you above zero,
+  room in the village you were last in, and you within eight blocks.
 
 Operators:
 
@@ -151,6 +169,8 @@ Operators:
 - **`characters adapters`** — each adapter, its mod's version or platform availability, its options,
   its bindings and whether enlistment, the way home and promotions are available; and each hook.
 - **`characters transitions`** — every open transition and every character's last one.
+- **`characters settle-visitor <target>`** — settles a Wandering Trader as `character settle` does,
+  without the hearts and village-room checks. Run it as a player within eight blocks of the trader.
 - **`characters repair <target> [relink|clear-stale-link|restore-civilian|settle]`** — the
   non-destructive repairs recovery deliberately leaves to an operator. Without an action it shows
   what it would do.
@@ -165,12 +185,13 @@ Operators:
 - **`threats inspect`** — for the MCA villager you are looking at: every threat it can see, what it
   makes of each, and which of MCA's memories hold its reaction. With Golems Kill Creepers installed,
   its two gamerules are shown too. `threats inspect <target>` takes a target selector instead.
-- **`guards status`** — the bridge's state, stored identities alive and deceased, and a census of
-  hidden proxies. Identity records that could not be read, or that conflict, are counted here.
+- **`guards status`** — the bridge's state, stored guard identities alive and deceased, and a census of
+  the guards' hidden proxies. Identity records that could not be read, or that conflict, are counted here.
+  From 0.3.1 it counts guards only; every other character is in `characters status`.
 - **`guards inspect`** — the identity of the guard you are looking at: UUID, name, gender,
   personality, its proxy, the live MCA name and profession, and your hearts with it.
   `guards inspect <target>` takes a target selector instead.
-- **`guards proxies`** — every loaded proxy with its guard, and every guard still waiting for one.
+- **`guards proxies`** — every loaded guard proxy with its guard, and every guard still waiting for one.
 - **`guards rebuild`** — a destructive repair: replaces the proxy of every loaded guard with a new MCA
   villager. The old proxies' memories and family-tree nodes are lost. Use it only when a link is
   actually broken.
@@ -184,11 +205,14 @@ Operators:
 
 ## Save migration
 
-Character records live in the world save (`mcamobcompat_guard_identities`, schema 4). Schema 1, 2
+Character records live in the world save (`mcamobcompat_guard_identities`, schema 5). Schema 1, 2
 and 3 records migrate automatically on first load, as guard records of origin `MIGRATED_GUARD_BRIDGE`:
 UUIDs, proxy UUIDs, names, seed flags, personalities, hearts and migration markers are kept, and no
 identity is re-rolled. Schema 4 adds each record's adapter, origin, lifecycle state, association
-generation, appearance revision, civilian life and a journal of its last 16 transitions. A schema 2 world written while a guard's MCA villager was unreachable counted that
+generation, appearance revision, civilian life and a journal of its last 16 transitions. Schema 5
+(0.3.1) only adds fields: a departed visitor's or raider's cause and time, and, for a person somebody
+knew, an archive of what MCA saved for them. A schema 4 world loads unchanged; a 0.3.0 build opens a
+schema 5 world read-only. A schema 2 world written while a guard's MCA villager was unreachable counted that
 change twice, in both ledgers; migration subtracts it once and keeps the original record under
 `LegacyV2`. Hand-edited or already-damaged schema 2 balances can be ambiguous, so back a world up first.
 
@@ -201,12 +225,22 @@ remain responsible for their own world and entity formats.
 
 ## Configuration
 
-`mcamobcompat-common.toml` chooses which integrations exist at all (`[modules]`, including `recruits`
-and `workers`) and turns on debug logging. `mcamobcompat-server.toml` holds the gameplay settings,
-per world, because all of them are server-authoritative. `mcamobcompat-client.toml` holds one
-client preference: `rendering.mcaAppearance` (default: on), whether this client draws guards,
-recruits and workers as their MCA persons where the server allows it. Turning it off never hides
-anything; it only falls back to each mod's own renderer.
+`mcamobcompat-common.toml` chooses which integrations exist at all (`[modules]`, including `recruits`,
+`workers`, and from 0.3.1 `carryOn`, `townstead` and, in 0.3.2, `betterMobCombat`) and turns on debug logging.
+`mcamobcompat-server.toml` holds the gameplay settings, per world, because all of them are server-authoritative.
+`mcamobcompat-client.toml` holds this client's rendering preferences: `rendering.mcaAppearance` (default: on),
+whether this client draws guards, recruits, workers, Pillagers, Witches, Illagers and Wandering Traders as their
+MCA persons where the server allows it, `rendering.nativeRenderTypes` (0.3.1, default: empty), entity types this
+client always draws with their own mod's renderer, by id (for example `recruits:nomad`),
+`rendering.animationBridge` (0.3.1, default: on), whether Better Mob Combat (through Mob Player Animator 1.3.3) and Better Mob Combat - Reimagined
+animate MCA-drawn actors with their weapon stances, combos and ranged aim, `rendering.roleOutfits` (0.3.1,
+default: on), whether serving recruits, workers, nobles and cooks wear role-specific outfits over their own
+clothes, and `rendering.townsteadLayers`, `townsteadScale` and `townsteadLivery` (0.3.1, default: on), which
+mirror Townstead's appearance layers, life-stage scale and armour livery onto MCA-drawn actors. None ever hides
+anything; each only falls back to the mod's own renderer. Its `[voices]` section (0.3.2) lets actors drawn as
+their MCA persons speak with MCA's gendered, pitched villager voices, honouring MCA's own voice settings:
+`mcaVoices` (default: on) switches them all, and `guardVillagers`, `recruits`, `workers`, `wanderingTraders`,
+`pillagers`, `witches` and `illagers` (each default: on) one kind at a time.
 
 **Guard Villagers options:**
 - **`guard_villagers.blockGuardConversion`** (boolean, default: on) — While on, crouch-right-clicking an MCA villager *while holding a sword or crossbow* blocks Guard Villagers' own conversion; with `recruitMcaVillagersAsGuards` also on (the default) that gesture recruits the villager instead, as `guardRecruitmentMode` says, rather than doing nothing. Either way it stops the irreversible conversion that would otherwise destroy a villager's family tree, marriage, children, genetics, personality and inventory.
@@ -215,7 +249,7 @@ anything; it only falls back to each mod's own renderer.
 - **`guard_villagers.guardAppearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw a bridged guard: as its MCA person in Guard Villagers' own pose and equipment, or with Guard Villagers' own model. Collision, reach and combat are always Guard Villagers'.
 - **`guard_villagers.treatGuardsAsMcaGuards`** (boolean, default: on) — When on, entities tagged `mcamobcompat:guard` (including Guard Villagers' `guardvillagers:guard`) are given MCA identities: a name, gender, personality and per-player hearts, persisted with the world. When off, no identities are created, but existing ones in the world save file are kept and resume when this is turned back on.
 - **`guard_villagers.guardMcaInteraction`** (boolean, default: on) — When on, each bridged guard is paired with a hidden MCA villager, and a plain right-click opens MCA's own interaction screen through it; crouch-right-click still opens Guard Villagers' inventory GUI. When off, both gestures behave exactly as Guard Villagers ships them and no new proxy is created; a proxy that already exists stays hidden and keeps its MCA state. Requires `treatGuardsAsMcaGuards`.
-- **`guard_villagers.protectMcaVillagers`** (boolean, default: on) — When a hostile mob attacks or targets an MCA villager, alert nearby guards. Guard Villagers matches the mobs it protects by entity id, and its default list names `minecraft:villager` — which MCA villagers are not — so without this they simply do not defend them.
+- **`guard_villagers.protectMcaVillagers`** (boolean, default: on) — When a hostile mob attacks or targets an MCA villager or a Villager Workers worker, alert nearby guards. Guard Villagers matches the mobs it protects by entity id, and its default list names `minecraft:villager` — which MCA villagers are not — so without this they simply do not defend them.
 - **`guard_villagers.preventGuardFriendlyFire`** (boolean, default: on) — Stop guards from targeting MCA villagers, and cancel any damage a guard deals to one, arrows included. The do-not-attack list in Guard Villagers is also matched by entity id and also names only `minecraft:villager`, so an MCA villager is not on it.
 - **`guard_villagers.retaliateAgainstPlayers`** (boolean, default: off) — Also alert guards when a player attacks an MCA villager. Off by default: MCA has its own reputation and guard response for player misbehaviour, and turning a village hostile is a large consequence to add silently.
 - **`guard_villagers.guardHelpRange`** (integer, default: 32, range: 1 to 128) — How far, in blocks, to look for guards to alert.
@@ -229,11 +263,45 @@ anything; it only falls back to each mod's own renderer.
 - **`recruits.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw a recruit: as its MCA person, in Recruits' pose and equipment, or with Recruits' own model.
 - **`recruits.villagerConversion`** (`ENLIST` or `BLOCK`, default: `ENLIST`) — What happens when a noble's hire picks an MCA villager. `ENLIST`: the same person is hired through Recruits' own payment and ownership and becomes the recruit's (or worker's) MCA person. `BLOCK`: the hire is refused, unpaid. Recruits' automatic conversions (a villager taking a recruit profession, a jobless villager becoming a noble) are always refused for MCA villagers.
 - **`recruits.lawEnforcement`** (boolean, default: off) — Give recruits' persons MCA's `mca:guard` profession, which MCA: Crime and MCA: Reputation treat as law enforcement, and let an addon's target on the person reach the recruit. Off by default: a soldier is not a constable, and an enemy faction's recruits must not police your village.
+- **`recruits.followAddonTargets`** (boolean, default: on, 0.3.1) — With `lawEnforcement` on, an attack target another MCA addon set on a recruit's hidden person reaches the recruit: how MCA: Crime's pursuit of a wanted player engages it, as `guard_villagers.followAddonTargets` does for guards. It governs player targets; any other target reaches a law-enforcement recruit anyway. Never an MCA villager, the recruit's owner, a player of its faction or an allied one, never for a passive or hold-fire recruit or a noble, and only where Recruits itself lets the recruit attack.
+- **`recruits.protectMcaVillagers`** (boolean, default: on, 0.3.1) — When a mob attacks or targets an MCA villager or a worker, alert nearby recruits, as `guard_villagers.protectMcaVillagers` does for guards. Only a recruit with no target of its own, on the neutral or aggressive stance, not holding fire and not a noble, and only against a threat Recruits itself would let it attack: never its owner, the one it protects, its team, an ally or a faction with a treaty. Recruits already fight monsters near them; this is what sends them to a villager's defence.
+- **`recruits.retaliateAgainstPlayers`** (boolean, default: off, 0.3.1) — Also alert recruits when a player attacks an MCA villager. Off by default, as for guards.
+- **`recruits.helpRange`** (integer, default: 32, range: 1 to 128, 0.3.1) — How far, in blocks, to look for recruits to alert.
+- **`recruits.maxAlerted`** (integer, default: 8, range: 1 to 64, 0.3.1) — Cap on how many recruits a single attack alerts.
+- **`recruits.preventFriendlyFire`** (boolean, default: off, 0.3.1) — Stop a recruit choosing an MCA villager as its target when it would only be joining a fight its owner, or it, started with that villager (Recruits' "attack what the owner attacks"), as guards are always stopped. The owner's raid stance, and a recruit defending itself, its owner or the one it protects, are never stopped. Off by default: Recruits ships that behaviour, and a server opts in.
+- **`recruits.showNameTag`** (boolean, default: off, 0.3.1) — Show a recruit's MCA name permanently above its head, as `guard_villagers.guardShowNameTag` does for guards. This is vanilla's always-shown nameplate, which a recruit drawn with Recruits' own model shows; one drawn as its MCA person shows its name as MCA shows any villager's, under MCA's own name-tag settings. It only ever turns a nameplate on: one set stays when this is turned off again.
 
 **Villager Workers options** (`[workers]`):
 - **`workers.mcaCharacters`** (boolean, default: on) — Give workers a persistent MCA person, as for recruits.
-- **`workers.mcaInteraction`** (boolean, default: on) — A plain right-click opens MCA's screen for the worker's person; crouch opens Workers' own screen.
+- **`workers.mcaInteraction`** (boolean, default: on) — A plain right-click opens MCA's screen for the worker's person; crouch opens Workers' own screen. A merchant's customers, anyone but its owner, reach its stall with a crouching click or `/mcamobcompat character trade` (0.3.1).
 - **`workers.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw a worker.
+- **`workers.preventFriendlyFire`** (boolean, default: off, 0.3.1) — As `recruits.preventFriendlyFire`, for workers, which inherit Recruits' "attack what the owner attacks".
+- **`workers.showNameTag`** (boolean, default: off, 0.3.1) — As `recruits.showNameTag`, for workers.
+
+A worker is a civilian: it is never alerted to defend anybody, and guards and recruits defend it as they
+defend an MCA villager.
+
+**Pillager options** (`[pillagers]`, built in):
+- **`pillagers.enabled`** (boolean, default: on) — Give Pillagers a persistent MCA person, drawn and clicked as such. A Pillager keeps its own AI, raids, patrols, captaincy, loot and despawning, and stays hostile; its person talks only while the Pillager provably cannot fight. Off: suspended, not deleted. A Pillager with no person stays entirely vanilla; one with a person is drawn and clicked natively, gets no MCA action or name, and keeps its person hidden and inert. Its death and despawn are still recorded, and switching back on resumes the same person.
+- **`pillagers.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw a Pillager with a person: as its person, in the Pillager's own pose and equipment, or with the vanilla model.
+
+**Witch options** (`[witches]`, built in):
+- **`witches.enabled`** (boolean, default: on) — Give Witches a persistent MCA person, drawn and clicked as such. A Witch keeps its own AI, potions, raids, hut spawning, loot and despawning, and stays hostile; its person talks only while the Witch provably cannot fight. Off: suspended without deleting anyone, and resuming turns the same person back on.
+- **`witches.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw a Witch with a person: as its person in a witch-style MCA outfit (brimmed dark hat/hood, robes and potion vials), or with the vanilla model.
+- **`witches.includeSpecialMobs`** (boolean, default: on) — Also give a person to the themed Witches Special Mobs (`specialmobs`) spawns in place of vanilla ones. Applies only while `witches.enabled` is on; off suspends those Witches alone.
+
+**Illager options** (`[illagers]`, built in, 0.3.2):
+- **`illagers.enabled`** (boolean, default: on) — Give Vindicators, Evokers, Illusioners and modded humanoid Illagers a persistent MCA person on the Pillager's terms: hostile, isolated, homeless, talking only while it provably cannot fight, and dying once as an outlaw. Pillagers keep their own `[pillagers]` section. Off: suspended, not deleted.
+- **`illagers.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw an Illager with a person: as its person in a raider's outfit, in the Illager's own pose, or with its own model.
+- **`illagers.vindicators`**, **`evokers`**, **`illusioners`** (boolean, default: on) — Each vanilla type on its own.
+- **`illagers.illagerInvasion`**, **`savageAndRavage`**, **`itTakesAPillage`**, **`friendsAndFoes`**, **`enchantWithMob`**, **`illageAndSpillage`** (boolean, default: on) — Each dedicated Illager mod on its own: its curated humanoid Illagers, its entries in `mcamobcompat:illager`, and (except Illage and Spillage) any other humanoid Illager of that mod.
+- **`illagers.otherModdedIllagers`** (boolean, default: on) — Illager Revolution, Dungeons Mobs, Illager Additions, the datapack tag `mcamobcompat:illager` and automatically detected Illagers from any other mod.
+- **`illagers.autoDetectModdedIllagers`** (boolean, default: on) — Under `otherModdedIllagers`, treat any other humanoid `AbstractIllager` (not in `mcamobcompat:excluded_illagers`) as an Illager. Off: only tagged and curated ones. See [DATAPACK.md](DATAPACK.md#behaviour-tags).
+
+**Wandering Trader options** (`[wandering_traders]`, built in):
+- **`wandering_traders.enabled`** (boolean, default: on) — Give Wandering Traders a persistent MCA person. A plain right-click opens MCA's screen for it, a crouching right-click its own trades; it keeps its offers, travel, llamas, drinking, panic and departure. It is a visitor: no home, job or village, and resident-only MCA actions are refused with an offer to settle. Off: suspended exactly as for Pillagers; the trader trades natively on any click.
+- **`wandering_traders.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw a trader with a person. An invisible trader (one that drank its potion) is always drawn natively, so nothing of it shows.
+- **`wandering_traders.allowSettlement`** (boolean, default: on) — Let a visiting trader settle down as an ordinary MCA resident (`character settle`): the same person becomes a normal villager where the trader stood, and the travelling shop ends. Off: visitors stay visitors, and resident-only actions are refused with that explanation.
 
 **Character options** (`[characters]`, every adapter):
 - **`characters.editorPermission`** (`ANYONE`, `OWNER_OR_UNOWNED` or `OPERATORS`, default: `OWNER_OR_UNOWNED`) — Who may open MCA's villager editor on a guard, recruit or worker: anyone holding the item (MCA's own rule); the native owner of an owned NPC, anyone for an unowned one, and operators; or operators only.
@@ -243,6 +311,15 @@ anything; it only falls back to each mod's own renderer.
 - **`characters.playerCivilianReturn`** (boolean, default: on) — Let an NPC's owner, or whoever enlisted it, send an enlisted MCA person home with `/mcamobcompat character release`. Operators always may.
 - **`characters.forwardMcaCommands`** (boolean, default: on) — Carry out MCA's Follow, Stay and Move buttons through the native mod's own orders and ownership rules. Off: those buttons do nothing to the NPC.
 - **`characters.socialPause`** (boolean, default: off) — Hold a recruit or worker still for up to 30 seconds while a player talks to it through MCA's screen. Released by distance, damage, a target or the time limit; its native order resumes afterwards.
+- **`characters.roleOutfits`** (boolean, default: on, 0.3.1) — Show a serving recruit, worker, noble or cook in a role outfit drawn over their own clothes (the saved person's clothes stay untouched).
+- **`characters.roleDialogue`** (boolean, default: on, 0.3.1) — Give serving guards, recruits, workers and cooks role-aware MCA greetings when talking to the player they serve.
+
+**Carry On options** (`[carry_on]`, 0.3.1):
+- **`carry_on.carryCharacters`** (boolean, default: on) — Let Carry On pick up a character's actor under Carry On's own rules while keeping its hidden person following the carrier across chunks, dimensions and restarts. Off: Carry On refuses characters. Hidden persons can never be picked up on their own either way.
+
+**Crossfire options** (`[combat]`, 0.3.1):
+- **`combat.protectAlliedFire`** (boolean, default: on) — Cancel an NPC's accidental hit on an ally: the same owner, the same team, a faction Villager Recruits says is allied, or, between an MCA village and a native NPC, a native NPC that is not fighting the village. A party at war, an attacker's own target, self-defence, and anything a player or a monster does always land.
+- **`combat.protectNeutralCivilians`** (boolean, default: on) — Cancel a combatant NPC's incidental hit on a neutral civilian, an MCA villager or a worker it was not aiming at: a stray arrow passes through them.
 
 **Chore safety options:**
 - **`chores.protectOwnedAnimals`** (boolean, default: on) — Protect any animal that reports an owner through vanilla (tamed horses, cats, wolves, Alex's Mobs' tamed animals, and so on), or through Icy's Better Horses. Ownership is read, never written.
@@ -295,16 +372,28 @@ falls back to Icy's Better Horses' owner when that mod is present.
 
 ### Native characters
 
-Four server-side methods, for a sibling addon that wants to reach the right body or the right person:
+Server-side methods, for a sibling addon that wants to reach the right body or the right person:
 
-- **`isCharacterActor(Entity)`** — true for a guard, recruit or worker this mod gives an MCA person.
-  Wider than `isBridgedGuard`, which stays true for guards only. Works on both sides.
+- **`isCharacterActor(Entity)`** — true for a guard, recruit, worker, Pillager or Wandering Trader this
+  mod gives an MCA person. Wider than `isBridgedGuard`, which stays true for guards only. Works on both
+  sides. Being a character says nothing about standing: ask `characterInfo`.
 - **`characterIdentity(Entity actor)`** — the hidden MCA villager that is the actor's person, when
   loaded: the real villager to talk to, instead of assuming the visible body is one.
 - **`characterActor(Entity identity)`** — the native actor whose person this hidden villager is: the
   body to aim speech, escorts or restraints at.
 - **`characterUuid(Entity actorOrIdentity)`** — the character's canonical UUID: its MCA identity's
   own UUID, which never changes across promotions, restarts or portals.
+- **`characterInfo(Entity actorOrIdentity)`** (0.3.1) — an `Optional<CharacterInfo>`: the character,
+  actor and identity UUIDs, adapter, actor type and association generation, its **standing**
+  (`SERVICE`, `HOSTILE`, `VISITOR` or `RESIDENT`), its **lifecycle** (`ACTIVE`, `WAITING`, `SUSPENDED`,
+  `DEPARTED`, `DECEASED`, `RELEASED` or `QUARANTINED`), and whether it is law enforcement and whether
+  trading means the body's own merchant screen. Also answers for a settled person by their own UUID.
+  A hostile character is never reported as a guard or a peaceful villager.
+- **`maySocialize(Entity, Player)`** (0.3.1) — whether this player may talk to the character's person
+  right now, as the server decides it (a hostile Pillager: no; a trader busy trading: no). True for an
+  ordinary MCA villager.
+- **`isHostileCharacter(Entity)`**, **`isVisitorCharacter(Entity)`** (0.3.1) — shorthands for a
+  `HOSTILE` or `VISITOR` standing.
 
 ### Guard Villagers bridge
 
@@ -313,9 +402,11 @@ When Guard Villagers is installed, guards tagged `mcamobcompat:guard` are eligib
 - **`isBridgedGuard(Entity)`** — returns true if the entity is a guard being given an MCA identity.
 - **`getGuardIdentity(Entity)`** — returns `Optional<GuardIdentity>` with the guard's name, gender, personality, hearts per player, the UUID of its hidden MCA villager, creation time, and deceased flag. Hearts prefer the live MCA villager. Always empty on the client and for entities that `isBridgedGuard` rejects.
 
-Three Forge-bus events, all in package `dev.otectus.mcamobcompat.api.event`:
+Five Forge-bus events, all in package `dev.otectus.mcamobcompat.api.event`:
 
 - **`GuardInteractEvent(Player, Mob, InteractionHand)`** — fired for a plain, main-hand right-click on a bridged guard: ahead of forwarding the click to its hidden MCA villager when `guardMcaInteraction` is on, or ahead of leaving the click alone when it is off. Crouch is Guard Villagers' own gesture and never posts this event. Cancelable: if cancelled, the click is never forwarded and the underlying interaction event is cancelled with the event's `getCancellationResult()` (defaults to `SUCCESS`). Set a different `setCancellationResult()` to control what the client sees.
+- **`CharacterInteractEvent`** (0.3.1) — the same, for a plain right-click on any character's actor: a guard, a recruit, a worker, a Pillager or a Wandering Trader. `getActor()`, `getPlayer()`, `getHand()` and `getAdapter()`, the adapter's id (`CharacterInfo.RECRUITS`, `CharacterInfo.WORKERS` and so on). A guard's click is posted as `GuardInteractEvent`, which extends it, so a listener for `CharacterInteractEvent` hears every character once. Cancelable, with the same cancellation result.
+- **`CharacterIdentityCreatedEvent`** (0.3.1) — fired server-side when any character's actor is given a brand-new MCA person, once per person: `getActor()`, `getIdentity()` (the hidden MCA villager, whose UUID is the character's) and `getAdapter()`. An MCA adult who takes a native role keeps the person they were, so enlisting fires nothing, and neither does a person loading again or moving to a promoted body. Not cancellable. A guard also gets its `GuardIdentityCreatedEvent`, earlier, when its record is rolled.
 - **`GuardIdentityCreatedEvent(Mob, GuardIdentity)`** — fired server-side once per guard for the life of the world when it first receives an identity. Not cancellable; the identity already exists. Use this to seed your own per-NPC record.
 - **`GuardHeartsChangedEvent(GuardIdentity, Mob, UUID player, int oldHearts, int newHearts)`** — fired server-side after `GuardIdentity.modHearts` changes a player's hearts. Carries a nullable guard entity: hearts are persisted by UUID and can be changed while the guard is not loaded in any level, in which case no entity is handed over. Each change is counted exactly once, even when it is made while MCA's villager is unreachable and is applied later. Never fired for a zero delta; not cancellable (the change is already stored).
 
@@ -338,16 +429,21 @@ The GameTests run on a real server against the real mods:
 ```
 gradlew runGameTestServer                                          # MCA 7.6 and Guard Villagers
 gradlew runGameTestServer -PmcaDev77                               # the same against MCA 7.7
+gradlew runGameTestServer -PmcaOnly                                # Pillagers and traders, MCA alone
 gradlew runGameTestServer -PwithSwem -PwithIcy -PwithAlex -PwithGolems
 gradlew runGameTestServer -PwithRecruits -PwithWorkers               # Villager Recruits and Workers
+gradlew runGameTestServer -PwithCrime -PcrimeJar=<jar> -PwithRecruits # MCA: Crime, beside recruits too
 ```
 
-The task fails unless the server reports that every required test passed. Each `-Pwith*` flag adds
-that mod to the run, with its libraries, and enables its own test suite; `-PwithWorkers` brings
-Villager Recruits along. MCA, Architectury and the optional mods other than SWEM are fetched at
-versions pinned in `gradle.properties`. The unit tests also probe the audited Villager Recruits and
-Villager Workers jars (`RecruitsBindingProbeTest`, `WorkersBindingProbeTest`): every member the
-bindings use, and every hook target, must exist in them exactly.
+The task fails unless the server reports that every required test passed. The core suite and the
+Pillager and Wandering Trader suite (`mcamobcompat_vanilla`) always run; `-PmcaOnly` runs the latter
+alone, with Guard Villagers left off the classpath. Each `-Pwith*` flag adds that mod to the run, with
+its libraries, and enables its own test suite; `-PwithWorkers` brings Villager Recruits along, and
+`-PwithCrime` beside either also runs Crime's suite for recruits (`mcamobcompat_crime_recruits`). MCA,
+Architectury and the optional mods other than SWEM are fetched at versions pinned in `gradle.properties`.
+The unit tests also probe the audited Villager Recruits jar and every Villager Workers build in
+`workers_probe_versions` (2.0.3 and 2.1.0; `RecruitsBindingProbeTest`, `WorkersBindingProbeTest`): every
+member the bindings use, and every hook target, must exist in them exactly.
 
 The native-character hooks are this mod's only Mixin use: one optional config,
 `mcamobcompat.mixins.json`, with string-targeted, `require = 0` injections whose landing is counted at
@@ -366,7 +462,8 @@ shipped.
 
 `gradlew runtimeProbeJar` packages an opt-in validation driver, `src/runtimeProbe`, for disposable
 test worlds only: on a real server and real clients it checks pairing, MCA's screen, portraits,
-movement, hearts, guards, recruits and workers drawn as their MCA persons, MCA's editor saved on one
+movement, hearts, guards, recruits, workers, Pillagers and Wandering Traders drawn as their MCA
+persons, MCA's editor saved on one
 client and seen on the other, the native screens, enlistment and the way home, and takes screenshots. It is never part of the
 release jar. `scripts/validation/launch_client.py` launches an installer-created client profile for
 it, and `scripts/validation/run_scenario.py` runs one production scenario with it. What was run, and

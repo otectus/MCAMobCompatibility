@@ -1,0 +1,985 @@
+[22Nov2026 21:22:18.529] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher running: args [--launchTarget, forgegametestserveruserdev, --gameDir, ., --fml.forgeVersion, 47.4.10, --fml.mcVersion, 1.20.1, --fml.forgeGroup, net.minecraftforge, --fml.mcpVersion, 20230612.114412, -mixin.config=mcamobcompat.mixins.json]
+[22Nov2026 21:22:18.531] [main/INFO] [cpw.mods.modlauncher.Launcher/MODLAUNCHER]: ModLauncher 10.0.9+10.0.9+main.dcd20f30 starting: java version 17.0.21.1 by Arch Linux; OS Linux arch amd64 version 6.18.60-2-cachyos-lts
+[22Nov2026 21:22:18.608] [main/INFO] [net.minecraftforge.fml.loading.ImmediateWindowHandler/]: ImmediateWindowProvider not loading because launch target is forgegametestserveruserdev
+[22Nov2026 21:22:18.647] [main/INFO] [mixin/]: SpongePowered MIXIN Subsystem Version=0.8.5 Source=union:/home/otectus/.gradle/caches/modules-2/files-2.1/org.spongepowered/mixin/0.8.5/9d1c0c3a304ae6697ecd477218fa61b850bf57fc/mixin-0.8.5.jar%23117!/ Service=ModLauncher Env=SERVER
+[22Nov2026 21:22:18.902] [main/WARN] [net.minecraftforge.fml.loading.moddiscovery.ModFileParser/LOADING]: Mod file /home/otectus/.gradle/caches/modules-2/files-2.1/net.minecraftforge/javafmllanguage/1.20.1-47.4.10/ccc533c7dd67e0983217197d7549c8b49e7ab453/javafmllanguage-1.20.1-47.4.10.jar is missing mods.toml file
+[22Nov2026 21:22:18.903] [main/WARN] [net.minecraftforge.fml.loading.moddiscovery.ModFileParser/LOADING]: Mod file /home/otectus/.gradle/caches/modules-2/files-2.1/net.minecraftforge/lowcodelanguage/1.20.1-47.4.10/e9a2879fe3612ea34b9728ec2633304a1e67d480/lowcodelanguage-1.20.1-47.4.10.jar is missing mods.toml file
+[22Nov2026 21:22:18.903] [main/WARN] [net.minecraftforge.fml.loading.moddiscovery.ModFileParser/LOADING]: Mod file /home/otectus/.gradle/caches/modules-2/files-2.1/net.minecraftforge/mclanguage/1.20.1-47.4.10/ec5cefbbc65c67302b8fac317010faab85fa14b9/mclanguage-1.20.1-47.4.10.jar is missing mods.toml file
+[22Nov2026 21:22:18.904] [main/WARN] [net.minecraftforge.fml.loading.moddiscovery.ModFileParser/LOADING]: Mod file /home/otectus/.gradle/caches/modules-2/files-2.1/net.minecraftforge/fmlcore/1.20.1-47.4.10/94dae566be650566ea9115a1414ab76bfcf5a804/fmlcore-1.20.1-47.4.10.jar is missing mods.toml file
+[22Nov2026 21:22:18.985] [main/INFO] [net.minecraftforge.fml.loading.moddiscovery.JarInJarDependencyLocator/]: No dependencies to load found. Skipping!
+[22Nov2026 21:22:20.096] [main/INFO] [mixin/]: Compatibility level set to JAVA_17
+[22Nov2026 21:22:20.114] [main/INFO] [cpw.mods.modlauncher.LaunchServiceHandler/MODLAUNCHER]: Launching target 'forgegametestserveruserdev' with arguments [--gameDir, .]
+[22Nov2026 21:22:20.313] [main/INFO] [mixin/]: Remapping refMap guardvillagers.refmap.json using /home/otectus/Projects/MCAMobCompatibility/build/createSrgToMcp/output.srg
+[22Nov2026 21:22:20.315] [main/INFO] [mixin/]: Remapping refMap architectury-forge-refmap.json using /home/otectus/Projects/MCAMobCompatibility/build/createSrgToMcp/output.srg
+[22Nov2026 21:22:20.316] [main/INFO] [mixin/]: Remapping refMap architectury-common-refmap.json using /home/otectus/Projects/MCAMobCompatibility/build/createSrgToMcp/output.srg
+[22Nov2026 21:22:20.319] [main/INFO] [mixin/]: Remapping refMap mixins.recruits.refmap.json using /home/otectus/Projects/MCAMobCompatibility/build/createSrgToMcp/output.srg
+[22Nov2026 21:22:20.320] [main/INFO] [mixin/]: Remapping refMap mixins.workers.refmap.json using /home/otectus/Projects/MCAMobCompatibility/build/createSrgToMcp/output.srg
+[22Nov2026 21:22:25.511] [main/WARN] [mixin/]: @Final field attackTargeting:Lnet/minecraft/world/entity/ai/targeting/TargetingConditions; in guardvillagers.mixins.json:DefendVillageGoalGolemMixin should be final
+[22Nov2026 21:22:26.725] [modloading-worker-0/INFO] [net.minecraftforge.common.ForgeMod/FORGEMOD]: Forge mod loading, version 47.4.10, for MC 1.20.1 with MCP 20230612.114412
+[22Nov2026 21:22:26.725] [modloading-worker-0/INFO] [net.minecraftforge.common.MinecraftForge/FORGE]: MinecraftForge v47.4.10 Initialized
+[22Nov2026 21:22:26.725] [modloading-worker-0/WARN] [net.minecraftforge.common.ForgeConfigSpec/CORE]: Configuration file /home/otectus/Projects/MCAMobCompatibility/run-gametest/config/guardvillagers-common.toml is not correct. Correcting
+[22Nov2026 21:22:26.730] [modloading-worker-0/INFO] [recruits/]: Registering POI for ResourceKey[minecraft:block / recruits:recruit_block]
+[22Nov2026 21:22:26.732] [modloading-worker-0/INFO] [recruits/]: Registering POI for ResourceKey[minecraft:block / recruits:recruit_shield_block]
+[22Nov2026 21:22:26.732] [modloading-worker-0/INFO] [recruits/]: Registering POI for ResourceKey[minecraft:block / recruits:bowman_block]
+[22Nov2026 21:22:26.732] [modloading-worker-0/INFO] [recruits/]: Registering POI for ResourceKey[minecraft:block / recruits:crossbowman_block]
+[22Nov2026 21:22:26.732] [modloading-worker-0/INFO] [recruits/]: Registering POI for ResourceKey[minecraft:block / recruits:horseman_block]
+[22Nov2026 21:22:26.732] [modloading-worker-0/INFO] [recruits/]: Registering POI for ResourceKey[minecraft:block / recruits:nomad_block]
+[22Nov2026 21:22:26.734] [modloading-worker-0/INFO] [recruits/]: Registering profession for recruit with POI net.minecraftforge.registries.RegistryObject@810c44e9
+[22Nov2026 21:22:26.735] [modloading-worker-0/INFO] [recruits/]: Registering profession for shieldman with POI net.minecraftforge.registries.RegistryObject@73a49efc
+[22Nov2026 21:22:26.735] [modloading-worker-0/INFO] [recruits/]: Registering profession for bowman with POI net.minecraftforge.registries.RegistryObject@ee1298fb
+[22Nov2026 21:22:26.735] [modloading-worker-0/INFO] [recruits/]: Registering profession for crossbowman with POI net.minecraftforge.registries.RegistryObject@278013b
+[22Nov2026 21:22:26.735] [modloading-worker-0/INFO] [recruits/]: Registering profession for horseman with POI net.minecraftforge.registries.RegistryObject@2cde3e08
+[22Nov2026 21:22:26.735] [modloading-worker-0/INFO] [recruits/]: Registering profession for nomad with POI net.minecraftforge.registries.RegistryObject@46c5f19a
+[22Nov2026 21:22:26.743] [modloading-worker-0/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: MCA: Mob Compatibility initialising (mod id 'mcamobcompat')
+[22Nov2026 21:22:26.782] [modloading-worker-0/INFO] [dev.architectury.networking.forge.NetworkManagerImpl/]: Registering C2S receiver with id architectury:sync_ids
+[22Nov2026 21:22:27.534] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.534] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.535] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.535] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.535] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.535] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.535] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.535] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 21:22:27.536] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.538] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.539] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 21:22:27.539] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.539] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 21:22:27.539] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 21:22:27.539] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.539] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.539] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.539] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.539] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.540] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.543] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.543] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.544] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.544] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.544] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.VillagerEntityMCA from class forge.net.mca.util.network.datasync.CDataParameter
+[22Nov2026 21:22:27.544] [main/WARN] [net.minecraft.network.syncher.SynchedEntityData/]: defineId called for: class forge.net.mca.entity.GrimReaperEntity from class forge.net.mca.util.network.datasync.CEnumParameter
+[22Nov2026 21:22:27.573] [main/WARN] [net.minecraftforge.common.ForgeConfigSpec/CORE]: Configuration file /home/otectus/Projects/MCAMobCompatibility/run-gametest/config/guardvillagers-common.toml is not correct. Correcting
+[22Nov2026 21:22:27.575] [Thread-1/WARN] [net.minecraftforge.fml.config.ConfigFileTypeHandler/CONFIG]: Configuration file /home/otectus/Projects/MCAMobCompatibility/run-gametest/config/guardvillagers-common.toml is not correct. Correcting
+[22Nov2026 21:22:27.647] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Detected Guard Villagers 1.20.1-1.6.19; integration enabled.
+[22Nov2026 21:22:27.647] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: SWEM not installed; integration skipped.
+[22Nov2026 21:22:27.647] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Genetic Animals not installed; integration skipped.
+[22Nov2026 21:22:27.647] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: DragN's Livestock Overhaul not installed; integration skipped.
+[22Nov2026 21:22:27.647] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Icy's Better Horses not installed; integration skipped.
+[22Nov2026 21:22:27.647] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Alex's Mobs not installed; integration skipped.
+[22Nov2026 21:22:27.654] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Listening for Villager Recruits promotions, to keep each promoted recruit's MCA person.
+[22Nov2026 21:22:27.654] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Detected Villager Recruits 1.15.2; integration enabled.
+[22Nov2026 21:22:27.664] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Detected Villager Workers 2.0.3; integration enabled.
+[22Nov2026 21:22:27.664] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Minecraft (Pillagers, Wandering Traders) is built in; each of its integrations has its own server option.
+[22Nov2026 21:22:27.679] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: MCA binding: root forge.net.mca, MCA 7.6.20+1.20.1, members [VillagerEntityMCA: ok, getVillagerBrain: ok, getCurrentJob: ok, abandonJob: ok, getPersonality: ok, setPersonality: ok, getMemories: ok, getMemoriesForPlayer: ok, getMoveState: ok, setMoveState: ok, getGenetics/getGender: ok, getHearts: ok, modHearts: ok, setHearts: ok, getResidency: ok, seekHome: ok, getHomeVillage: ok, personality shape: enum (MCA 7.6), FamilyTree rollback: ok, EntityCommandHandler.entity (command hook): ok, getClothes/setClothes (role outfits): ok, getRawScaleFactor (seat height): ok, dialogue extension: ok, Question/Answer names (admitted answers): ok, getDespawnDelay/setDespawnDelay (visitors): ok, leaveHome (visitors): ok, getInteractions/stopInteracting (sessions): ok, SpecialCaseGift (commitment gifts): ok, Constraint.VILLAGE_HAS_SPACE (settlement): ok].
+[22Nov2026 21:22:27.680] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Character adapter mcamobcompat:workers: active
+[22Nov2026 21:22:27.680] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Character adapter mcamobcompat:recruits: active
+[22Nov2026 21:22:27.680] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Character adapter mcamobcompat:pillagers: active
+[22Nov2026 21:22:27.680] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Character adapter mcamobcompat:wandering_traders: active
+[22Nov2026 21:22:27.680] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Character adapter mcamobcompat:guardvillagers: active
+[22Nov2026 21:22:27.682] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Hooks: [mca.editor_save: armed (2 call site(s) in forge.net.mca.network.c2s.VillagerEditorSyncRequest, run 0 time(s)), mca.villager_command: armed (1 call site(s) in forge.net.mca.entity.interaction.VillagerCommandHandler, run 0 time(s)), mca.dialogue: armed (2 call site(s) in forge.net.mca.network.c2s.InteractionDialogueInitMessage, run 0 time(s)), mca.dialogue_answers: armed (1 call site(s) in forge.net.mca.resources.data.dialogue.Question, run 0 time(s)), recruits.create_recruit: armed (1 call site(s) in com.talhanation.recruits.VillagerEvents, run 0 time(s)), recruits.create_noble: armed (1 call site(s) in com.talhanation.recruits.VillagerEvents, run 0 time(s)), recruits.hire_from_villager: armed (1 call site(s) in com.talhanation.recruits.VillagerEvents, run 0 time(s))]
+[22Nov2026 21:22:27.684] [main/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: MCA: Mob Compatibility ready. MCA villagers recognised as [mca:female_villager, mca:male_villager].
+[22Nov2026 21:22:27.724] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [forge] Starting version check at https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json
+[22Nov2026 21:22:28.047] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [forge] Found status: OUTDATED Current: 47.4.10 Target: 47.4.28
+[22Nov2026 21:22:28.047] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [guardvillagers] Starting version check at https://raw.githubusercontent.com/seymourimadeit/guardvillagers/master/update.json
+[22Nov2026 21:22:28.151] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [guardvillagers] Found status: BETA Current: 1.20.1-1.6.19 Target: 1.20-1.6.5
+[22Nov2026 21:22:28.151] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [recruits] Starting version check at https://raw.githubusercontent.com/talhanation/recruits/main/update.json
+[22Nov2026 21:22:28.174] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [recruits] Found status: UP_TO_DATE Current: 1.15.2 Target: null
+[22Nov2026 21:22:28.176] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [workers] Starting version check at https://raw.githubusercontent.com/talhanation/workers/main/update.json
+[22Nov2026 21:22:28.288] [Forge Version Check/INFO] [net.minecraftforge.fml.VersionChecker/]: [workers] Found status: OUTDATED Current: 2.0.3 Target: 2.1.0
+[22Nov2026 21:22:28.383] [main/INFO] [com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService/]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[22Nov2026 21:22:28.427] [main/WARN] [net.minecraftforge.common.ForgeHooks/WP]: The following mods have version differences that were not resolved:
+geckolib (version 4.8.4 -> MISSING)
+mcacrime (version 0.8.0 -> MISSING)
+Things may not work well.
+[22Nov2026 21:22:28.438] [main/INFO] [net.minecraftforge.registries.GameData/REGISTRIES]: Injecting existing registry data into this CLIENT instance
+[22Nov2026 21:22:28.447] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world geckolib:fertilizer
+[22Nov2026 21:22:28.447] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world geckolib:gecko_habitat
+[22Nov2026 21:22:28.448] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:bunk
+[22Nov2026 21:22:28.448] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:cell_door
+[22Nov2026 21:22:28.448] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:chiseled_reinforced_stone
+[22Nov2026 21:22:28.448] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:cord_snare
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:gallows
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:guillotine
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:mask_station
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:pillory
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:reinforced_bars
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:reinforced_bars_gap
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:reinforced_lamp
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:reinforced_smooth_stone
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:reinforced_stone
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:reinforced_stone_slab
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:reinforced_stone_stairs
+[22Nov2026 21:22:28.449] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:block: Found a missing id from the world mcacrime:safe
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:enchantment: Found a missing id from the world mcacrime:exhaust
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:enchantment: Found a missing id from the world mcacrime:famine
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:enchantment: Found a missing id from the world mcacrime:imbue
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:enchantment: Found a missing id from the world mcacrime:shroud
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:enchantment: Found a missing id from the world mcacrime:silence
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type: Found a missing id from the world geckolib:bat
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type: Found a missing id from the world geckolib:bike
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type: Found a missing id from the world geckolib:cool_kid
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type: Found a missing id from the world geckolib:fake_glass
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type: Found a missing id from the world geckolib:gremlin
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type: Found a missing id from the world geckolib:mutant_zombie
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type: Found a missing id from the world geckolib:parasite
+[22Nov2026 21:22:28.460] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type: Found a missing id from the world geckolib:race_car
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type: Found a missing id from the world mcacrime:chain_knot
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type: Found a missing id from the world mcacrime:padlock
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:entity_type: Found a missing id from the world mcacrime:sand_bottle
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:bat_spawn_egg
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:bike_spawn_egg
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:cool_kid_spawn_egg
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:fake_glass_spawn_egg
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:fertilizer
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:gecko_armor_boots
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:gecko_armor_chestplate
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:gecko_armor_helmet
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:gecko_armor_leggings
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:gecko_habitat
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:gremlin_spawn_egg
+[22Nov2026 21:22:28.461] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:jack_in_the_box
+[22Nov2026 21:22:28.462] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:mutant_zombie_spawn_egg
+[22Nov2026 21:22:28.462] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:parasite_spawn_egg
+[22Nov2026 21:22:28.462] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:race_car_spawn_egg
+[22Nov2026 21:22:28.462] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:wolf_armor_boots
+[22Nov2026 21:22:28.462] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:wolf_armor_chestplate
+[22Nov2026 21:22:28.462] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:wolf_armor_helmet
+[22Nov2026 21:22:28.462] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world geckolib:wolf_armor_leggings
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:baked_key_mold
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:bandana
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:blank_iron_mask
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:brigand_visor
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:bunk
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:cell_door
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:chiseled_reinforced_stone
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:clay_mask
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:comedy_mask
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:cord_snare
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:creative_bind_breaker
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:creative_key
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:creative_restraint_cutter
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:duck_tape
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:field_guide
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:gallows
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:guard_badge
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:guillotine
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:half_veil
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:handcuffs_key
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:highwaymans_domino
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:hockey_mask
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:iron_skull_mask
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:jackal_mask
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:key
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:key_mold
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:key_ring
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:leather_mask
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:lockpick
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:mask_station
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:owl_mask
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:padlock
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:pillory
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:raven_mask
+[22Nov2026 21:22:28.463] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:reinforced_bars
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:reinforced_bars_gap
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:reinforced_lamp
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:reinforced_smooth_stone
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:reinforced_stone
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:reinforced_stone_slab
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:reinforced_stone_stairs
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:restraint_cuffs
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:restraint_locked_cuffs
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:restraint_rope
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:safe
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:sand_bottle
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:shackles_key
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:stitched_mask
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:tragedy_mask
+[22Nov2026 21:22:28.464] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:item: Found a missing id from the world mcacrime:wrapped_scarf
+[22Nov2026 21:22:28.469] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:mob_effect: Found a missing id from the world mcacrime:restrained
+[22Nov2026 21:22:28.469] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:mob_effect: Found a missing id from the world mcacrime:sand_blinded
+[22Nov2026 21:22:28.470] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:point_of_interest_type: Found a missing id from the world mcacrime:mask_station
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world geckolib:jack_in_the_box_music
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:block.cord_snare.set
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:block.cord_snare.spring
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:block.gallows.arm
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:block.gallows.trap
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:block.gallows.use
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:block.guillotine.arm
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:block.guillotine.use
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:block.pillory.use
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:block.safe.close
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:block.safe.open
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:restraint.apply_handcuffs
+[22Nov2026 21:22:28.471] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:sound_event: Found a missing id from the world mcacrime:restraint.apply_shackles
+[22Nov2026 21:22:28.476] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:villager_profession: Found a missing id from the world mcacrime:fence
+[22Nov2026 21:22:28.476] [main/INFO] [net.minecraftforge.registries.ForgeRegistry/REGISTRIES]: Registry minecraft:villager_profession: Found a missing id from the world mcacrime:thief
+[22Nov2026 21:22:28.480] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: Unidentified mapping from registry minecraft:block
+	geckolib:fertilizer: 1026
+	geckolib:gecko_habitat: 1025
+	mcacrime:bunk: 1034
+	mcacrime:cell_door: 1028
+	mcacrime:chiseled_reinforced_stone: 1037
+	mcacrime:cord_snare: 1033
+	mcacrime:gallows: 1032
+	mcacrime:guillotine: 1031
+	mcacrime:mask_station: 1027
+	mcacrime:pillory: 1030
+	mcacrime:reinforced_bars: 1041
+	mcacrime:reinforced_bars_gap: 1042
+	mcacrime:reinforced_lamp: 1038
+	mcacrime:reinforced_smooth_stone: 1036
+	mcacrime:reinforced_stone: 1035
+	mcacrime:reinforced_stone_slab: 1039
+	mcacrime:reinforced_stone_stairs: 1040
+	mcacrime:safe: 1029
+
+[22Nov2026 21:22:28.481] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: Unidentified mapping from registry minecraft:enchantment
+	mcacrime:exhaust: 42
+	mcacrime:famine: 40
+	mcacrime:imbue: 39
+	mcacrime:shroud: 41
+	mcacrime:silence: 43
+
+[22Nov2026 21:22:28.481] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: Unidentified mapping from registry minecraft:entity_type
+	geckolib:bat: 163
+	geckolib:bike: 164
+	geckolib:cool_kid: 169
+	geckolib:fake_glass: 168
+	geckolib:gremlin: 170
+	geckolib:mutant_zombie: 167
+	geckolib:parasite: 166
+	geckolib:race_car: 165
+	mcacrime:chain_knot: 173
+	mcacrime:padlock: 172
+	mcacrime:sand_bottle: 171
+
+[22Nov2026 21:22:28.482] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: Unidentified mapping from registry minecraft:item
+	geckolib:bat_spawn_egg: 1523
+	geckolib:bike_spawn_egg: 1524
+	geckolib:cool_kid_spawn_egg: 1529
+	geckolib:fake_glass_spawn_egg: 1528
+	geckolib:fertilizer: 1513
+	geckolib:gecko_armor_boots: 1522
+	geckolib:gecko_armor_chestplate: 1520
+	geckolib:gecko_armor_helmet: 1519
+	geckolib:gecko_armor_leggings: 1521
+	geckolib:gecko_habitat: 1512
+	geckolib:gremlin_spawn_egg: 1530
+	geckolib:jack_in_the_box: 1514
+	geckolib:mutant_zombie_spawn_egg: 1527
+	geckolib:parasite_spawn_egg: 1526
+	geckolib:race_car_spawn_egg: 1525
+	geckolib:wolf_armor_boots: 1518
+	geckolib:wolf_armor_chestplate: 1516
+	geckolib:wolf_armor_helmet: 1515
+	geckolib:wolf_armor_leggings: 1517
+	mcacrime:baked_key_mold: 1540
+	mcacrime:bandana: 1546
+	mcacrime:blank_iron_mask: 1561
+	mcacrime:brigand_visor: 1559
+	mcacrime:bunk: 1572
+	mcacrime:cell_door: 1565
+	mcacrime:chiseled_reinforced_stone: 1575
+	mcacrime:clay_mask: 1555
+	mcacrime:comedy_mask: 1556
+	mcacrime:cord_snare: 1570
+	mcacrime:creative_bind_breaker: 1545
+	mcacrime:creative_key: 1544
+	mcacrime:creative_restraint_cutter: 1543
+	mcacrime:duck_tape: 1534
+	mcacrime:field_guide: 1562
+	mcacrime:gallows: 1569
+	mcacrime:guard_badge: 1571
+	mcacrime:guillotine: 1568
+	mcacrime:half_veil: 1549
+	mcacrime:handcuffs_key: 1535
+	mcacrime:highwaymans_domino: 1547
+	mcacrime:hockey_mask: 1554
+	mcacrime:iron_skull_mask: 1558
+	mcacrime:jackal_mask: 1552
+	mcacrime:key: 1537
+	mcacrime:key_mold: 1539
+	mcacrime:key_ring: 1538
+	mcacrime:leather_mask: 1550
+	mcacrime:lockpick: 1542
+	mcacrime:mask_station: 1564
+	mcacrime:owl_mask: 1560
+	mcacrime:padlock: 1541
+	mcacrime:pillory: 1567
+	mcacrime:raven_mask: 1551
+	mcacrime:reinforced_bars: 1579
+	mcacrime:reinforced_bars_gap: 1580
+	mcacrime:reinforced_lamp: 1576
+	mcacrime:reinforced_smooth_stone: 1574
+	mcacrime:reinforced_stone: 1573
+	mcacrime:reinforced_stone_slab: 1577
+	mcacrime:reinforced_stone_stairs: 1578
+	mcacrime:restraint_cuffs: 1532
+	mcacrime:restraint_locked_cuffs: 1533
+	mcacrime:restraint_rope: 1531
+	mcacrime:safe: 1566
+	mcacrime:sand_bottle: 1563
+	mcacrime:shackles_key: 1536
+	mcacrime:stitched_mask: 1553
+	mcacrime:tragedy_mask: 1557
+	mcacrime:wrapped_scarf: 1548
+
+[22Nov2026 21:22:28.482] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: Unidentified mapping from registry minecraft:mob_effect
+	mcacrime:restrained: 34
+	mcacrime:sand_blinded: 0
+
+[22Nov2026 21:22:28.482] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: Unidentified mapping from registry minecraft:point_of_interest_type
+	mcacrime:mask_station: 26
+
+[22Nov2026 21:22:28.482] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: Unidentified mapping from registry minecraft:sound_event
+	geckolib:jack_in_the_box_music: 1512
+	mcacrime:block.cord_snare.set: 1521
+	mcacrime:block.cord_snare.spring: 1522
+	mcacrime:block.gallows.arm: 1519
+	mcacrime:block.gallows.trap: 1520
+	mcacrime:block.gallows.use: 1518
+	mcacrime:block.guillotine.arm: 1517
+	mcacrime:block.guillotine.use: 1516
+	mcacrime:block.pillory.use: 1515
+	mcacrime:block.safe.close: 1524
+	mcacrime:block.safe.open: 1523
+	mcacrime:restraint.apply_handcuffs: 1513
+	mcacrime:restraint.apply_shackles: 1514
+
+[22Nov2026 21:22:28.482] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: Unidentified mapping from registry minecraft:villager_profession
+	mcacrime:fence: 28
+	mcacrime:thief: 27
+
+[22Nov2026 21:22:28.483] [main/WARN] [net.minecraftforge.registries.GameData/REGISTRIES]: Forge Mod Loader detected missing registry entries.
+
+There are 121 missing entries in this save.
+If you continue the missing entries will get removed.
+A world backup will be automatically created in your saves directory.
+
+
+[22Nov2026 21:22:28.483] [main/WARN] [net.minecraftforge.registries.GameData/REGISTRIES]: Missing minecraft:sound_event:
+    geckolib:jack_in_the_box_music
+    mcacrime:block.cord_snare.set
+    mcacrime:block.cord_snare.spring
+    mcacrime:block.gallows.arm
+    mcacrime:block.gallows.trap
+    mcacrime:block.gallows.use
+    mcacrime:block.guillotine.arm
+    mcacrime:block.guillotine.use
+    mcacrime:block.pillory.use
+    mcacrime:block.safe.close
+    mcacrime:block.safe.open
+    mcacrime:restraint.apply_handcuffs
+    mcacrime:restraint.apply_shackles
+
+Missing minecraft:villager_profession:
+    mcacrime:fence
+    mcacrime:thief
+
+Missing minecraft:item:
+    geckolib:bat_spawn_egg
+    geckolib:bike_spawn_egg
+    geckolib:cool_kid_spawn_egg
+    geckolib:fake_glass_spawn_egg
+    geckolib:fertilizer
+    geckolib:gecko_armor_boots
+    geckolib:gecko_armor_chestplate
+    geckolib:gecko_armor_helmet
+    geckolib:gecko_armor_leggings
+    geckolib:gecko_habitat
+    geckolib:gremlin_spawn_egg
+    geckolib:jack_in_the_box
+    geckolib:mutant_zombie_spawn_egg
+    geckolib:parasite_spawn_egg
+    geckolib:race_car_spawn_egg
+    geckolib:wolf_armor_boots
+    geckolib:wolf_armor_chestplate
+    geckolib:wolf_armor_helmet
+    geckolib:wolf_armor_leggings
+    mcacrime:baked_key_mold
+    mcacrime:bandana
+    mcacrime:blank_iron_mask
+    mcacrime:brigand_visor
+    mcacrime:bunk
+    mcacrime:cell_door
+    mcacrime:chiseled_reinforced_stone
+    mcacrime:clay_mask
+    mcacrime:comedy_mask
+    mcacrime:cord_snare
+    mcacrime:creative_bind_breaker
+    mcacrime:creative_key
+    mcacrime:creative_restraint_cutter
+    mcacrime:duck_tape
+    mcacrime:field_guide
+    mcacrime:gallows
+    mcacrime:guard_badge
+    mcacrime:guillotine
+    mcacrime:half_veil
+    mcacrime:handcuffs_key
+    mcacrime:highwaymans_domino
+    mcacrime:hockey_mask
+    mcacrime:iron_skull_mask
+    mcacrime:jackal_mask
+    mcacrime:key
+    mcacrime:key_mold
+    mcacrime:key_ring
+    mcacrime:leather_mask
+    mcacrime:lockpick
+    mcacrime:mask_station
+    mcacrime:owl_mask
+    mcacrime:padlock
+    mcacrime:pillory
+    mcacrime:raven_mask
+    mcacrime:reinforced_bars
+    mcacrime:reinforced_bars_gap
+    mcacrime:reinforced_lamp
+    mcacrime:reinforced_smooth_stone
+    mcacrime:reinforced_stone
+    mcacrime:reinforced_stone_slab
+    mcacrime:reinforced_stone_stairs
+    mcacrime:restraint_cuffs
+    mcacrime:restraint_locked_cuffs
+    mcacrime:restraint_rope
+    mcacrime:safe
+    mcacrime:sand_bottle
+    mcacrime:shackles_key
+    mcacrime:stitched_mask
+    mcacrime:tragedy_mask
+    mcacrime:wrapped_scarf
+
+Missing minecraft:block:
+    geckolib:fertilizer
+    geckolib:gecko_habitat
+    mcacrime:bunk
+    mcacrime:cell_door
+    mcacrime:chiseled_reinforced_stone
+    mcacrime:cord_snare
+    mcacrime:gallows
+    mcacrime:guillotine
+    mcacrime:mask_station
+    mcacrime:pillory
+    mcacrime:reinforced_bars
+    mcacrime:reinforced_bars_gap
+    mcacrime:reinforced_lamp
+    mcacrime:reinforced_smooth_stone
+    mcacrime:reinforced_stone
+    mcacrime:reinforced_stone_slab
+    mcacrime:reinforced_stone_stairs
+    mcacrime:safe
+
+Missing minecraft:point_of_interest_type:
+    mcacrime:mask_station
+
+Missing minecraft:mob_effect:
+    mcacrime:restrained
+    mcacrime:sand_blinded
+
+Missing minecraft:enchantment:
+    mcacrime:exhaust
+    mcacrime:famine
+    mcacrime:imbue
+    mcacrime:shroud
+    mcacrime:silence
+
+Missing minecraft:entity_type:
+    geckolib:bat
+    geckolib:bike
+    geckolib:cool_kid
+    geckolib:fake_glass
+    geckolib:gremlin
+    geckolib:mutant_zombie
+    geckolib:parasite
+    geckolib:race_car
+    mcacrime:chain_knot
+    mcacrime:padlock
+    mcacrime:sand_bottle
+
+
+[22Nov2026 21:22:28.483] [main/ERROR] [net.minecraftforge.registries.GameData/REGISTRIES]: There are unidentified mappings in this world - we are going to attempt to process anyway
+[22Nov2026 21:22:28.871] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/home/otectus/.gradle/caches/forge_gradle/minecraft_user_repo/net/minecraftforge/forge/1.20.1-47.4.10_mapped_official_1.20.1/forge-1.20.1-47.4.10_mapped_official_1.20.1.jar%23181!/assets/.mcassetsroot' uses unexpected schema
+[22Nov2026 21:22:28.871] [main/WARN] [net.minecraft.server.packs.VanillaPackResourcesBuilder/]: Assets URL 'union:/home/otectus/.gradle/caches/forge_gradle/minecraft_user_repo/net/minecraftforge/forge/1.20.1-47.4.10_mapped_official_1.20.1/forge-1.20.1-47.4.10_mapped_official_1.20.1.jar%23181!/data/.mcassetsroot' uses unexpected schema
+[22Nov2026 21:22:28.912] [main/WARN] [net.minecraft.server.MinecraftServer/]: Missing data pack mod:geckolib
+[22Nov2026 21:22:28.912] [main/WARN] [net.minecraft.server.MinecraftServer/]: Missing data pack mod:mcacrime
+[22Nov2026 21:22:30.073] [main/INFO] [net.minecraft.world.item.crafting.RecipeManager/]: Loaded 7 recipes
+[22Nov2026 21:22:30.135] [main/INFO] [net.minecraft.advancements.AdvancementList/]: Loaded 1493 advancements
+[22Nov2026 21:22:30.141] [main/WARN] [forge.net.mca.MCA/]: Invalid gender for clothing pool: mcamobcompat:roles
+[22Nov2026 21:22:30.445] [main/INFO] [net.minecraftforge.gametest.ForgeGameTestHooks/]: Enabled Gametest Namespaces: [mcamobcompat_vanilla, mcamobcompat_workers, mcamobcompat_recruits, mcamobcompat]
+[22Nov2026 21:22:31.115] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Preparing start region for dimension minecraft:overworld
+[22Nov2026 21:22:32.507] [Worker-Main-11/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[22Nov2026 21:22:32.528] [Worker-Main-18/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[22Nov2026 21:22:32.532] [Worker-Main-22/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[22Nov2026 21:22:32.628] [Worker-Main-17/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[22Nov2026 21:22:33.120] [Worker-Main-22/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 0%
+[22Nov2026 21:22:33.616] [Worker-Main-16/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Preparing spawn area: 34%
+[22Nov2026 21:22:34.055] [Server thread/INFO] [net.minecraft.server.level.progress.LoggerChunkProgressListener/]: Time elapsed: 2940 ms
+[22Nov2026 21:22:34.057] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: Started game test server
+[22Nov2026 21:22:34.064] [Server thread/INFO] [net.minecraftforge.server.permission.PermissionAPI/]: Successfully initialized permission handler forge:default_handler
+[22Nov2026 21:22:34.120] [Server thread/WARN] [workers/]: A new version of Villager Workers is available!
+[22Nov2026 21:22:34.120] [Server thread/WARN] [workers/]: Download the new update here: https://www.curseforge.com/minecraft/mc-mods/workers/files
+[22Nov2026 21:22:34.327] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_patrol_control:1' (2 tests)...
+[22Nov2026 21:22:34.389] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: 81 tests are now running!
+[22Nov2026 21:22:35.323] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [__                                                                               ]
+[22Nov2026 21:22:35.763] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [__                                                                               ]
+[22Nov2026 21:22:36.056] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [__                                                                               ]
+[22Nov2026 21:22:36.124] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [__                                                                               ]
+[22Nov2026 21:22:36.167] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: OUTPOST_CAPTAIN control person=false badOmen=true banner=1
+[22Nov2026 21:22:36.220] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [_+                                                                               ]
+[22Nov2026 21:22:36.309] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [_+                                                                               ]
+[22Nov2026 21:22:36.404] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [_+                                                                               ]
+[22Nov2026 21:22:36.484] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [_+                                                                               ]
+[22Nov2026 21:22:36.551] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [_+                                                                               ]
+[22Nov2026 21:22:36.619] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [_+                                                                               ]
+[22Nov2026 21:22:36.737] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: PATROL control members=4 membersLedAfter=201t marched=6.3 badOmen=true banner=1
+[22Nov2026 21:22:37.375] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'defaultBatch:1' (47 tests)...
+[22Nov2026 21:22:38.083] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Despawn enlisted MCA villager Guard (5ce24d6b-c672-4959-8a0b-4594419a716f) as guardvillagers:guard 096e8f76-c116-4ac3-a69c-483990b5c2e1
+[22Nov2026 21:22:38.087] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: The actor of enlisted character 096e8f76-c116-4ac3-a69c-483990b5c2e1 was discarded; Jobless went back to civilian life.
+[22Nov2026 21:22:38.103] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Enlister enlisted MCA villager Edda (44c6c1a8-4df5-4358-b49d-f2f7da443a40) as guardvillagers:guard c76b2b2e-4176-4b3c-a4f4-9d9d3cceafb2
+[22Nov2026 21:22:38.105] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: The actor of enlisted character c76b2b2e-4176-4b3c-a4f4-9d9d3cceafb2 was discarded; Edda went back to civilian life.
+[22Nov2026 21:22:38.129] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Steward enlisted MCA villager Jobless (00460339-9c9f-4479-ab1d-2baa45cbba88) as workers:lumberjack 63f9367a-26dd-4c2b-b596-6a977ad43ab2
+[22Nov2026 21:22:38.135] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Steward returned Jobless (00460339-9c9f-4479-ab1d-2baa45cbba88) to civilian life from workers:lumberjack 63f9367a-26dd-4c2b-b596-6a977ad43ab2
+[22Nov2026 21:22:38.139] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Villager Recruits tried to turn MCA villager 94179f73-5734-409f-8f3c-d58bc628e80b into a noble; refused. (Logged once.)
+[22Nov2026 21:22:38.172] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Norwood'/216, l='ServerLevel[world]', x=125.50, y=-59.00, z=26.50] died, message: 'Norwood was killed'
+[22Nov2026 21:22:38.172] [Server thread/INFO] [net.minecraft.world.entity.LivingEntity/]: Named entity VillagerEntityMCA['Norwood'/216, l='ServerLevel[world]', x=125.50, y=-59.00, z=26.50] died: Norwood was killed
+[22Nov2026 21:22:38.192] [Server thread/INFO] [net.minecraft.world.entity.LivingEntity/]: Named entity Guard['Dervla'/220, l='ServerLevel[world]', x=45.50, y=-59.00, z=47.50] died: Dervla died
+[22Nov2026 21:22:38.210] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Hoarder enlisted MCA villager Guard (579ca8a1-9c37-4d0a-9a24-21d77fb86709) as guardvillagers:guard b09e47fd-eb61-4532-87e7-12425a4ad41e
+[22Nov2026 21:22:38.212] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: The actor of enlisted character b09e47fd-eb61-4532-87e7-12425a4ad41e was discarded; Jobless went back to civilian life.
+[22Nov2026 21:22:38.235] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Hirer enlisted MCA villager Bran (193789a5-1ad9-4913-83ae-3b01433b4b6c) as recruits:recruit 5fe874d4-3c17-4a5e-94bc-56c211a4f727
+[22Nov2026 21:22:38.246] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Hirer returned Bran (193789a5-1ad9-4913-83ae-3b01433b4b6c) to civilian life from recruits:captain 80297474-f4da-4c1f-9ac7-670ee7749f6f
+[22Nov2026 21:22:38.301] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Returner enlisted MCA villager Guard (84f6c0ad-d3e2-491c-86b7-40ba0be867d9) as guardvillagers:guard af8aef65-a77d-4652-b057-5e7f559ab4b9
+[22Nov2026 21:22:38.302] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Returner returned Jobless (84f6c0ad-d3e2-491c-86b7-40ba0be867d9) to civilian life from guardvillagers:guard af8aef65-a77d-4652-b057-5e7f559ab4b9
+[22Nov2026 21:22:38.470] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Recovery enlisted MCA villager Guard (8232d779-f76d-40ff-bc35-e2b2e8d4517a) as guardvillagers:guard 79176be1-3b87-4131-93de-1a996ca737b0
+[22Nov2026 21:22:38.472] [Server thread/WARN] [dev.otectus.mcamobcompat.McaMobCompat/]: Recorded the pair of actor 79176be1-3b87-4131-93de-1a996ca737b0 and identity 8232d779-f76d-40ff-bc35-e2b2e8d4517a again: the entities were saved after a commit the store was not.
+[22Nov2026 21:22:38.473] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: The actor of enlisted character 79176be1-3b87-4131-93de-1a996ca737b0 was discarded; Jobless went back to civilian life.
+[22Nov2026 21:22:38.487] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Dervla'/221, l='ServerLevel[world]', x=45.50, y=-59.00, z=47.50] died, message: 'Dervla died'
+[22Nov2026 21:22:38.488] [Server thread/INFO] [net.minecraft.world.entity.LivingEntity/]: Named entity VillagerEntityMCA['Dervla'/221, l='ServerLevel[world]', x=45.50, y=-59.00, z=47.50] died: Dervla died
+[22Nov2026 21:22:38.876] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++____+__+++++++__++_++_++++++_+++_+_+++++_+++_+_                                ]
+[22Nov2026 21:22:39.047] [Server thread/ERROR] [net.minecraft.gametest.framework.LogTestReporter/]: arecruitprofessionneverconvertsanmcavillager failed! The recruit profession was left to ask again (villager ticks 0, ticking false, a person false, last hurt by null, monsters near [])
+[22Nov2026 21:22:39.090] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++__++X+++++++_++++++_++++++_+++++++++++_++++++                                ]
+[22Nov2026 21:22:39.208] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [+++++_++X+++++++_+++++++++++++_+++++++++++_++++++                                ]
+[22Nov2026 21:22:39.295] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [+++++_++X+++++++++++++++++++++_+++++++++++_++++++                                ]
+[22Nov2026 21:22:39.376] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [+++++_++X+++++++++++++++++++++_+++++++++++_++++++                                ]
+[22Nov2026 21:22:39.475] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [+++++_++X+++++++++++++++++++++_+++++++++++_++++++                                ]
+[22Nov2026 21:22:39.542] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [+++++_++X+++++++++++++++++++++_+++++++++++_++++++                                ]
+[22Nov2026 21:22:39.581] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [+++++_++X+++++++++++++++++++++_+++++++++++_++++++                                ]
+[22Nov2026 21:22:39.624] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [+++++_++X+++++++++++++++++++++_++++++++++++++++++                                ]
+[22Nov2026 21:22:39.660] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [+++++_++X+++++++++++++++++++++_++++++++++++++++++                                ]
+[22Nov2026 21:22:39.692] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [+++++_++X++++++++++++++++++++++++++++++++++++++++                                ]
+[22Nov2026 21:22:39.719] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [+++++_++X++++++++++++++++++++++++++++++++++++++++                                ]
+[22Nov2026 21:22:39.741] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_raid_control:1' (1 tests)...
+[22Nov2026 21:22:40.182] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:40.388] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:40.652] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:40.862] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:41.078] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:41.298] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:41.510] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:41.649] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:41.767] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:41.894] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:42.028] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:42.144] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:42.238] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:42.332] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:42.438] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:42.546] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:42.635] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:42.723] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:42.816] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:42.931] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:43.058] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:43.167] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:43.282] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:43.360] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: RaidHeroControl has made the advancement [Monster Hunter]
+[22Nov2026 21:22:43.360] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: RaidHeroControl has made the advancement [Voluntary Exile]
+[22Nov2026 21:22:43.426] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:43.522] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:43.617] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:43.711] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:43.793] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:43.881] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:43.957] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:44.033] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:44.112] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:44.202] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:44.279] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:44.366] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:44.467] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:44.601] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:44.716] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:44.830] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:44.961] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:45.097] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:45.280] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:45.403] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:45.538] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:45.646] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:45.751] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:45.850] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:45.950] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:46.049] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:46.154] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:46.243] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:46.334] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:46.452] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:46.556] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:46.654] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:46.739] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:46.850] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:46.955] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:47.066] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:47.155] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:47.245] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:47.345] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:47.469] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:47.569] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:47.640] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:47.743] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:47.857] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:47.952] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:48.067] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:48.159] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:48.248] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:48.331] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:48.400] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:48.493] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:48.578] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:48.654] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:48.735] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:48.819] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:48.918] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.014] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.106] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.192] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.263] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.350] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.452] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.533] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.622] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.697] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.765] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.836] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:49.925] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:50.005] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:50.084] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:50.204] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:50.276] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:50.533] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:50.628] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:50.726] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:50.847] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:50.956] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:51.058] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++_                               ]
+[22Nov2026 21:22:51.121] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: RaidHeroControl has completed the challenge [Hero of the Village]
+[22Nov2026 21:22:51.126] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: RAID control waves=5 {1={pillager=5, vindicator=1} leader=vindicator, 2={pillager=4, vindicator=3} leader=vindicator, 3={pillager=3, ravager=1, vindicator=1} leader=vindicator, 4={pillager=5, vindicator=1, witch=3} leader=vindicator, 5={evoker=1, pillager=6, ravager=1, vindicator=5} leader=vindicator} riderPillager=true captainsKilled=5 bannersDropped=5 heroOfTheVillage=true personsMade=0 personDeaths=0 store=934->934 ticks=2033
+[22Nov2026 21:22:51.145] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_profile_traders:1' (1 tests)...
+[22Nov2026 21:22:51.207] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:51.265] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:51.360] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:51.446] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:51.528] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:51.658] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:51.739] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:51.803] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:51.873] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:51.942] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.005] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.073] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.138] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.198] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.244] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.288] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.331] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.379] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.444] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.508] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.565] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++_                              ]
+[22Nov2026 21:22:52.616] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: PROFILE wandering_trader bridged actors=48 persons=48 meanTickMs=2.912 medianTickMs=2.793 p95TickMs=4.572 maxTickMs=8.055 records=48
+[22Nov2026 21:22:52.630] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_resident:1' (1 tests)...
+[22Nov2026 21:22:52.658] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Mayor settled Baptiste (dd5eb3f2-f543-48c8-abc0-f8df01acff23) from minecraft:wandering_trader b334c980-921b-4856-8be8-b242d4228dea by an operator.
+[22Nov2026 21:22:52.678] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++_                             ]
+[22Nov2026 21:22:52.774] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++_                             ]
+[22Nov2026 21:22:52.854] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++_                             ]
+[22Nov2026 21:22:52.897] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: RESIDENT_LIFE progress: followed 12.7->3.3 in 52t; 
+[22Nov2026 21:22:52.935] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++_                             ]
+[22Nov2026 21:22:53.004] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++_                             ]
+[22Nov2026 21:22:53.065] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++_                             ]
+[22Nov2026 21:22:53.107] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++_                             ]
+[22Nov2026 21:22:53.152] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++_                             ]
+[22Nov2026 21:22:53.163] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: RESIDENT_LIFE progress: followed 12.7->3.3 in 52t; took the lectern as minecraft:librarian in 94t; 
+[22Nov2026 21:22:53.193] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++_                             ]
+[22Nov2026 21:22:53.238] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++_                             ]
+[22Nov2026 21:22:53.266] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: RESIDENT_LIFE progress: followed 12.7->3.3 in 52t; took the lectern as minecraft:librarian in 94t; slept at night after 46t; 
+[22Nov2026 21:22:53.271] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Neighbour has made the advancement ['Til Death Do Us Part]
+[22Nov2026 21:22:53.274] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: RESIDENT_LIFE dd5eb3f2-f543-48c8-abc0-f8df01acff23 followed 12.7->3.3 in 52t; took the lectern as minecraft:librarian in 94t; slept at night after 46t; married with MCA's wedding ring (100 hearts required)
+[22Nov2026 21:22:53.287] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_profile_pillagers_control:1' (1 tests)...
+[22Nov2026 21:22:53.337] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.381] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.435] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.478] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.523] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.621] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.657] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.700] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.734] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.766] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.798] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.830] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.858] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.892] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.927] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:53.965] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:54.002] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:54.038] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:54.073] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:54.108] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:54.142] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++_                            ]
+[22Nov2026 21:22:54.159] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: PROFILE pillager control actors=48 persons=0 meanTickMs=1.712 medianTickMs=1.663 p95TickMs=1.978 maxTickMs=11.821 records=0
+[22Nov2026 21:22:54.167] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_settle:1' (1 tests)...
+[22Nov2026 21:22:54.190] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Host893fee settled Noémie (916c7b72-a994-4e55-b97f-0457de2179ed) from minecraft:wandering_trader 55df197e-d78d-486b-88ca-f6e664f09f42.
+[22Nov2026 21:22:54.205] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_raid:1' (1 tests)...
+[22Nov2026 21:22:54.291] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:54.391] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:54.471] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:54.535] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:54.594] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:54.666] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:54.728] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:54.792] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:54.861] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:54.920] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:54.979] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.034] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.084] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.147] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.224] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.321] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.464] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.600] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.711] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.769] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: RaidHero has made the advancement [Monster Hunter]
+[22Nov2026 21:22:55.769] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: RaidHero has made the advancement [Voluntary Exile]
+[22Nov2026 21:22:55.771] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Alice'/1061, l='ServerLevel[world]', x=301.48, y=109.17, z=78.28] died, message: 'Alice died'
+[22Nov2026 21:22:55.771] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['François'/1062, l='ServerLevel[world]', x=295.50, y=103.00, z=92.48] died, message: 'François died'
+[22Nov2026 21:22:55.772] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Claudy'/1063, l='ServerLevel[world]', x=300.85, y=106.00, z=90.51] died, message: 'Claudy died'
+[22Nov2026 21:22:55.772] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Zéphirin'/1064, l='ServerLevel[world]', x=311.30, y=105.00, z=87.30] died, message: 'Zéphirin died'
+[22Nov2026 21:22:55.772] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Yannig'/1065, l='ServerLevel[world]', x=301.04, y=108.00, z=80.07] died, message: 'Yannig died'
+[22Nov2026 21:22:55.784] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.841] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.897] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:55.957] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.012] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.068] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.123] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.178] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.235] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.298] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.352] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.409] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.465] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.523] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.583] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.639] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.697] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.758] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.818] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.876] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Jean-Marie'/1101, l='ServerLevel[world]', x=206.50, y=91.92, z=72.77] died, message: 'Jean-Marie died'
+[22Nov2026 21:22:56.877] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Léon'/1102, l='ServerLevel[world]', x=206.50, y=92.00, z=71.30] died, message: 'Léon died'
+[22Nov2026 21:22:56.877] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Stéphane'/1103, l='ServerLevel[world]', x=206.39, y=90.54, z=73.30] died, message: 'Stéphane died'
+[22Nov2026 21:22:56.878] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Médérick'/1104, l='ServerLevel[world]', x=209.72, y=88.17, z=76.55] died, message: 'Médérick died'
+[22Nov2026 21:22:56.884] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:56.947] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.008] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.076] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.135] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.192] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.245] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.321] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.407] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.493] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.565] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.617] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.668] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.718] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.772] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.824] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.880] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:57.941] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.000] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.057] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Laure'/1170, l='ServerLevel[world]', x=275.99, y=112.00, z=55.25] died, message: 'Laure died'
+[22Nov2026 21:22:58.058] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Eusèbe'/1171, l='ServerLevel[world]', x=274.12, y=110.41, z=59.08] died, message: 'Eusèbe died'
+[22Nov2026 21:22:58.058] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Jean-Pierre'/1172, l='ServerLevel[world]', x=288.84, y=111.00, z=72.27] died, message: 'Jean-Pierre died'
+[22Nov2026 21:22:58.058] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Christophe'/1173, l='ServerLevel[world]', x=292.33, y=111.00, z=76.67] died, message: 'Christophe died'
+[22Nov2026 21:22:58.063] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.118] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.174] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.228] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.291] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.348] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.401] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.469] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.528] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.582] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.640] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.696] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.746] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.799] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.851] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.905] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:58.974] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:59.043] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:59.106] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:59.459] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Jérôme'/1233, l='ServerLevel[world]', x=287.70, y=73.00, z=166.50] died, message: 'Jérôme died'
+[22Nov2026 21:22:59.459] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Lina'/1234, l='ServerLevel[world]', x=289.71, y=78.00, z=166.81] died, message: 'Lina died'
+[22Nov2026 21:22:59.459] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Florence'/1235, l='ServerLevel[world]', x=283.50, y=70.00, z=160.45] died, message: 'Florence died'
+[22Nov2026 21:22:59.460] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Mélyna'/1236, l='ServerLevel[world]', x=282.70, y=66.00, z=164.46] died, message: 'Mélyna died'
+[22Nov2026 21:22:59.460] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:59.537] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:59.613] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:59.685] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:59.749] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:59.824] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:59.885] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:22:59.941] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:00.004] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:00.089] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:00.229] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:00.359] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:00.465] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:00.574] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:00.667] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:00.761] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:00.872] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:00.978] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:01.068] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:01.144] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:01.150] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Maël'/1305, l='ServerLevel[world]', x=302.73, y=95.19, z=144.97] died, message: 'Maël died'
+[22Nov2026 21:23:01.151] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Olivier'/1300, l='ServerLevel[world]', x=307.89, y=88.00, z=133.48] died, message: 'Olivier died'
+[22Nov2026 21:23:01.151] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Monique'/1301, l='ServerLevel[world]', x=307.30, y=90.00, z=143.70] died, message: 'Monique died'
+[22Nov2026 21:23:01.151] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Guillaumette'/1302, l='ServerLevel[world]', x=305.37, y=92.25, z=143.41] died, message: 'Guillaumette died'
+[22Nov2026 21:23:01.152] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Antoine'/1303, l='ServerLevel[world]', x=309.36, y=85.00, z=127.64] died, message: 'Antoine died'
+[22Nov2026 21:23:01.152] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Oriane'/1304, l='ServerLevel[world]', x=303.50, y=92.00, z=143.52] died, message: 'Oriane died'
+[22Nov2026 21:23:01.229] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:01.322] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++_                          ]
+[22Nov2026 21:23:01.322] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: RaidHero has completed the challenge [Hero of the Village]
+[22Nov2026 21:23:01.327] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: RAID bridged waves=5 {1={pillager=5, vindicator=1} leader=vindicator, 2={pillager=4, vindicator=2} leader=vindicator, 3={pillager=4, ravager=1, vindicator=1} leader=vindicator, 4={pillager=4, vindicator=2, witch=3} leader=vindicator, 5={evoker=1, pillager=6, ravager=1, vindicator=4, witch=1} leader=vindicator} riderPillager=true captainsKilled=5 bannersDropped=5 heroOfTheVillage=true personsMade=23 personDeaths=23 store=936->936 ticks=1947
+[22Nov2026 21:23:01.496] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_quiet:1' (12 tests)...
+[22Nov2026 21:23:01.677] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Neighbour settled Jocelyne (5f4bf4f5-fbf0-4e00-a958-89ec407709c6) from minecraft:wandering_trader 02578b9c-36f0-4e8d-beed-0b310ef4b1d7 by an operator.
+[22Nov2026 21:23:01.678] [Server thread/WARN] [dev.otectus.mcamobcompat.McaMobCompat/]: Person 5f4bf4f5-fbf0-4e00-a958-89ec407709c6 was settled after the store was last saved; the record was rolled forward.
+[22Nov2026 21:23:01.689] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Archived departed person Marc (4076e508-6081-4f1e-a3bc-9f4b47ef008c) of character record e2b63325-50f7-4355-91c7-0c44ff869453.
+[22Nov2026 21:23:01.711] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Archived departed person Baptiste (1809ffef-0edc-4240-ae8c-537d8fba3c47) of character record b5c9ecd1-3d92-4004-9623-518623c56bfb.
+[22Nov2026 21:23:01.727] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Archived departed person Maximin (780b7c19-9ba4-4ad6-81c8-e7e29b6ee253) of character record 902bc100-dbea-4de3-bd6e-84d0cbc242e1.
+[22Nov2026 21:23:01.759] [Server thread/WARN] [dev.otectus.mcamobcompat.McaMobCompat/]: minecraft:wandering_trader b5c9ecd1-3d92-4004-9623-518623c56bfb came back after its departure was recorded (a chunk saved before the store); removed again.
+[22Nov2026 21:23:01.791] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++_+++              ]
+[22Nov2026 21:23:01.885] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++_+++              ]
+[22Nov2026 21:23:01.942] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_hostile:1' (5 tests)...
+[22Nov2026 21:23:02.006] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Christel'/1406, l='ServerLevel[world]', x=145.50, y=-59.00, z=131.50] died, message: 'Christel died'
+[22Nov2026 21:23:02.093] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_++++         ]
+[22Nov2026 21:23:02.197] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_++++         ]
+[22Nov2026 21:23:02.263] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_++++         ]
+[22Nov2026 21:23:02.321] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_++++         ]
+[22Nov2026 21:23:02.378] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_++++         ]
+[22Nov2026 21:23:02.395] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_profile_traders_control:1' (1 tests)...
+[22Nov2026 21:23:02.632] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:02.675] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:02.725] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:02.772] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:02.819] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:02.858] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:02.897] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:02.937] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:02.977] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.017] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.061] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.096] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.132] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.167] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.204] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.238] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.275] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.316] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.356] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.409] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.681] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_        ]
+[22Nov2026 21:23:03.692] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: PROFILE wandering_trader control actors=48 persons=0 meanTickMs=2.454 medianTickMs=1.917 p95TickMs=2.960 maxTickMs=130.974 records=0
+[22Nov2026 21:23:03.703] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_profile_pillagers:1' (1 tests)...
+[22Nov2026 21:23:03.756] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:03.821] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:03.948] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.013] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.078] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.154] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.231] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.310] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.364] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.421] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.478] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.540] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.615] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.687] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.791] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.879] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:04.947] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:05.005] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:05.066] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:05.129] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:05.189] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_       ]
+[22Nov2026 21:23:05.205] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: PROFILE pillager bridged actors=48 persons=48 meanTickMs=3.428 medianTickMs=3.169 p95TickMs=5.315 maxTickMs=7.684 records=48
+[22Nov2026 21:23:05.239] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_patrol:1' (2 tests)...
+[22Nov2026 21:23:05.314] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++__     ]
+[22Nov2026 21:23:05.356] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++__     ]
+[22Nov2026 21:23:05.422] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++__     ]
+[22Nov2026 21:23:05.474] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++__     ]
+[22Nov2026 21:23:05.492] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: OUTPOST_CAPTAIN bridged person=true badOmen=true banner=1
+[22Nov2026 21:23:05.492] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Laure'/1578, l='ServerLevel[world]', x=228.50, y=-59.00, z=134.50] died, message: 'Laure died'
+[22Nov2026 21:23:05.529] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_     ]
+[22Nov2026 21:23:05.580] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_     ]
+[22Nov2026 21:23:05.631] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_     ]
+[22Nov2026 21:23:05.675] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_     ]
+[22Nov2026 21:23:05.723] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_     ]
+[22Nov2026 21:23:05.776] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_     ]
+[22Nov2026 21:23:05.842] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_     ]
+[22Nov2026 21:23:05.896] [Server thread/INFO] [net.minecraft.world.entity.npc.Villager/]: Villager VillagerEntityMCA['Aloïse'/1579, l='ServerLevel[world]', x=248.49, y=-59.00, z=132.96] died, message: 'Aloïse died'
+[22Nov2026 21:23:05.901] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_     ]
+[22Nov2026 21:23:05.914] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: PATROL bridged members=4 membersLedAfter=201t marched=3.0 badOmen=true banner=1
+[22Nov2026 21:23:06.007] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'vanilla_world:1' (4 tests)...
+[22Nov2026 21:23:06.174] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Archived departed person James (bb747fbd-c182-4ad5-8564-e939d27c6d12) of character record 52d91ca5-10a4-404d-81d6-48f6aa934d5c.
+[22Nov2026 21:23:06.174] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Archived departed person Benjamin (1ab0be42-bfa4-4327-9dc3-caafde634cee) of character record 8c4625fb-981e-4856-80da-184dd2cfc358.
+[22Nov2026 21:23:06.191] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: minecraft:wandering_trader 23820ce8-0d14-412c-b64b-03497976c24a left the world (departure) while its person 7bd6a720-110e-4f67-b891-d9c32df6d929 was not loaded; the person will be archived when it loads.
+[22Nov2026 21:23:06.234] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_++_ ]
+[22Nov2026 21:23:06.273] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_++_ ]
+[22Nov2026 21:23:06.276] [Server thread/INFO] [dev.otectus.mcamobcompat.McaMobCompat/]: Archived departed person Wilfrid (7bd6a720-110e-4f67-b891-d9c32df6d929) of character record 23820ce8-0d14-412c-b64b-03497976c24a.
+[22Nov2026 21:23:06.304] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_++_ ]
+[22Nov2026 21:23:06.337] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_++_ ]
+[22Nov2026 21:23:06.375] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_ ]
+[22Nov2026 21:23:06.406] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_ ]
+[22Nov2026 21:23:06.435] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_ ]
+[22Nov2026 21:23:06.464] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++_ ]
+[22Nov2026 21:23:06.483] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestBatchRunner/]: Running test batch 'mcamobcompat_rebuild:1' (1 tests)...
+[22Nov2026 21:23:06.502] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: [++++++++X++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++]
+[22Nov2026 21:23:06.502] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: ========= 81 GAME TESTS COMPLETE ======================
+[22Nov2026 21:23:06.502] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: 1 required tests failed :(
+[22Nov2026 21:23:06.502] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]:    - arecruitprofessionneverconvertsanmcavillager
+[22Nov2026 21:23:06.502] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: ====================================================
+[22Nov2026 21:23:06.503] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Stopping server
+[22Nov2026 21:23:06.503] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving players
+[22Nov2026 21:23:06.503] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving worlds
+[22Nov2026 21:23:06.943] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[22Nov2026 21:23:20.625] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[22Nov2026 21:23:20.634] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[22Nov2026 21:23:20.643] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[22Nov2026 21:23:20.643] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[22Nov2026 21:23:20.643] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[22Nov2026 21:23:20.643] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: ThreadedAnvilChunkStorage: All dimensions are saved
+[22Nov2026 21:23:21.032] [Server thread/INFO] [net.minecraft.gametest.framework.GameTestServer/]: Game test server shutting down

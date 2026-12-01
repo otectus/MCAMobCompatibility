@@ -1,6 +1,7 @@
 package dev.otectus.mcamobcompat.event;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
+import dev.otectus.mcamobcompat.api.event.CharacterInteractEvent;
 import dev.otectus.mcamobcompat.api.event.GuardInteractEvent;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardInteractions;
@@ -10,6 +11,9 @@ import dev.otectus.mcamobcompat.character.CharacterBridge;
 import dev.otectus.mcamobcompat.character.McaEditorBridge;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.character.SocialAccess;
+import dev.otectus.mcamobcompat.integration.ModIntegrations;
+import dev.otectus.mcamobcompat.integration.carryon.CarryOnState;
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
@@ -60,8 +64,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * With MCA interaction switched off for the actor's mod, a click does what it did before the bridge
  * existed, and a click that lands on an existing identity runs the actor's stock gesture instead.
  *
- * <p>{@link GuardInteractEvent} is posted for a guard's plain click only, as 0.2 promised; a recruit's
- * or a worker's click is not a guard's.
+ * <p>Every character's plain click is offered to the addon suite first as a {@link CharacterInteractEvent};
+ * a guard's as the {@link GuardInteractEvent} that extends it, as 0.2 promised, so a guard listener still sees
+ * guards only and a recruit's or a worker's click is never a guard's.
  *
  * <p>Server authority: the client only cancels the click (it cannot open MCA's screen itself, and must
  * not let vanilla run the click locally); every decision with an effect is the server's, after
@@ -81,7 +86,7 @@ public final class GuardBridgeHandler {
     private static final Map<UUID, Long> LAST_ROUTED = new ConcurrentHashMap<>();
 
     /** Players already shown the native-controls hint this session. */
-    private static final Set<UUID> HINTED = ConcurrentHashMap.newKeySet();
+    private static final Set<String> HINTED = ConcurrentHashMap.newKeySet();
 
     private GuardBridgeHandler() {
     }
@@ -111,17 +116,33 @@ public final class GuardBridgeHandler {
     }
 
     private static void route(PlayerInteractEvent event, Entity selected) {
-        if (FORWARDING.get() || event.getHand() != InteractionHand.MAIN_HAND) {
+        if (FORWARDING.get()) {
             return;
         }
         boolean client = event.getLevel().isClientSide;
         boolean selectedProxy = GuardProxy.isProxy(selected);
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
+            // A failed or empty-handed MAIN_HAND click falls back to OFF_HAND, which would otherwise
+            // bypass routing and let vanilla or Carry On act directly on a hidden identity or a
+            // disallowed character actor.
+            if (selectedProxy) {
+                cancel(event, client ? InteractionResult.SUCCESS : InteractionResult.FAIL);
+            } else if (ModIntegrations.carryOn().isPresent() && selected instanceof Mob offhandActor
+                    && !McaEntities.isMcaVillager(offhandActor)) {
+                Player offhandPlayer = event.getEntity();
+                if ((CarryOnState.pickupGesture(offhandPlayer) || CarryOnState.carryingEntity(offhandPlayer))
+                        && !carryOnAllowed(event, offhandActor) && isCharacterActor(offhandActor)) {
+                    cancel(event, client ? InteractionResult.SUCCESS : InteractionResult.FAIL);
+                }
+            }
+            return;
+        }
         Mob actor = selectedProxy
                 ? GuardProxy.nearbyGuardOf(selected)
                 : selected instanceof Mob mob && !McaEntities.isMcaVillager(mob) ? mob : null;
         if (selectedProxy && actor == null) {
             // An identity whose actor is not here: nothing should open MCA for an invisible villager.
-            cancel(event, client ? InteractionResult.SUCCESS : InteractionResult.FAIL);
+            cancel(event, InteractionResult.SUCCESS);
             return;
         }
         if (actor == null) {
@@ -129,11 +150,42 @@ public final class GuardBridgeHandler {
         }
 
         Player player = event.getEntity();
-        boolean routed = client
-                ? ProxyPairs.clientRoutesGuard(actor) || CharacterBridge.routesToMca(actor)
-                : CharacterBridge.routesToMca(actor);
-        boolean crouch = player.isCrouching() || player.isShiftKeyDown();
         NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(actor);
+        if (ModIntegrations.carryOn().isPresent()) {
+            boolean pickup = CarryOnState.pickupGesture(player);
+            boolean carrying = CarryOnState.carrying(player);
+            if (selectedProxy && (pickup || carrying)) {
+                boolean allowed = carryOnAllowed(event, actor);
+                if (pickup && allowed && !client && player instanceof ServerPlayer serverPlayer
+                        && reachable(serverPlayer, actor) && firstRouteThisTick(serverPlayer)) {
+                    forwarding(() -> {
+                        InteractionResult result = ForgeHooks.onInteractEntity(serverPlayer, actor, event.getHand());
+                        return result == null ? InteractionResult.PASS : result;
+                    });
+                } else if (pickup && !allowed && !client && player instanceof ServerPlayer serverPlayer
+                        && firstRouteThisTick(serverPlayer) && isCharacterActor(actor)) {
+                    serverPlayer.displayClientMessage(
+                            Component.translatable("message.mcamobcompat.carryon.disabled", actor.getName()), true);
+                }
+                cancel(event, InteractionResult.SUCCESS);
+                return;
+            }
+            if (!selectedProxy && (pickup || CarryOnState.carryingEntity(player))) {
+                if (carryOnAllowed(event, actor)) {
+                    return;
+                }
+                if (isCharacterActor(actor)) {
+                    if (!client && player instanceof ServerPlayer serverPlayer && firstRouteThisTick(serverPlayer)) {
+                        serverPlayer.displayClientMessage(
+                                Component.translatable("message.mcamobcompat.carryon.disabled", actor.getName()), true);
+                    }
+                    cancel(event, client ? InteractionResult.SUCCESS : InteractionResult.FAIL);
+                    return;
+                }
+            }
+        }
+        boolean routed = client ? ProxyPairs.clientRoutes(actor) : CharacterBridge.routesToMca(actor);
+        boolean crouch = player.isCrouching() || player.isShiftKeyDown();
         boolean guard = adapter == GuardVillagersAdapter.INSTANCE;
 
         if (!routed) {
@@ -149,13 +201,13 @@ public final class GuardBridgeHandler {
                 }
                 return;
             }
-            // The pre-proxy behaviour: offer a guard's plain click to the addon suite, nothing more.
-            if (event instanceof PlayerInteractEvent.EntityInteract && !crouch && guard
+            // The pre-proxy behaviour: offer a character's plain click to the addon suite, nothing more.
+            if (event instanceof PlayerInteractEvent.EntityInteract && !crouch && adapter != null
                     && CharacterBridge.isBridgedActor(actor)) {
-                if (!client) {
+                if (!client && guard) {
                     GuardIdentityStore.getOrCreate(actor);
                 }
-                GuardInteractEvent offered = new GuardInteractEvent(player, actor, event.getHand());
+                CharacterInteractEvent offered = offer(player, actor, event.getHand(), adapter, guard);
                 if (McaMobCompat.post(offered)) {
                     cancel(event, offered.getCancellationResult());
                 }
@@ -165,6 +217,12 @@ public final class GuardBridgeHandler {
 
         InteractionHand editorHand = McaEditorBridge.isEditor(player.getMainHandItem()) ? InteractionHand.MAIN_HAND
                 : McaEditorBridge.isEditor(player.getOffhandItem()) ? InteractionHand.OFF_HAND : null;
+        if (editorHand == null && !selectedProxy && adapter != null
+                && (crouch ? !adapter.hasNativeInterface() : !adapter.clientMayTalk(actor))) {
+            // Nothing to open: an actor with no native controls crouched at, or one that cannot talk (a hostile
+            // raider). The click stays entirely native on both sides -- a shield raised at a Pillager still rises.
+            return;
+        }
         if (editorHand == null && nativeTool(adapter, player.getMainHandItem())) {
             if (!selectedProxy) {
                 return; // the native mod's and vanilla's own click, untouched
@@ -181,11 +239,11 @@ public final class GuardBridgeHandler {
         }
 
         if (client) {
-            if (editorHand != null || crouch || !guard) {
+            if (editorHand != null || crouch || adapter == null) {
                 cancel(event, InteractionResult.SUCCESS);
                 return;
             }
-            GuardInteractEvent offered = new GuardInteractEvent(player, actor, event.getHand());
+            CharacterInteractEvent offered = offer(player, actor, event.getHand(), adapter, guard);
             cancel(event, McaMobCompat.post(offered)
                     ? offered.getCancellationResult() : InteractionResult.SUCCESS);
             return;
@@ -219,23 +277,33 @@ public final class GuardBridgeHandler {
                     : adapter.openNativeInterface(serverPlayer, actor, event.getHand())));
             return;
         }
-        if (adapter != null && adapter.isHostileTo(actor, serverPlayer)) {
-            serverPlayer.displayClientMessage(Component.translatable("message.mcamobcompat.character.hostile",
-                    actor.getName()), true);
+        SocialAccess access = adapter == null ? SocialAccess.ALLOWED : adapter.socialAccess(actor, serverPlayer);
+        if (!access.allowed()) {
+            if (adapter.hostileRole()) {
+                // A hostile actor's click is its own: never taken, never answered with a message per click.
+                // If the ray still hit the hidden proxy, cancel it so vanilla or Carry On cannot act on it.
+                if (selectedProxy) {
+                    cancel(event, InteractionResult.FAIL);
+                }
+                return;
+            }
+            serverPlayer.displayClientMessage(Component.translatable(access.reasonKey(), actor.getName()), true);
             cancel(event, InteractionResult.FAIL);
             return;
         }
 
         if (guard) {
             GuardIdentityStore.getOrCreate(actor);
-            GuardInteractEvent offered = new GuardInteractEvent(player, actor, event.getHand());
+        } else {
+            GuardIdentityStore.ensureRecord(actor);
+        }
+        if (adapter != null) {
+            CharacterInteractEvent offered = offer(player, actor, event.getHand(), adapter, guard);
             if (McaMobCompat.post(offered)) {
                 // An addon has taken this click. Honour its result and stay out of the way.
                 cancel(event, offered.getCancellationResult());
                 return;
             }
-        } else {
-            GuardIdentityStore.ensureRecord(actor);
         }
 
         // Resolves the existing identity first; creates one only when that is safe.
@@ -248,8 +316,30 @@ public final class GuardBridgeHandler {
         GuardProxySync.noteInteraction(actor, player.getUUID());
         // Queued hearts reach MCA before its screen reads them, rather than on the next heartbeat.
         GuardIdentityStore.synchronize(actor);
-        hintOnce(serverPlayer, actor);
+        hintOnce(serverPlayer, actor, adapter);
         cancel(event, forward(serverPlayer, proxy, event.getHand()));
+    }
+
+    /** The plain-click event for this character: a guard's {@link GuardInteractEvent}, anyone else's plain one. */
+    private static CharacterInteractEvent offer(Player player, Mob actor, InteractionHand hand,
+                                                NativeCharacterAdapter adapter, boolean guard) {
+        return guard ? new GuardInteractEvent(player, actor, hand)
+                : new CharacterInteractEvent(player, actor, hand, adapter.id());
+    }
+
+    private static boolean carryOnAllowed(PlayerInteractEvent event, Mob actor) {
+        if (event.getLevel().isClientSide) {
+            return ProxyPairs.clientAllowsCarryOn(actor);
+        }
+        return ModIntegrations.carryOn().allowsCarrying()
+                && (event.getLevel() instanceof ServerLevel serverLevel
+                && !GuardIdentityStore.get(serverLevel.getServer()).isQuarantined(actor.getUUID()));
+    }
+
+    private static boolean isCharacterActor(Mob actor) {
+        return NativeCharacterAdapters.claimant(actor) != null
+                || CharacterBridge.isBridgedActor(actor)
+                || actor.getPersistentData().hasUUID(GuardProxy.KEY_PROXY);
     }
 
     /** Whether the held item is one the actor's own mod, or vanilla, handles on the actor itself. */
@@ -263,11 +353,14 @@ public final class GuardBridgeHandler {
         return adapter != null && adapter.isNativeTool(stack);
     }
 
-    /** Tells a player once per session how to reach the native controls and the role actions. */
-    private static void hintOnce(ServerPlayer player, Mob actor) {
-        if (HINTED.add(player.getUUID())) {
-            player.displayClientMessage(Component.translatable("message.mcamobcompat.character.hint",
-                    actor.getType().getDescription()), false);
+    /**
+     * Tells a player once per session how to reach the native controls and the role actions: once per kind
+     * of hint, so a trader's "sneak to trade" is not lost to a recruit's hint shown earlier, and never spam.
+     */
+    private static void hintOnce(ServerPlayer player, Mob actor, NativeCharacterAdapter adapter) {
+        String key = adapter == null ? "message.mcamobcompat.character.hint" : adapter.hintKey(actor);
+        if (HINTED.add(player.getUUID() + "|" + key)) {
+            player.displayClientMessage(Component.translatable(key, actor.getType().getDescription()), false);
         }
     }
 

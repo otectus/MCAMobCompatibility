@@ -1,0 +1,298 @@
+package dev.otectus.mcamobcompat.character;
+
+import dev.otectus.mcamobcompat.McaMobCompat;
+import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
+import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
+import dev.otectus.mcamobcompat.bridge.GuardProxy;
+import dev.otectus.mcamobcompat.mca.McaBinding;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Every MCA action on the person of a character whose adapter decides MCA's actions for it (the vanilla
+ * Pillager and Wandering Trader), checked on the server, at MCA's own command boundary, before MCA spends
+ * anything or changes the person.
+ *
+ * <p>A button hidden or shown on a client is not the rule. Each command MCA's handler receives for such a
+ * person -- from MCA's screen, its dialogue, another mod's shortcut or a packet a client made up -- is
+ * revalidated here for the player who sent it: the actor alive and in their level and reach, the person
+ * still this actor's linked identity at the record's generation, no transition in progress, the integration
+ * switched on, and this player's social access at this moment. Then the adapter's decision
+ * ({@link NativeCharacterAdapter#mcaAction}) is carried out: MCA's own handling; a refusal with its reason;
+ * a resident-only refusal with the way to settle offered; MCA's Trade carried to the actor's own merchant
+ * screen; or a request to stay carried to the settlement transition. Nothing is ever applied to the hidden
+ * person in place of the native actor.
+ *
+ * <p>An MCA session the world has overtaken is closed the way MCA closes it: a Pillager that takes a
+ * target, a trader that starts trading or runs, an integration switched off, a player gone or out of reach.
+ */
+public final class CharacterActions {
+
+    /** How far an MCA request's sender may stand from the actor: MCA's own screen is used well within it. */
+    private static final double RANGE_SQR = 12.0D * 12.0D;
+
+    /**
+     * One-shot answer name admitted for the active {@code Dialogues#selectAnswer} call on this thread, so
+     * {@code Answer#isValidForConstraint} accepts an answer this mod legitimately added to the question's menu.
+     */
+    private static final ThreadLocal<String> ADMITTED_SELECTION = new ThreadLocal<>();
+
+    private CharacterActions() {
+    }
+
+    /**
+     * MCA's command handler is about to handle {@code command} from {@code player} for {@code identity},
+     * the person of an actor whose adapter decides MCA actions. Answers null to let MCA handle it, or the
+     * value MCA's handler returns for a command handled here instead.
+     */
+    public static Boolean onCommand(NativeCharacterAdapter adapter, Mob actor, Villager identity, ServerPlayer player,
+                                    String command) {
+        return onCommand(adapter, actor, identity, player, command, null);
+    }
+
+    /**
+     * As {@link #onCommand(NativeCharacterAdapter, Mob, Villager, ServerPlayer, String)}, with the action already
+     * decided ({@code decided}, or null to ask the adapter): how MCA's Trade reaches the shop of an actor whose
+     * adapter decides no other action -- a Workers merchant, a noble -- under the same checks.
+     */
+    static Boolean onCommand(NativeCharacterAdapter adapter, Mob actor, Villager identity, ServerPlayer player,
+                             String command, McaAction decided) {
+        String unavailable = unavailable(adapter, actor, identity, player);
+        McaAction action = unavailable != null ? McaAction.refuse(unavailable)
+                : decided != null ? decided : adapter.mcaAction(actor, player, command);
+        if (action == null) {
+            return null;
+        }
+        switch (action.kind()) {
+            case MCA -> {
+                return null;
+            }
+            case NATIVE_TRADE -> {
+                // MCA's Trade on such a person is the actor's own shop, never the person's: MCA's screen closes,
+                // and the actor's own interaction opens its merchant screen and keeps one customer.
+                McaBinding.stopInteracting(identity);
+                adapter.openNativeTrade(player, actor);
+                return Boolean.TRUE;
+            }
+            case SETTLE -> {
+                CharacterSettlement.Outcome outcome = CharacterSettlement.settle(player, actor, false);
+                tellSettlement(player, actor, outcome);
+                return Boolean.TRUE;
+            }
+            case RESIDENT_ONLY -> {
+                player.displayClientMessage(CharacterSettlement.residentOnlyOffer(player, actor, action.reasonKey()), false);
+                return Boolean.TRUE;
+            }
+            case REFUSE -> {
+                if (!action.reasonKey().isEmpty()) {
+                    player.displayClientMessage(Component.translatable(action.reasonKey(), actor == null
+                            ? identity.getName() : actor.getName()), true);
+                }
+                return Boolean.TRUE;
+            }
+        }
+        return Boolean.TRUE;
+    }
+
+    /**
+     * The dialogue hook's head: MCA is about to open a conversation or apply a chosen answer for the villager
+     * {@code request} names. False refuses it before MCA reads anything: the person of a character whose
+     * adapter decides MCA actions, for a sender who may not talk to it now. Everybody else's dialogue passes.
+     */
+    public static boolean mayDialogue(Object request, ServerPlayer player) {
+        if (player == null) {
+            return true;
+        }
+        UUID id = McaBinding.dialogueVillager(request).orElse(null);
+        if (id == null || !(player.serverLevel().getEntity(id) instanceof Villager identity) || !GuardProxy.isProxy(identity)) {
+            return true;
+        }
+        Mob actor = GuardProxy.guardOf(identity);
+        NativeCharacterAdapter adapter = actor != null ? NativeCharacterAdapters.claimant(actor)
+                : adapterOfIdentity(player.getServer(), identity.getUUID());
+        if (adapter == null || !adapter.decidesMcaActions()) {
+            return true;
+        }
+        dev.otectus.mcamobcompat.hook.Hooks.called(dev.otectus.mcamobcompat.hook.Hooks.MCA_DIALOGUE);
+        String reason = unavailable(adapter, actor, identity, player);
+        if (reason == null) {
+            SocialAccess access = adapter.socialAccess(actor, player);
+            reason = access.allowed() ? null : access.reasonKey();
+        }
+        if (reason == null) {
+            return true;
+        }
+        McaBinding.stopInteracting(identity);
+        player.displayClientMessage(Component.translatable(reason, actor == null ? identity.getName() : actor.getName()), true);
+        return false;
+    }
+
+    /**
+     * The dialogue-answers hook's return: MCA listed {@code valid} as the answers to {@code question} it offers
+     * {@code player} for {@code villager}. For the person of a character whose adapter decides MCA actions, the
+     * answers MCA ships but its constraints do not admit for that role are added where the adapter admits them
+     * ({@link NativeCharacterAdapter#admittedDialogueAnswers}), in MCA's own order. Null leaves MCA's list as
+     * it is -- for every ordinary villager, and whenever nothing is admitted.
+     */
+    public static List<String> dialogueAnswers(Object question, ServerPlayer player, Villager villager,
+                                               List<String> valid) {
+        if (player == null || villager == null || valid == null || !GuardProxy.isProxy(villager)) {
+            return null;
+        }
+        Mob actor = GuardProxy.guardOf(villager);
+        NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.claimant(actor);
+        if (adapter == null || !adapter.decidesMcaActions() || unavailable(adapter, actor, villager, player) != null) {
+            return null;
+        }
+        String name = McaBinding.questionName(question).orElse(null);
+        Set<String> admitted = name == null ? Set.of() : adapter.admittedDialogueAnswers(actor, player, name);
+        if (admitted.isEmpty()) {
+            return null;
+        }
+        List<String> offered = new ArrayList<>(valid.size() + admitted.size());
+        boolean added = false;
+        for (String answer : McaBinding.answerNames(question)) {
+            if (offered.contains(answer)) {
+                continue;
+            }
+            if (valid.contains(answer)) {
+                offered.add(answer);
+            } else if (admitted.contains(answer)) {
+                offered.add(answer);
+                added = true;
+            }
+        }
+        if (!added) {
+            return null;
+        }
+        for (String answer : valid) {
+            if (!offered.contains(answer)) {
+                offered.add(answer);
+            }
+        }
+        dev.otectus.mcamobcompat.hook.Hooks.called(dev.otectus.mcamobcompat.hook.Hooks.MCA_DIALOGUE_ANSWERS);
+        return offered;
+    }
+
+    /**
+     * Brackets {@code Dialogues#selectAnswer}: on MCA 7.8+, MCA re-checks {@code Answer#isValidForConstraint}
+     * before executing a chosen answer, which would otherwise refuse an answer this mod admitted on its
+     * question's menu. Stores that answer name in a one-shot thread-local only while the adapter still admits it.
+     */
+    public static void beginDialogueSelection(Villager villager, ServerPlayer player, String question, String answer) {
+        ADMITTED_SELECTION.remove();
+        if (player == null || villager == null || question == null || answer == null || !GuardProxy.isProxy(villager)) {
+            return;
+        }
+        Mob actor = GuardProxy.guardOf(villager);
+        NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.claimant(actor);
+        if (adapter == null || !adapter.decidesMcaActions() || unavailable(adapter, actor, villager, player) != null) {
+            return;
+        }
+        if (adapter.admittedDialogueAnswers(actor, player, question).contains(answer)) {
+            ADMITTED_SELECTION.set(answer);
+        }
+    }
+
+    /** Clears any active admitted-answer selection when {@code Dialogues#selectAnswer} ends or lists new answers. */
+    public static void endDialogueSelection() {
+        ADMITTED_SELECTION.remove();
+    }
+
+    /**
+     * One-shot check inside {@code Answer#isValidForConstraint}: true when {@code answer} is the answer
+     * currently admitted by {@link #beginDialogueSelection}, consuming it immediately so follow-up checks
+     * are unaffected.
+     */
+    public static boolean admitSelectedAnswer(Object answer) {
+        String admitted = ADMITTED_SELECTION.get();
+        if (admitted == null) {
+            return false;
+        }
+        ADMITTED_SELECTION.remove();
+        return admitted.equals(McaBinding.answerName(answer).orElse(null));
+    }
+
+    /**
+     * Why no MCA request for this person can be carried out for this player at all right now, or null. Every
+     * request is checked afresh: an open screen is not continuing authority.
+     */
+    static String unavailable(NativeCharacterAdapter adapter, Mob actor, Villager identity, ServerPlayer player) {
+        if (actor == null || !actor.isAlive() || actor.isRemoved() || player == null || !player.isAlive()) {
+            return "message.mcamobcompat.command.actor_unavailable";
+        }
+        if (NativeCharacterAdapters.bridging(actor) != adapter) {
+            return "message.mcamobcompat.character.suspended";
+        }
+        MinecraftServer server = actor.getServer();
+        GuardIdentityData data = server == null ? null : GuardIdentityStore.get(server);
+        GuardIdentityData.Entry entry = data == null ? null : data.find(actor.getUUID());
+        if (entry == null || !identity.getUUID().equals(entry.proxyUuid()) || entry.openTransition() != null
+                || data.blocksPairing(actor.getUUID()) || stampedGeneration(identity) > entry.generation()) {
+            return "message.mcamobcompat.command.actor_unavailable";
+        }
+        if (actor.level() != player.level() || player.distanceToSqr(actor) > RANGE_SQR) {
+            return "message.mcamobcompat.character.too_far";
+        }
+        return null;
+    }
+
+    private static int stampedGeneration(Villager identity) {
+        return identity.getPersistentData().getInt(CharacterTransitions.KEY_GENERATION);
+    }
+
+    /**
+     * Closes MCA's session with this person when the world has overtaken it. Run from the pair's heartbeat;
+     * cheap when nobody is talking. Answers whether it closed one.
+     */
+    public static boolean closeOvertakenSession(Mob actor, Villager identity, NativeCharacterAdapter owner) {
+        Optional<Player> talking = McaBinding.interactingPlayer(identity);
+        if (talking.isEmpty() || !(talking.get() instanceof ServerPlayer player) || owner == null) {
+            return false;
+        }
+        String reason = unavailable(owner, actor, identity, player);
+        if (reason == null) {
+            SocialAccess access = owner.socialAccess(actor, player);
+            reason = access.allowed() ? null : access.reasonKey();
+        }
+        if (reason == null) {
+            return false;
+        }
+        McaBinding.stopInteracting(identity);
+        player.displayClientMessage(Component.translatable(reason, actor.getName()), true);
+        McaMobCompat.debug("Closed {}'s MCA session with {}: {}", player.getName().getString(), identity.getUUID(), reason);
+        return true;
+    }
+
+    /** Tells the player how a settlement they asked for went. */
+    public static void tellSettlement(ServerPlayer player, Mob actor, CharacterSettlement.Outcome outcome) {
+        if (outcome.done()) {
+            player.displayClientMessage(Component.translatable(outcome.messageKey(), actor.getName()), false);
+            if (outcome.llamas() > 0) {
+                player.displayClientMessage(Component.translatable("message.mcamobcompat.settle.llamas",
+                        outcome.llamas()), false);
+            }
+        } else {
+            player.displayClientMessage(Component.translatable(outcome.messageKey(), actor.getName()), false);
+        }
+    }
+
+    /** The adapter deciding MCA actions for the person with this UUID, from its record; null for none. */
+    public static NativeCharacterAdapter adapterOfIdentity(MinecraftServer server, UUID identity) {
+        if (server == null || identity == null) {
+            return null;
+        }
+        GuardIdentityData.Entry entry = GuardIdentityStore.get(server).findByProxy(identity);
+        return entry == null ? null : NativeCharacterAdapters.byId(entry.adapter()).orElse(null);
+    }
+}

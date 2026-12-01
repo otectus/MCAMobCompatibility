@@ -1,0 +1,37 @@
+{
+  "mcamobcompat:skins/clothing/pillager/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:pillager",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/witch/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:witch",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/wandering_trader/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:wandering_trader",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/recruit/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:recruit",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/noble/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:noble",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/worker/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:worker",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/cook/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:cook",
+    "exclude": true
+  }
+}

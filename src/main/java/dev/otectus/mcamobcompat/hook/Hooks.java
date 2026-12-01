@@ -26,6 +26,18 @@ public final class Hooks {
     /** MCA's editor save, before and after it is applied: validation of bridged characters' edits. */
     public static final String MCA_EDITOR_SAVE = "mca.editor_save";
 
+    /** MCA's villager command handler: the authenticated sender of Follow, Stay and Move. */
+    public static final String MCA_COMMAND = "mca.villager_command";
+
+    /** MCA's dialogue requests: a conversation with a character's person, checked like its other actions. */
+    public static final String MCA_DIALOGUE = "mca.dialogue";
+
+    /**
+     * The answers MCA's dialogue offers: one of MCA's own answers admitted for a role its constraints do not
+     * know (a visiting trader may be asked MCA's own "stay", which MCA reserves for its adventurers).
+     */
+    public static final String MCA_DIALOGUE_ANSWERS = "mca.dialogue_answers";
+
     /** Villager Recruits turning a villager with a recruit profession into a recruit. */
     public static final String RECRUITS_CREATE_RECRUIT = "recruits.create_recruit";
 
@@ -34,6 +46,12 @@ public final class Hooks {
 
     /** Villager Recruits' (and Workers') hire of a villager picked on a noble's screen. */
     public static final String RECRUITS_HIRE_FROM_VILLAGER = "recruits.hire_from_villager";
+
+    /** MCA's villager model animation hook: preserves combat arms, aligns breasts/wear, syncs bends. */
+    public static final String MCA_MODEL_ANIMATION = "mca.model_animation";
+
+    /** MCA 7.7+'s ExtendedMeleeAttackTask hook for Better Mob Combat range and delayed upswing. */
+    public static final String MCA_COMBAT_TASK = "mca.combat_task";
 
     /**
      * One hook's contract: what it hooks, where, and what happens when it is missing. Targets are
@@ -49,9 +67,34 @@ public final class Hooks {
             new Contract(MCA_EDITOR_SAVE, "mca",
                     "<mca root>.network.c2s.VillagerEditorSyncRequest",
                     "receive(Lnet/minecraft/server/level/ServerPlayer;)V (Forge) / handleServer(...)V (NeoForge)",
-                    "MCA Reborn 7.6.20-7.7.1-beta.2 (Forge 1.20.1), 7.7.x (NeoForge 1.21.1)",
-                    "server", "runs, with the payload rebuilt; skipped when refused",
+                    "MCA Reborn 7.6.20-7.7.1-beta.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)",
+                    "server", "runs, with the payload rebuilt (and narrowed on 7.7.36+); skipped when refused",
                     "head + every return", "bridged characters cannot be opened in MCA's editor"),
+            new Contract(MCA_COMMAND, "mca",
+                    "<mca root>.entity.interaction.VillagerCommandHandler",
+                    "handle(Lnet/minecraft/server/level/ServerPlayer;Ljava/lang/String;)Z",
+                    "MCA Reborn 7.6.20-7.7.1-beta.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "server",
+                    "runs for every command; for a bridged character's Follow/Stay/Move only after the native "
+                            + "order was accepted", "head",
+                    "orders fall back to the heartbeat: Follow by MCA's follow memory, Stay and Move only where the "
+                            + "native mod needs no owner"),
+            new Contract(MCA_DIALOGUE, "mca",
+                    "<mca root>.network.c2s.InteractionDialogueMessage and InteractionDialogueInitMessage",
+                    "receive(Lnet/minecraft/server/level/ServerPlayer;)V (Forge) / handleServer(...)V (NeoForge)",
+                    "MCA Reborn 7.6.20-7.7.1-beta.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "server",
+                    "runs for every villager; for the person of a vanilla character only while the sender may talk "
+                            + "to it", "head (2 call sites)",
+                    "a vanilla character's conversation is gated only by its screen, which this mod opens only for "
+                            + "a sender who may talk; reported in characters adapters"),
+            new Contract(MCA_DIALOGUE_ANSWERS, "mca",
+                    "<mca root>.resources.data.dialogue.Question (with Dialogues#selectAnswer and Answer#isValidForConstraint)",
+                    "getValidAnswers(Lnet/minecraft/server/level/ServerPlayer;L<mca root>/entity/VillagerEntityMCA;)"
+                            + "Ljava/util/List;",
+                    "MCA Reborn 7.6.20-7.7.1-beta.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "server",
+                    "runs for every villager; for a visiting trader's person MCA's own \"stay\" answer is added to its "
+                            + "main menu and admitted on selection while settlement would be accepted", "return",
+                    "MCA's \"stay\" answer stays its adventurers' alone: a trader settles through the command or the "
+                            + "chat offer, as before"),
             new Contract(RECRUITS_CREATE_RECRUIT, "recruits",
                     "VillagerEvents (Villager Recruits root package)",
                     "createRecruit(Lnet/minecraft/world/entity/npc/Villager;Lnet/minecraft/world/entity/EntityType;)V",
@@ -72,15 +115,45 @@ public final class Hooks {
                     "Villager Recruits 1.15.2 (Forge 1.20.1)", "server",
                     "runs for vanilla villagers; replaced by the enlistment for MCA villagers", "head",
                     "enlistment through a noble is unavailable and MCA villagers are not protected from it; "
-                            + "warned at start"));
+                            + "warned at start"),
+            new Contract(MCA_MODEL_ANIMATION, "mca",
+                    "<mca root>.client.model.VillagerEntityBaseModelMCA and VillagerEntityModelMCA",
+                    "setupAnim(...)V, copyPropertiesTo(...)V, renderToBuffer(...)V",
+                    "MCA Reborn 7.6.20-7.7.1-beta.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "client",
+                    "preserves active combat-animation arms against panic poses, keeps riders seated and child "
+                            + "heads anchored, aligns breasts and *wear layers, and syncs bends",
+                    "post-super + tail + copyProperties head/tail",
+                    "combat poses fall back to vanilla humanoid model setup without MCA *wear/breast alignment"),
+            new Contract(MCA_COMBAT_TASK, "mca",
+                    "<conczin mca root>.entity.ai.brain.tasks.ExtendedMeleeAttackTask",
+                    "withinRange(LivingEntity, LivingEntity)Z and start(ServerLevel, Mob, long)V",
+                    "MCA Reborn 7.7.x+ (Forge 1.20.1 / NeoForge 1.21.1)", "server",
+                    "forwards weapon range and delayed upswing to Better Mob Combat when active without Reimagined",
+                    "head (2 methods)",
+                    "MCA 7.7+ villagers use vanilla melee timing when Better Mob Combat 1.3.0 is present"));
 
     /** Injected handler name fragment to the hook it belongs to, and how many of that kind it needs. */
-    static final Map<String, String> HANDLERS = Map.of(
-            "mcamobcompat$editorHead", MCA_EDITOR_SAVE,
-            "mcamobcompat$editorReturn", MCA_EDITOR_SAVE,
-            "mcamobcompat$createRecruit", RECRUITS_CREATE_RECRUIT,
-            "mcamobcompat$createNoble", RECRUITS_CREATE_NOBLE,
-            "mcamobcompat$hireFromVillager", RECRUITS_HIRE_FROM_VILLAGER);
+    static final Map<String, String> HANDLERS = Map.ofEntries(
+            Map.entry("mcamobcompat$command", MCA_COMMAND),
+            Map.entry("mcamobcompat$dialogue", MCA_DIALOGUE),
+            Map.entry("mcamobcompat$answers", MCA_DIALOGUE_ANSWERS),
+            Map.entry("mcamobcompat$editorHead", MCA_EDITOR_SAVE),
+            Map.entry("mcamobcompat$editorReturn", MCA_EDITOR_SAVE),
+            Map.entry("mcamobcompat$createRecruit", RECRUITS_CREATE_RECRUIT),
+            Map.entry("mcamobcompat$createNoble", RECRUITS_CREATE_NOBLE),
+            Map.entry("mcamobcompat$hireFromVillager", RECRUITS_HIRE_FROM_VILLAGER),
+            Map.entry("mcamobcompat$postSuperSetupAnim", MCA_MODEL_ANIMATION),
+            Map.entry("mcamobcompat$postSetupAnim", MCA_MODEL_ANIMATION),
+            Map.entry("mcamobcompat$copyPropertiesHead", MCA_MODEL_ANIMATION),
+            Map.entry("mcamobcompat$copyPropertiesTail", MCA_MODEL_ANIMATION),
+            Map.entry("mcamobcompat$bmcWithinRange", MCA_COMBAT_TASK),
+            Map.entry("mcamobcompat$bmcStart", MCA_COMBAT_TASK));
+
+    /**
+     * Handler name fragment to the call sites it needs before its hook counts as armed, where that is more
+     * than one: a handler injected into several target classes covers its hook only once it landed in all.
+     */
+    static final Map<String, Integer> MINIMUM = Map.of("mcamobcompat$dialogue", 2);
 
     /** Handler name fragment to how many call sites the plugin found for it. */
     private static final Map<String, Integer> INJECTED = new ConcurrentHashMap<>();
@@ -109,7 +182,7 @@ public final class Hooks {
         for (Map.Entry<String, String> handler : HANDLERS.entrySet()) {
             if (handler.getValue().equals(hook)) {
                 any = true;
-                if (INJECTED.getOrDefault(handler.getKey(), 0) <= 0) {
+                if (INJECTED.getOrDefault(handler.getKey(), 0) < MINIMUM.getOrDefault(handler.getKey(), 1)) {
                     return false;
                 }
             }

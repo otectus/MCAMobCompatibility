@@ -1,6 +1,6 @@
 {
-  "description": "Every third-party artifact MCA: Mob Compatibility 0.3.0 for Forge 1.20.1 was tested against, with the exact file and its SHA-256. None is a compile dependency and none is shipped. Entries naming an earlier release record what that release was tested with; see docs/VALIDATION.md for what each 0.3.0 run showed, and docs/NATIVE_CHARACTER_COMPATIBILITY.md for the per-capability status.",
-  "recorded": "2026-10-20",
+  "description": "Every third-party artifact MCA: Mob Compatibility 0.3.0 and 0.3.1 for Forge 1.20.1 was tested against, with the exact file and its SHA-256. None is a compile dependency and none is shipped. Entries naming an earlier release record what that release was tested with; see docs/VALIDATION.md for what each run showed, and docs/NATIVE_CHARACTER_COMPATIBILITY.md for the per-capability status.",
+  "recorded": "2026-11-27",
   "platform": {
     "minecraft": "1.20.1",
     "forge": "47.4.10",
@@ -17,6 +17,8 @@
       "bytes": 13023382,
       "sha256": "6d77a7f54ac4abeb1c655127cc0884039cb0d673324a30a43c45a84806cc34b8",
       "usedIn": [
+        "0.3.1 parity GameTests (default, -PmcaOnly, -PwithRecruits -PwithWorkers, -PwithCrime -PwithRecruits, all mods but Icy's)",
+        "0.3.1 parity production runtime (two, guards, solo, minimal, missing, companions)",
         "0.3.0 GameTests (core, -PwithRecruits -PwithWorkers, all mods, -PwithCrime)",
         "0.3.0 production runtime (two clients, Guard Villagers only, minimal, missing mod, single player)",
         "GameTests (core, all mods)",
@@ -33,6 +35,7 @@
       "bytes": 13384179,
       "sha256": "ea37239455860eedfdbe0b30338a43d24a7b47af489da180a5b18dd8f167d16d",
       "usedIn": [
+        "0.3.1 parity GameTests (-PmcaDev77 -PwithRecruits -PwithWorkers)",
         "0.3.0 GameTests (-PmcaDev77 -PwithRecruits -PwithWorkers)",
         "GameTests (core, -PmcaDev77)"
       ]
@@ -46,6 +49,8 @@
       "bytes": 599211,
       "sha256": "47d5eca3d83aae1ac1d4a70116727715bd7ef4c077d228fee873065cbca94687",
       "usedIn": [
+        "0.3.1 parity GameTests with MCA 7.6",
+        "0.3.1 parity production runtime",
         "0.3.0 GameTests with MCA 7.6",
         "0.3.0 production runtime",
         "GameTests with MCA 7.6",
@@ -62,6 +67,8 @@
       "bytes": 204767,
       "sha256": "4c48c88144bcd8d47820baa5ca0d0c1cab8984da4ec2ceeb7ed164c27d1266f3",
       "usedIn": [
+        "0.3.1 parity GameTests (every run but -PmcaOnly)",
+        "0.3.1 parity production runtime (two, guards, solo, missing, companions)",
         "0.3.0 GameTests (every run)",
         "0.3.0 production runtime",
         "GameTests (every run)",
@@ -78,9 +85,26 @@
       "bytes": 2811101,
       "sha256": "4b53c1b752e886ba10985aad2df30d668971810230eb77867e07428a21d1af7f",
       "usedIn": [
+        "0.3.1 parity RecruitsBindingProbeTest (raw jar)",
+        "0.3.1 parity GameTests (-PwithRecruits, -PwithWorkers)",
+        "0.3.1 parity production runtime (two, solo, missing, companions)",
         "0.3.0 RecruitsBindingProbeTest and WorkersBindingProbeTest (raw jar)",
         "0.3.0 GameTests (-PwithRecruits, -PwithWorkers)",
         "0.3.0 production runtime (two clients, single player)"
+      ]
+    },
+    {
+      "name": "Villager Workers",
+      "modId": "workers",
+      "version": "2.1.0",
+      "source": "Modrinth Maven maven.modrinth:villager-workers:fs1nPpTf",
+      "file": "workers-1.20.1-2.1.0.jar",
+      "bytes": 1727954,
+      "sha256": "a829b38c1a0229edb95e627aa0999879d3b3f55597732a39b30d8fde27184c89",
+      "usedIn": [
+        "0.3.1 parity WorkersBindingProbeTest (raw jar)",
+        "0.3.1 parity GameTests (-PwithWorkers)",
+        "0.3.1 parity production runtime (two, solo, missing, companions)"
       ]
     },
     {
@@ -92,9 +116,23 @@
       "bytes": 1316715,
       "sha256": "c7c59a7a87bf51ec5ffbadfe5340f854f92397591a52ab5af1df8bffd71d941e",
       "usedIn": [
+        "0.3.1 parity WorkersBindingProbeTest (raw jar)",
         "0.3.0 WorkersBindingProbeTest (raw jar)",
         "0.3.0 GameTests (-PwithWorkers)",
         "0.3.0 production runtime (two clients, single player)"
+      ]
+    },
+    {
+      "name": "MCA: Crime",
+      "modId": "mcacrime",
+      "version": "0.8.0",
+      "source": "built locally from the MCACrime repository (build/libs); rebuilt since the 0.3.0 entry below",
+      "file": "mcacrime-0.8.0.jar",
+      "bytes": 4244634,
+      "sha256": "425e750dddcd71d4da97edc5c62d91dadb6111f6731f5b7330d6b42eeac5290e",
+      "usedIn": [
+        "0.3.1 parity GameTests (-PwithCrime -PwithRecruits)",
+        "0.3.1 parity production runtime (companions)"
       ]
     },
     {
@@ -118,6 +156,7 @@
       "bytes": 11579704,
       "sha256": "d11146d3e077a604125fe14efc6a92b04bca1da6b3b5384a76bae693fd04779d",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods but Icy's)",
         "GameTests (-PwithSwem)"
       ]
     },
@@ -130,6 +169,8 @@
       "bytes": 1038209,
       "sha256": "4518779a31b6c2abb92c98b5ad17ef3d60177df68626bfc86c44de2764913c2b",
       "usedIn": [
+        "0.3.1 parity production runtime (companions)",
+        "0.3.1 parity GameTests (all mods but Icy's)",
         "GameTests (-PwithSwem, -PwithIcy)"
       ]
     },
@@ -142,6 +183,7 @@
       "bytes": 181437,
       "sha256": "90d9965cb9efdbda29fdc5610be3914cf7008bf5c392ff34f7ab25f96a852691",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods but Icy's)",
         "GameTests (-PwithSwem)"
       ]
     },
@@ -178,6 +220,7 @@
       "bytes": 3185275,
       "sha256": "56c7ab87348a5292583aac787b6cf11b5193e77f02af1d17ea75a96f8640b3ce",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods but Icy's)",
         "GameTests (-PwithAlex)"
       ]
     },
@@ -190,6 +233,7 @@
       "bytes": 26350793,
       "sha256": "16bc5bcc19db9029c24f951346ec71098e6f5b0afef96e61894a2e9407aad37c",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods but Icy's)",
         "GameTests (-PwithAlex)",
         "docs/ALEXS_MOBS_AUDIT.md"
       ]
@@ -203,6 +247,7 @@
       "bytes": 642951,
       "sha256": "9348f05bce197d2763c19d2b6823bd5388cd9db3ca829a4b85a83d84ffa86360",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods but Icy's)",
         "GameTests (-PwithGolems)"
       ]
     },
@@ -263,8 +308,45 @@
       "bytes": 6078070,
       "sha256": "1912760b4cb6b803d8a826de603c9076b1da71ec2765e9a1f8c1ca78f65278e3",
       "usedIn": [
+        "0.3.1 parity production runtime (--install-server and --install-client, as before)",
         "0.3.0 production runtime (--installServer and --installClient; SHA-1 66bfea9963bfa60d88bab6b2750e74a958392715 as published)",
         "0.2.1 production runtime probe (numbered 2.1) (--installServer and --installClient)"
+      ]
+    },
+    {
+      "name": "MCA: Quests",
+      "modId": "mcaquests",
+      "version": "1.9.0",
+      "source": "sibling project build, /home/otectus/Projects/MCAQuests/build/libs",
+      "file": "mcaquests-1.9.0.jar",
+      "bytes": 4008656,
+      "sha256": "506fbac272b9650aedb90710932a41f70ff412528aadca212416384dadb93d30",
+      "usedIn": [
+        "0.3.1 parity production runtime (companions)"
+      ]
+    },
+    {
+      "name": "MCA: Reputation",
+      "modId": "mcareputation",
+      "version": "0.6.2",
+      "source": "sibling project build, /home/otectus/Projects/MCAReputation/build/libs",
+      "file": "mcareputation-0.6.2.jar",
+      "bytes": 852732,
+      "sha256": "6902bf9051652da4a906001df7379dabe9b5aa12ae13cc10ab4156b77ca147a1",
+      "usedIn": [
+        "0.3.1 parity production runtime (companions)"
+      ]
+    },
+    {
+      "name": "MCA: Conversations",
+      "modId": "mcaconversations",
+      "version": "1.8.3",
+      "source": "sibling project build, /home/otectus/Projects/MCAConversations/build/libs",
+      "file": "mcaconversations-1.8.3.jar",
+      "bytes": 8870225,
+      "sha256": "573ebe9ffa7788beb2235a0ccdb8031f03437dd26095834311a5a14b82779c83",
+      "usedIn": [
+        "0.3.1 parity production runtime (companions)"
       ]
     }
   ],

@@ -9,6 +9,11 @@ import java.util.Locale;
  * <p>Each stage is written to the record before the step it names is taken, and the transaction id
  * travels in both entities' persistent data, so a world loaded after an interruption can tell how far
  * a transition got. See {@link TransitionRecovery} for what each combination of evidence means.
+ *
+ * <p>{@link #REPAIR_REQUIRED} is the one stage a transition may stay in on purpose: a native mod's own
+ * operation changed its state part-way and reported it, so neither completing nor undoing the
+ * transition can be done without guessing. The actor is kept, the evidence is recorded, and an operator
+ * decides.
  */
 public enum TransitionStage {
 
@@ -25,7 +30,13 @@ public enum TransitionStage {
     CLEANED,
 
     /** Undone before the commit; only what this transition changed was put back. Terminal. */
-    ROLLED_BACK;
+    ROLLED_BACK,
+
+    /**
+     * Stopped part-way by a native operation that changed state and could not finish: open, never
+     * settled automatically, with its evidence in the journal. Not committed.
+     */
+    REPAIR_REQUIRED;
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);

@@ -168,7 +168,7 @@ public final class GuardVillagersAdapter extends NativeCharacterAdapter {
     }
 
     @Override
-    public ResourceLocation identityProfession(Mob actor, CharacterOrigin origin) {
+    public ResourceLocation identityProfession(Mob actor, CharacterOrigin origin, String civilianProfession) {
         return GuardProxy.GUARD_PROFESSION;
     }
 
@@ -295,5 +295,68 @@ public final class GuardVillagersAdapter extends NativeCharacterAdapter {
         // A guard has no hiring contract; whoever enlisted it, or an operator, may send it home. The
         // transition service checks the enlisting player against the journal before asking here.
         return player.hasPermissions(2);
+    }
+
+    /** A guard is never held still for a conversation: it may be needed on the instant. */
+    @Override
+    public int socialPauseTicks(Mob actor) {
+        return 0;
+    }
+
+    // ------------------------------------------------------------------------------ village life
+
+    private static final dev.otectus.mcamobcompat.combat.VillageDefender DEFENDER =
+            new dev.otectus.mcamobcompat.combat.VillageDefender() {
+                @Override
+                public boolean enabled() {
+                    return ModIntegrations.guardVillagers().protectsVillagers();
+                }
+
+                @Override
+                public boolean againstPlayers() {
+                    return ConfigAccess.bool(McaMobCompatConfig.SERVER.retaliateAgainstPlayers, false);
+                }
+
+                @Override
+                public int range() {
+                    return ConfigAccess.integer(McaMobCompatConfig.SERVER.guardHelpRange, 32);
+                }
+
+                @Override
+                public int maxAlerted() {
+                    return ConfigAccess.integer(McaMobCompatConfig.SERVER.maxGuardsAlerted, 8);
+                }
+
+                /** Guard Villagers keeps its own do-not-attack list, which its {@code canAttack} honours. */
+                @Override
+                public boolean answers(Mob guard, LivingEntity threat) {
+                    return guard.canAttack(threat);
+                }
+            };
+
+    /** A guard defends the village's people under {@code [guard_villagers]}, as since 0.2. */
+    @Override
+    public dev.otectus.mcamobcompat.combat.VillageDefender villageDefender() {
+        return DEFENDER;
+    }
+
+    /** A guard never chooses an MCA villager as its target while {@code preventGuardFriendlyFire} is on. */
+    @Override
+    public boolean vetoesVillagerTarget(Mob actor, LivingEntity villager) {
+        return ModIntegrations.guardVillagers().preventsFriendlyFire();
+    }
+
+    /** A restrained person's guard stops following and patrolling, through Guard Villagers' own flags. */
+    @Override
+    public void holdForRestraint(Mob actor, boolean held) {
+        if (held && ModIntegrations.guardVillagers().isActive()) {
+            GuardReflection.setFollowing(actor, false);
+            GuardReflection.setPatrolling(actor, false);
+        }
+    }
+
+    @Override
+    public boolean showsNameTag() {
+        return ModIntegrations.guardVillagers().showsNameTag();
     }
 }

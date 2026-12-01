@@ -108,6 +108,21 @@ public final class ProxyGameTests {
         return villager;
     }
 
+    /**
+     * Dresses an MCA villager through MCA's own {@code randomizeClothes} -- clothing MCA's load-time validation
+     * knows, on whichever MCA line runs -- and returns what it wears.
+     */
+    static String dress(GameTestHelper h, Villager villager) {
+        try {
+            villager.getClass().getMethod("randomizeClothes").invoke(villager);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("MCA's randomizeClothes is not reachable", e);
+        }
+        String clothes = McaBinding.clothes(villager).orElse("");
+        h.assertTrue(!clothes.isEmpty(), "MCA did not dress the villager");
+        return clothes;
+    }
+
     private static <T extends net.minecraftforge.eventbus.api.Event> Consumer<T> listen(
             EventPriority priority, Class<T> type, Consumer<T> listener) {
         MinecraftForge.EVENT_BUS.addListener(priority, true, type, listener);
@@ -282,7 +297,12 @@ public final class ProxyGameTests {
         });
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 80)
+    /**
+     * The arrow flies only once its chunk ticks, so the check waits for the hit rather than for a fixed tick of the
+     * test's, at which a chunk the world loaded late may not be entity-ticking yet (before 0.3.1 it failed that way
+     * whenever the first batches started before the test's chunk did).
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 200)
     public static void tippedArrowsKeepNativePotionEffects(GameTestHelper h) {
         Mob guard = guard(h);
         Villager proxy = proxy(h, guard);
@@ -291,12 +311,16 @@ public final class ProxyGameTests {
         arrow.setNoGravity(true);
         arrow.setDeltaMovement(1.5D, 0.0D, 0.0D);
         h.getLevel().addFreshEntity(arrow);
-        h.runAtTickTime(8, () -> {
-            h.assertTrue(guard.hasEffect(MobEffects.POISON), "The tipped arrow lost its effect");
+        h.succeedWhen(() -> {
+            h.assertTrue(guard.hasEffect(MobEffects.POISON), "The tipped arrow lost its effect (guard ticks " + guard.tickCount
+                    + ", ticking " + h.getLevel().isPositionEntityTicking(guard.blockPosition()) + ", arrow at " + arrow.blockPosition()
+                    + " removed " + arrow.getRemovalReason() + ", guard last hurt by " + guard.getLastHurtByMob() + " ("
+                    + guard.getLastDamageSource() + "), monsters near " + h.getLevel().getEntitiesOfClass(
+                    net.minecraft.world.entity.monster.Monster.class, guard.getBoundingBox().inflate(16.0D)).stream()
+                    .map(m -> EntityType.getKey(m.getType()).getPath()).toList() + ")");
             h.assertFalse(proxy.hasEffect(MobEffects.POISON), "The tipped arrow's effect hit the proxy");
             arrow.discard();
             guard.discard();
-            h.succeed();
         });
     }
 
@@ -451,14 +475,21 @@ public final class ProxyGameTests {
         });
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 100)
+    /**
+     * A killed proxy is removed by its own death animation, which runs only once its chunk entity-ticks, so the
+     * check waits for the removal rather than for a fixed tick of the test's (it failed that way with the proxy
+     * dead and never having ticked, the test's chunk not yet ticking).
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 300)
     public static void killingTheProxyReleasesTheLink(GameTestHelper h) {
         Mob guard = guard(h);
         Villager proxy = proxy(h, guard);
         UUID first = proxy.getUUID();
         proxy.kill();
-        h.runAtTickTime(60, () -> {
-            h.assertTrue(proxy.isRemoved(), "An operator's kill did not remove the proxy");
+        h.succeedWhen(() -> {
+            h.assertTrue(proxy.isRemoved(), "An operator's kill did not remove the proxy: alive " + proxy.isAlive()
+                    + ", health " + proxy.getHealth() + ", death time " + proxy.deathTime + ", ticks " + proxy.tickCount
+                    + ", ticking " + h.getLevel().isPositionEntityTicking(proxy.blockPosition()) + ", at " + proxy.blockPosition());
             h.assertFalse(first.equals(GuardIdentityStore.proxyUuid(h.getLevel().getServer(), guard.getUUID())
                     .orElse(null)), "The store still links the removed proxy");
             // The living guard is given a fresh proxy on its own tick; asking again resolves that one.
@@ -466,7 +497,6 @@ public final class ProxyGameTests {
             h.assertTrue(second != null && !second.getUUID().equals(first), "The guard could not get a new proxy");
             guard.discard();
             second.discard();
-            h.succeed();
         });
     }
 
@@ -543,6 +573,27 @@ public final class ProxyGameTests {
             villager.discard();
         }
         h.succeed();
+    }
+
+    /**
+     * A profession MCA's own option gave a guard's person is put back on the slow tick, and the person keeps the
+     * clothes they wore then: MCA re-dresses a villager whose profession changes, and the guard's projection is no
+     * change of job.
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 120)
+    public static void aReassertedProfessionKeepsThePersonsClothes(GameTestHelper h) {
+        Mob guard = guard(h);
+        Villager proxy = proxy(h, guard);
+        proxy.setVillagerData(proxy.getVillagerData().setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER));
+        String worn = dress(h, proxy);
+        h.succeedWhen(() -> {
+            h.assertTrue(GuardProxy.GUARD_PROFESSION.equals(BuiltInRegistries.VILLAGER_PROFESSION.getKey(
+                    proxy.getVillagerData().getProfession())), "The guard's person was not made a guard again");
+            h.assertTrue(worn.equals(McaBinding.clothes(proxy).orElse("")),
+                    "Putting the guard's profession back re-dressed the person: " + McaBinding.clothes(proxy).orElse(""));
+            guard.discard();
+            proxy.discard();
+        });
     }
 
     @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 600)

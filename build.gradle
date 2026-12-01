@@ -98,9 +98,16 @@ minecraft {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-/** The GameTest namespaces to enable: the core suite, plus one per optional mod flag. */
+/**
+ * The GameTest namespaces to enable: the core suite and the vanilla characters' suite, plus one per optional
+ * mod flag. -PmcaOnly runs the vanilla suite alone, with Guard Villagers left off the classpath, to prove the
+ * vanilla characters need nothing but MCA.
+ */
 def gameTestNamespaces() {
-    def namespaces = [mod_id]
+    if (project.hasProperty('mcaOnly')) {
+        return 'mcamobcompat_vanilla'
+    }
+    def namespaces = [mod_id, 'mcamobcompat_vanilla']
     if (project.hasProperty('withSwem')) namespaces << 'mcamobcompat_swem'
     if (project.hasProperty('withIcy')) namespaces << 'mcamobcompat_icy'
     if (project.hasProperty('withAlex')) namespaces << 'mcamobcompat_alex'
@@ -108,6 +115,10 @@ def gameTestNamespaces() {
     if (project.hasProperty('withCrime')) namespaces << 'mcamobcompat_crime'
     if (project.hasProperty('withRecruits') || project.hasProperty('withWorkers')) namespaces << 'mcamobcompat_recruits'
     if (project.hasProperty('withWorkers')) namespaces << 'mcamobcompat_workers'
+    // MCA: Crime's law on a recruit's person: needs both mods.
+    if (project.hasProperty('withCrime') && (project.hasProperty('withRecruits') || project.hasProperty('withWorkers'))) {
+        namespaces << 'mcamobcompat_crime_recruits'
+    }
     return namespaces.join(',')
 }
 
@@ -161,6 +172,16 @@ mcaProbeVersions.eachWithIndex { version, i ->
 }
 // The audited Villager Recruits and Villager Workers jars, for the binding and hook-target probes
 // (RecruitsBindingProbeTest, WorkersBindingProbeTest). Raw production jars, never on any classpath.
+ext.workersProbeVersions = (project.findProperty('workersProbeVersions') ?: workers_probe_versions)
+        .toString().split(',').collect { it.trim() }.findAll { !it.isEmpty() }
+// One configuration per Workers build: two versions of one module in a single configuration would be resolved
+// down to one by Gradle's conflict resolution.
+workersProbeVersions.eachWithIndex { version, i ->
+    configurations.create("workersProbe${i}") {
+        canBeConsumed = false
+        transitive = false
+    }
+}
 configurations {
     nativeModProbe {
         canBeConsumed = false
@@ -345,7 +366,11 @@ dependencies {
         add("mcaProbe${i}", "maven.modrinth:minecraft-comes-alive-reborn:${version}")
     }
     nativeModProbe "maven.modrinth:villager-recruits:${dev_recruits_version}"
-    nativeModProbe "maven.modrinth:villager-workers:${dev_workers_version}"
+    // Every Villager Workers build the binding is replayed against (workers_probe_versions), each in a
+    // loader of its own; the dev runtime and GameTests use dev_workers_version.
+    workersProbeVersions.eachWithIndex { version, i ->
+        add("workersProbe${i}", "maven.modrinth:villager-workers:${version}")
+    }
 
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.2'
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.2'
@@ -362,7 +387,7 @@ dependencies {
 // jar comes from libs/ under -PwithSwem, with GeckoLib and PlayerAnimator fetched above. Genetic
 // Animals and DLO stay opt-in via -PdevExtraMods=true and are meant for a real instance via
 // `gradlew installMod`.
-devMod('guardvillagers-1.20.1-1.6.19.jar', true)
+devMod('guardvillagers-1.20.1-1.6.19.jar', !project.hasProperty('mcaOnly'))
 devMod('swem-1.20.1-1.6.6.jar', project.hasProperty('withSwem'))
 devMod('eanimod-0_11_9.jar', false)
 devMod('DragNs_Livestock_Overhaul-1.20.1-3.9.4.jar', false)
@@ -378,11 +403,16 @@ test {
     inputs.files(mcaProbeVersions.indices.collect { i -> configurations.getByName("mcaProbe${i}") })
             .withPropertyName('mcaProbeJars')
     inputs.files(configurations.nativeModProbe).withPropertyName('nativeModProbeJars')
+    inputs.files(workersProbeVersions.indices.collect { i -> configurations.getByName("workersProbe${i}") })
+            .withPropertyName('workersProbeJars')
     doFirst {
         systemProperty 'mcamobcompat.probe.recruits', configurations.nativeModProbe.files
                 .findAll { it.name.contains('recruits') }.join(File.pathSeparator)
-        systemProperty 'mcamobcompat.probe.workers', configurations.nativeModProbe.files
-                .findAll { it.name.contains('workers') }.join(File.pathSeparator)
+        systemProperty 'mcamobcompat.probe.workers', workersProbeVersions.indices
+                .collect { i -> configurations.getByName("workersProbe${i}").files }
+                .flatten()
+                .findAll { it.name.contains('workers') }
+                .join(File.pathSeparator)
         systemProperty 'mcamobcompat.probe.jars', mcaProbeVersions.indices
                 .collect { i -> configurations.getByName("mcaProbe${i}").files }
                 .flatten()
@@ -449,6 +479,7 @@ tasks.register('checkJarContents') {
                          'mokiyoki/enhancedanimals/', 'com/dragn0007/dragnlivestock/',
                          'icy/betterhorses/', 'com/github/alexthe666/', 'codx/codxlib/',
                          'dev/terminalmc/golemskillcreepers/', 'com/talhanation/',
+                         'com/aetherianartificer/townstead/',
                          'forge/net/mca/', 'net/mca/', 'forge/net/conczin/mca/',
                          'net/conczin/mca/', 'dev/architectury/',
                          // The GameTest mod is its own source set and must never reach this jar.
@@ -459,23 +490,48 @@ tasks.register('checkJarContents') {
                               'mokiyoki/enhancedanimals', 'com/dragn0007/dragnlivestock',
                               'icy/betterhorses', 'com/github/alexthe666', 'codx/codxlib',
                               'dev/terminalmc/golemskillcreepers', 'dev/architectury', 'com/talhanation',
+                              'com/aetherianartificer/townstead',
+                              'fuzs/illagerinvasion', 'com/teamabnormals/savage_and_ravage',
+                              'com/izofar/takesapillage', 'com/faboslav/friendsandfoes',
+                              'baguchan/enchantwithmob', 'com/yellowbrossproductions/illageandspillage',
+                              'me/Thelnfamous1/', 'bmc_re/better_mob_combat', 'net/bettercombat', 'dev/kosmx/playerAnim',
                               // Optional mods' dotted names that no class may hold at all.
                               'tallestegg.guardvillagers', 'com.alaharranhonor.swem',
                               'mokiyoki.enhancedanimals', 'com.dragn0007', 'icy.betterhorses',
                               'com.github.alexthe666', 'codx.codxlib', 'dev.terminalmc.golemskillcreepers',
+                              'fuzs.illagerinvasion', 'com.teamabnormals.savage_and_ravage',
+                              'com.izofar.takesapillage', 'com.faboslav.friendsandfoes',
+                              'baguchan.enchantwithmob', 'com.yellowbrossproductions.illageandspillage',
                               'dev.architectury']
         // Dotted form is a Class.forName or Mixin target name. Each root may appear only in the exact
         // class files listed -- the reflective bindings and the optional hooks -- and no prefix matches.
         def dottedAllowlist = [
-                'forge.net.mca'           : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
-                                             'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class'],
-                'net.conczin.mca'         : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
-                                             'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class'],
-                'net.mca.'                : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
-                                             'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class'],
-                'com.talhanation.recruits': ['dev/otectus/mcamobcompat/integration/recruits/RecruitsBinding.class',
-                                             'dev/otectus/mcamobcompat/hook/mixin/RecruitsConversionHook.class'],
-                'com.talhanation.workers' : ['dev/otectus/mcamobcompat/integration/workers/WorkersBinding.class'],
+                'forge.net.mca'                   : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class'],
+                'net.conczin.mca'                 : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class'],
+                'net.mca.'                        : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class'],
+                'com.talhanation.recruits'        : ['dev/otectus/mcamobcompat/integration/recruits/RecruitsBinding.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/RecruitsConversionHook.class'],
+                'com.talhanation.workers'         : ['dev/otectus/mcamobcompat/integration/workers/WorkersBinding.class'],
+                'com.aetherianartificer.townstead': ['dev/otectus/mcamobcompat/client/TownsteadRenderBridge.class'],
+                'bmc_re.better_mob_combat'        : ['dev/otectus/mcamobcompat/client/AnimationBridge.class'],
+                'dev.kosmx.playerAnim'            : ['dev/otectus/mcamobcompat/client/AnimationBridge.class'],
+                'me.Thelnfamous1.bettermobcombat' : ['dev/otectus/mcamobcompat/integration/bettermobcombat/BetterMobCombatBridge.class'],
+                'net.bettercombat'                : ['dev/otectus/mcamobcompat/integration/bettermobcombat/BetterMobCombatBridge.class'],
         ]
         def allowlisted = dottedAllowlist.values().flatten() as Set
 
@@ -589,7 +645,11 @@ tasks.register('verifyProductionJar') {
                 }
             }
             ['assets/mcamobcompat/lang/en_us.json', 'pack.mcmeta', 'mcamobcompat.mixins.json',
+             'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
+             'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
+             'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
+             'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/RecruitsConversionHook.class',
              'dev/otectus/mcamobcompat/hook/HookPlugin.class'].each {
                 if (zip.getEntry(it) == null) {

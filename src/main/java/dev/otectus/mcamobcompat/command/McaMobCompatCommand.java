@@ -17,6 +17,7 @@ import dev.otectus.mcamobcompat.classification.ClassificationCache;
 import dev.otectus.mcamobcompat.classification.ProviderRegistry;
 import dev.otectus.mcamobcompat.integration.IntegrationModule;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
+import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.mca.McaMemories;
@@ -359,8 +360,18 @@ public final class McaMobCompatCommand {
                         : "off (stock Guard Villagers gestures, no proxy created)"));
 
         GuardIdentityData data = GuardIdentityStore.get(source.getServer());
-        line(source, ChatFormatting.WHITE, "  " + data.size() + " identity(ies) stored, "
-                + data.deceasedCount() + " deceased.");
+        int guards = 0;
+        int deceased = 0;
+        for (GuardIdentityData.Entry entry : data.entries()) {
+            if (guardRecord(entry)) {
+                guards++;
+                if (entry.deceased()) {
+                    deceased++;
+                }
+            }
+        }
+        line(source, ChatFormatting.WHITE, "  " + guards + " guard identity(ies) stored, " + deceased + " deceased; "
+                + (data.size() - guards) + " other character record(s): see /mcamobcompat characters status.");
         if (data.isReadOnly()) {
             line(source, ChatFormatting.RED, "  The identity file uses a newer schema than this version understands. "
                     + "It is preserved read-only: nothing is created, changed or saved over it.");
@@ -374,10 +385,20 @@ public final class McaMobCompatCommand {
         }
 
         ProxyCensus census = census(source);
-        line(source, ChatFormatting.WHITE, "  " + census.proxies + " proxy(ies) loaded, "
+        line(source, ChatFormatting.WHITE, "  " + census.proxies + " guard proxy(ies) loaded, "
                 + census.orphans + " with their guard not loaded (kept, never deleted automatically), "
                 + census.guardsWithout + " guard(s) without one.");
-        return data.size();
+        return guards;
+    }
+
+    /** Whether a record is a guard's: Guard Villagers' adapter, or a record from before adapters (all guards). */
+    private static boolean guardRecord(GuardIdentityData.Entry entry) {
+        return entry != null && (entry.adapter().isEmpty() || GuardVillagersAdapter.INSTANCE.id().toString().equals(entry.adapter()));
+    }
+
+    /** Whether a loaded proxy is a guard's, by its record; a person of another adapter's actor is not. */
+    private static boolean guardProxy(CommandSourceStack source, Entity proxy) {
+        return guardRecord(GuardIdentityStore.get(source.getServer()).findByProxy(proxy.getUUID()));
     }
 
     /**
@@ -391,6 +412,9 @@ public final class McaMobCompatCommand {
         for (ServerLevel level : source.getServer().getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
                 if (GuardProxy.isProxy(entity)) {
+                    if (!guardProxy(source, entity)) {
+                        continue;
+                    }
                     census.proxies++;
                     if (GuardProxy.guardOf(entity) == null) {
                         census.orphans++;
@@ -412,7 +436,8 @@ public final class McaMobCompatCommand {
     }
 
     /**
-     * Every loaded proxy, its guard, and every bridged guard still waiting for one.
+     * Every loaded guard proxy, its guard, and every bridged guard still waiting for one. Another adapter's persons
+     * are listed by {@code characters status}.
      *
      * <p>A proxy whose guard is not loaded is listed and kept. Its guard may simply be in a chunk
      * that is not loaded, so nothing deletes such a proxy automatically; an operator who knows the
@@ -424,6 +449,10 @@ public final class McaMobCompatCommand {
         for (ServerLevel level : source.getServer().getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
                 if (GuardProxy.isProxy(entity)) {
+                    if (!guardProxy(source, entity)) {
+                        // Another adapter's person: listed by /mcamobcompat characters status.
+                        continue;
+                    }
                     found++;
                     Mob guard = GuardProxy.guardOf(entity);
                     line(source, guard == null ? ChatFormatting.RED : ChatFormatting.GREEN,

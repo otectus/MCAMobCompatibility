@@ -4,6 +4,7 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.api.MobCompatibilityAPI;
 import dev.otectus.mcamobcompat.api.MobRole;
+import dev.otectus.mcamobcompat.classification.AnimalDomain;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
@@ -119,8 +120,15 @@ public final class ChoreSafetyHandler {
         return null;
     }
 
-    /** Gathers the facts {@link ChoreProtectionPolicy} decides on. */
+    /**
+     * Gathers the facts {@link ChoreProtectionPolicy} decides on -- for an animal only. A name, an owner
+     * or a lead spares an animal from the hunting chore; it never spares a monster, a person or a soldier,
+     * so a named zombie threatening a villager stays attackable by an MCA guard. See {@link AnimalDomain}.
+     */
     private static boolean isProtectedFrom(LivingEntity victim, LivingEntity villager) {
+        if (!AnimalDomain.isAnimal(victim)) {
+            return false;
+        }
         boolean alreadyTargeting = victim instanceof Mob mob && mob.getTarget() == villager;
         return ChoreProtectionPolicy.shouldProtect(
                 MobCompatibilityAPI.getRoles(victim),

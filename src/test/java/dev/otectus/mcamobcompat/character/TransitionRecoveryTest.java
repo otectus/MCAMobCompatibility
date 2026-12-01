@@ -66,4 +66,19 @@ class TransitionRecoveryTest {
         assertEquals(QUARANTINE, TransitionRecovery.forLinkedActor(false, true, true, STORE_NEWER));
         assertEquals(QUARANTINE, TransitionRecovery.forLinkedActor(false, true, true, UNSTAMPED));
     }
+
+    @Test
+    void aSettlementChangesNothingBeforeItsCommitAndRollsForwardAfter() {
+        assertEquals(TransitionRecovery.StartAction.ROLL_BACK_UNCHANGED,
+                TransitionRecovery.atStart(TransitionKind.SETTLE, TransitionStage.PREPARED, false),
+                "Nothing in the world changes before a settlement commits, so nothing needs repair.");
+        assertEquals(TransitionRecovery.StartAction.ROLL_FORWARD,
+                TransitionRecovery.atStart(TransitionKind.SETTLE, TransitionStage.ASSOCIATION_COMMITTED, false));
+        assertEquals(TransitionRecovery.StartAction.KEEP_FOR_REPAIR,
+                TransitionRecovery.atStart(TransitionKind.SETTLE, TransitionStage.REPAIR_REQUIRED, false));
+        assertEquals(TransitionRecovery.StartAction.ROLL_BACK_WITH_REPAIR,
+                TransitionRecovery.atStart(TransitionKind.RETURN_TO_CIVILIAN, TransitionStage.PREPARED, false),
+                "A civilian return keeps its rule: its native release may have changed the world before the commit.");
+    }
+
 }

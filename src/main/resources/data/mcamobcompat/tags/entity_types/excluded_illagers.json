@@ -1,0 +1,53 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "illagerinvasion:surrendered",
+      "required": false
+    },
+    {
+      "id": "savage_and_ravage:skeleton_villager",
+      "required": false
+    },
+    {
+      "id": "savage_and_ravage:creepie",
+      "required": false
+    },
+    {
+      "id": "takesapillage:clay_golem",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:crocofang",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:ragno",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:absorber",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:chagrin_sentry",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:factory",
+      "required": false
+    },
+    {
+      "id": "illageandspillage:hinder",
+      "required": false
+    },
+    {
+      "id": "illagerrevolutionmod:wild_ravager",
+      "required": false
+    },
+    {
+      "id": "illager_additions:redstone_golem",
+      "required": false
+    }
+  ]
+}
