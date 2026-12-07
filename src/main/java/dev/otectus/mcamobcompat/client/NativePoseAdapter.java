@@ -1,6 +1,8 @@
 package dev.otectus.mcamobcompat.client;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
+import dev.otectus.mcamobcompat.bridge.EntityVitalsMirror;
+import dev.otectus.mcamobcompat.integration.vanilla.GoetyActorState;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.network.chat.Component;
@@ -94,6 +96,7 @@ final class NativePoseAdapter {
         view.hurtDuration = actor.hurtDuration;
         view.deathTime = actor.deathTime;
         view.tickCount = actor.tickCount;
+        mirrorVitals(actor, view);
 
         if (view.getPose() != actor.getPose()) {
             view.setPose(actor.getPose());
@@ -109,6 +112,9 @@ final class NativePoseAdapter {
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             ItemStack worn = actor.getItemBySlot(slot);
+            if (worn.isEmpty() && (slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND)) {
+                worn = GoetyActorState.cosmeticViewItem(actor, slot);
+            }
             if (view.getItemBySlot(slot) != worn) {
                 view.setItemSlot(slot, worn);
             }
@@ -120,6 +126,10 @@ final class NativePoseAdapter {
         if (facing == actor && actor.getVehicle() instanceof LivingEntity mount && actor.getVehicle().shouldRiderSit()) {
             faceMount(view, mount);
         }
+    }
+
+    static void mirrorVitals(LivingEntity actor, Villager view) {
+        EntityVitalsMirror.mirror(actor, view);
     }
 
     /**
@@ -285,11 +295,38 @@ final class NativePoseAdapter {
         }
     }
 
+    /** Saved arm poses, model pivots, and torso rotations restored after rendering an actor as its MCA view. */
+    record ArmState(HumanoidModel.ArmPose rightPose, HumanoidModel.ArmPose leftPose,
+                    float rightX, float rightY, float rightZ,
+                    float leftX, float leftY, float leftZ,
+                    float bodyXRot, float bodyYRot, float bodyZRot) {
+    }
+
+    /** Optional client item extension arm pose for {@code hand}, or null when vanilla rules apply. */
+    static HumanoidModel.ArmPose customArmPose(LivingEntity actor, InteractionHand hand) {
+        if (actor == null || hand == null) {
+            return null;
+        }
+        ItemStack stack = actor.getItemInHand(hand);
+        if (stack.isEmpty()) {
+            return null;
+        }
+        HumanoidModel.ArmPose custom = ClientProxyPairs.customItemArmPose(actor, hand, stack);
+        return custom != null && custom != HumanoidModel.ArmPose.EMPTY && custom != HumanoidModel.ArmPose.ITEM
+                ? custom : null;
+    }
+
     /** The arm pose for one hand, from the actor's own item and item use, as the player renderer reads it. */
     static HumanoidModel.ArmPose armPose(LivingEntity actor, InteractionHand hand) {
         ItemStack stack = actor.getItemInHand(hand);
         if (stack.isEmpty()) {
-            return HumanoidModel.ArmPose.EMPTY;
+            ItemStack cosmetic = GoetyActorState.cosmeticViewItem(actor,
+                    hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+            return cosmetic.isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
+        }
+        HumanoidModel.ArmPose custom = customArmPose(actor, hand);
+        if (custom != null) {
+            return custom;
         }
         if (actor.getUsedItemHand() == hand && actor.getUseItemRemainingTicks() > 0) {
             UseAnim animation = stack.getUseAnimation();
@@ -347,11 +384,17 @@ final class NativePoseAdapter {
         };
     }
 
-    /** Sets both arms' poses on the model for the actor's handedness; returns the poses it replaced. */
-    static HumanoidModel.ArmPose[] poseArms(HumanoidModel<?> model, LivingEntity actor) {
-        HumanoidModel.ArmPose[] previous = {model.rightArmPose, model.leftArmPose};
+    /** Sets both arms' poses on the model for the actor's handedness; returns the poses and pivots it replaced. */
+    static ArmState poseArms(HumanoidModel<?> model, LivingEntity actor) {
+        ArmState previous = new ArmState(
+                model.rightArmPose, model.leftArmPose,
+                model.rightArm.x, model.rightArm.y, model.rightArm.z,
+                model.leftArm.x, model.leftArm.y, model.leftArm.z,
+                model.body.xRot, model.body.yRot, model.body.zRot);
+        HumanoidModel.ArmPose mainCustom = customArmPose(actor, InteractionHand.MAIN_HAND);
         HumanoidModel.ArmPose illager = illagerPose(actor);
-        HumanoidModel.ArmPose main = illager != null ? illager : armPose(actor, InteractionHand.MAIN_HAND);
+        HumanoidModel.ArmPose main = mainCustom != null ? mainCustom
+                : (illager != null ? illager : armPose(actor, InteractionHand.MAIN_HAND));
         HumanoidModel.ArmPose off = armPose(actor, InteractionHand.OFF_HAND);
         if (main.isTwoHanded()) {
             off = actor.getOffhandItem().isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
@@ -366,9 +409,21 @@ final class NativePoseAdapter {
         return previous;
     }
 
-    static void restoreArms(HumanoidModel<?> model, HumanoidModel.ArmPose[] previous) {
-        model.rightArmPose = previous[0];
-        model.leftArmPose = previous[1];
+    static void restoreArms(HumanoidModel<?> model, ArmState previous) {
+        if (model == null || previous == null) {
+            return;
+        }
+        model.rightArmPose = previous.rightPose();
+        model.leftArmPose = previous.leftPose();
+        model.rightArm.x = previous.rightX();
+        model.rightArm.y = previous.rightY();
+        model.rightArm.z = previous.rightZ();
+        model.leftArm.x = previous.leftX();
+        model.leftArm.y = previous.leftY();
+        model.leftArm.z = previous.leftZ();
+        model.body.xRot = previous.bodyXRot();
+        model.body.yRot = previous.bodyYRot();
+        model.body.zRot = previous.bodyZRot();
     }
 
     /** Forgets every seat, with the views. */

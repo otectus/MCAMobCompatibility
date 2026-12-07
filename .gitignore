@@ -39,7 +39,9 @@ docs/summaries/
 # repository on the neoforge/1.21.1 branch; nothing here belongs in this tree).
 .port-work/
 
-# GameTest server run directory.
+# Dev run directories.
+run-client/
+run-server/
 run-gametest/
 
 # Checked-in validation evidence; runtime worlds/JARs remain excluded.

@@ -2,14 +2,23 @@ package dev.otectus.mcamobcompat.client;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
+import dev.otectus.mcamobcompat.bridge.GuardProxy;
+import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
+import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.integration.townstead.TownsteadModule;
+import dev.otectus.mcamobcompat.network.ProxyPairs;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.Level;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Collection;
@@ -84,6 +93,14 @@ public final class TownsteadRenderBridge {
     private static Method entityGetAttributeValue;
     private static Method entityGetAttribute;
 
+    // Townstead R ("Talk to Villager") keybind and RPG dialogue screen guards (reflection-only, lazy)
+    private static volatile boolean dialogueLookedUp;
+    private static Field townsteadTalkKeyField;
+    private static Class<?> rpgDialogueScreenClass;
+    private static Constructor<?> rpgDialogueScreenCtor;
+    private static Field rpgDialogueVillagerField;
+    private static Field rpgDialogueUuidField;
+
     private TownsteadRenderBridge() {
     }
 
@@ -150,6 +167,168 @@ public final class TownsteadRenderBridge {
         } catch (ReflectiveOperationException | RuntimeException failure) {
             disable(failure);
             return false;
+        }
+    }
+
+    /**
+     * Returns true when {@code screen} is Townstead's {@code RpgDialogueScreen} opened against a hidden
+     * proxy villager whose actor is absent, does not route to MCA, or refuses dialogue right now.
+     */
+    public static boolean shouldCancelDialogueScreen(Object screen, Level level) {
+        if (screen == null
+                || !"com.aetherianartificer.townstead.client.gui.dialogue.RpgDialogueScreen"
+                        .equals(screen.getClass().getName())) {
+            return false;
+        }
+        ensureDialogueHandles(screen.getClass().getClassLoader());
+        Entity target = resolveDialogueTarget(screen, level);
+        if (!(target instanceof Villager villager)) {
+            return false;
+        }
+        boolean proxy = ProxyPairs.isClientProxy(villager) || GuardProxy.isProxy(villager);
+        if (!proxy) {
+            return false;
+        }
+        Mob actor = ProxyPairs.clientGuardOf(villager);
+        if (actor == null) {
+            actor = GuardProxy.nearbyGuardOf(villager);
+        }
+        if (actor == null || !actor.isAlive() || actor.isRemoved() || !ProxyPairs.clientRoutes(actor)) {
+            return true;
+        }
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(actor);
+        return (adapter != null && !adapter.clientMayTalk(actor))
+                || villager.getTags().contains(GuardProxy.TAG_HOSTILE);
+    }
+
+    /**
+     * If Townstead's "Talk to Villager" key was pressed this tick while aiming at a bridged mob,
+     * consumes the key press and returns the dialogue {@link Screen} to open only when the visible actor
+     * is eligible to talk. Returns null otherwise (never opens an empty screen on an ineligible mob).
+     */
+    public static Screen handleTalkKeyOnBridgedActor(Mob actor, Villager identity) {
+        if (actor == null) {
+            return null;
+        }
+        ensureDialogueHandles(TownsteadRenderBridge.class.getClassLoader());
+        KeyMapping talk = readTalkKey();
+        if (talk == null || !talk.consumeClick()) {
+            return null;
+        }
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(actor);
+        if (identity == null || !actor.isAlive() || actor.isRemoved()
+                || !ProxyPairs.clientRoutes(actor)
+                || (adapter != null && !adapter.clientMayTalk(actor))
+                || identity.getTags().contains(GuardProxy.TAG_HOSTILE)) {
+            return null;
+        }
+        return instantiateDialogueScreen(identity);
+    }
+
+    static Screen createDialogueScreenForTest(Villager identity, ClassLoader loader) {
+        ensureDialogueHandles(loader);
+        return instantiateDialogueScreen(identity);
+    }
+
+    private static KeyMapping readTalkKey() {
+        Field field = townsteadTalkKeyField;
+        if (field == null) {
+            return null;
+        }
+        try {
+            Object value = field.get(null);
+            return value instanceof KeyMapping mapping ? mapping : null;
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static Screen instantiateDialogueScreen(Villager identity) {
+        Constructor<?> ctor = rpgDialogueScreenCtor;
+        if (ctor == null || identity == null) {
+            return null;
+        }
+        try {
+            Class<?> param = ctor.getParameterTypes()[0];
+            if (!param.isInstance(identity)) {
+                return null;
+            }
+            Object screen = ctor.newInstance(identity);
+            return screen instanceof Screen s ? s : null;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private static Entity resolveDialogueTarget(Object screen, Level level) {
+        Field vField = rpgDialogueVillagerField;
+        if (vField != null) {
+            try {
+                Object val = vField.get(screen);
+                if (val instanceof Entity entity) {
+                    return entity;
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+            }
+        }
+        Field uField = rpgDialogueUuidField;
+        if (uField != null && level != null) {
+            try {
+                Object val = uField.get(screen);
+                if (val instanceof UUID targetUuid) {
+                    for (ProxyPairs.Pair pair : ProxyPairs.clientPairs(level).values()) {
+                        if (targetUuid.equals(pair.proxy())) {
+                            return level.getEntity(pair.proxyId());
+                        }
+                    }
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static synchronized void ensureDialogueHandles(ClassLoader loader) {
+        if (dialogueLookedUp) {
+            return;
+        }
+        dialogueLookedUp = true;
+        if (loader == null) {
+            loader = TownsteadRenderBridge.class.getClassLoader();
+        }
+        Class<?> keybinds = loadClass("com.aetherianartificer.townstead.client.TownsteadKeybinds", loader);
+        if (keybinds != null) {
+            try {
+                Field talk = keybinds.getField("TALK");
+                talk.setAccessible(true);
+                townsteadTalkKeyField = talk;
+            } catch (NoSuchFieldException | RuntimeException | LinkageError ignored) {
+                townsteadTalkKeyField = null;
+            }
+        }
+        Class<?> screenCls = loadClass("com.aetherianartificer.townstead.client.gui.dialogue.RpgDialogueScreen", loader);
+        if (screenCls != null) {
+            rpgDialogueScreenClass = screenCls;
+            for (Constructor<?> ctor : screenCls.getConstructors()) {
+                if (ctor.getParameterCount() == 1 && !ctor.getParameterTypes()[0].isPrimitive()) {
+                    rpgDialogueScreenCtor = ctor;
+                    break;
+                }
+            }
+            try {
+                Field vField = screenCls.getDeclaredField("villager");
+                vField.setAccessible(true);
+                rpgDialogueVillagerField = vField;
+            } catch (NoSuchFieldException | RuntimeException ignored) {
+                rpgDialogueVillagerField = null;
+            }
+            try {
+                Field uField = screenCls.getDeclaredField("villagerUUID");
+                uField.setAccessible(true);
+                rpgDialogueUuidField = uField;
+            } catch (NoSuchFieldException | RuntimeException ignored) {
+                rpgDialogueUuidField = null;
+            }
         }
     }
 
@@ -561,6 +740,12 @@ public final class TownsteadRenderBridge {
         scaleAttribute = null;
         entityGetAttributeValue = null;
         entityGetAttribute = null;
+        dialogueLookedUp = false;
+        townsteadTalkKeyField = null;
+        rpgDialogueScreenClass = null;
+        rpgDialogueScreenCtor = null;
+        rpgDialogueVillagerField = null;
+        rpgDialogueUuidField = null;
     }
 
     private static void disable(Throwable failure) {

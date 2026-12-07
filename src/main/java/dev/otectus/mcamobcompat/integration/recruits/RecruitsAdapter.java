@@ -169,6 +169,27 @@ public class RecruitsAdapter extends NativeCharacterAdapter {
                 : CharacterCommand.Result.unsupported("message.mcamobcompat.command.unsupported");
     }
 
+    /**
+     * Recruits' own order, from its follow state: following its owner (1), holding a spot (2, 3 or 4), or anything
+     * else -- wandering, protecting, a worker at its work -- which MCA calls moving. Empty for a noble, which takes no
+     * orders, and an unowned recruit, which takes none from MCA.
+     */
+    @Override
+    public Optional<CharacterCommand.Movement> nativeMovement(Mob actor) {
+        if (RecruitsBinding.isNoble(actor) || !RecruitsBinding.owned(actor)) {
+            return Optional.empty();
+        }
+        OptionalInt state = RecruitsBinding.followState(actor);
+        if (state.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(switch (state.getAsInt()) {
+            case FOLLOW -> new CharacterCommand.Movement(CharacterCommand.FOLLOW, RecruitsBinding.owner(actor).orElse(null));
+            case HOLD, 3, 4 -> CharacterCommand.Movement.of(CharacterCommand.STAY);
+            default -> CharacterCommand.Movement.of(CharacterCommand.MOVE);
+        });
+    }
+
     /** The follow state MCA's Move releases a recruit to: wandering, Recruits' own default. */
     protected int releasedState(Mob actor) {
         return WANDER;

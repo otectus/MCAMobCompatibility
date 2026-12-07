@@ -48,6 +48,214 @@
     {
       "id": "illager_additions:redstone_golem",
       "required": false
+    },
+    {
+      "id": "irons_spellbooks:necromancer",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:dead_king",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:dead_king_corpse",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:dead_king_soul",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:catacombs_zombie",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:citadel_keeper",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:fire_boss",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:cursed_armor_stand",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:frozen_humanoid",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:ice_spider",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:debug_wizard",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:scapegoat",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:spectral_steed",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:summoned_vex",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:summoned_zombie",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:summoned_skeleton",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:summoned_polar_bear",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:summoned_sword",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:summoned_claymore",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:summoned_rapier",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:wisp",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:root",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:shield",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:wall_of_fire",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:portal",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:priest",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:apothecarist",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:pyromancer",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:cryomancer",
+      "required": false
+    },
+    {
+      "id": "irons_artifice:bullet",
+      "required": false
+    },
+    {
+      "id": "irons_artifice:chain",
+      "required": false
+    },
+    {
+      "id": "irons_artifice:soul",
+      "required": false
+    },
+    {
+      "id": "goety:minister",
+      "required": false
+    },
+    {
+      "id": "goety:vizier",
+      "required": false
+    },
+    {
+      "id": "goety:vizier_clone",
+      "required": false
+    },
+    {
+      "id": "goety:tormentor",
+      "required": false
+    },
+    {
+      "id": "goety:apostle",
+      "required": false
+    },
+    {
+      "id": "goety:ripper",
+      "required": false
+    },
+    {
+      "id": "goety:trampler",
+      "required": false
+    },
+    {
+      "id": "goety:armored_ravager",
+      "required": false
+    },
+    {
+      "id": "goety:hostile_redstone_golem",
+      "required": false
+    },
+    {
+      "id": "goety:hostile_redstone_monstrosity",
+      "required": false
+    },
+    {
+      "id": "goety:raid_boss_summon",
+      "required": false
+    },
+    {
+      "id": "goety:crusher_servant",
+      "required": false
+    },
+    {
+      "id": "goety:piker_servant",
+      "required": false
+    },
+    {
+      "id": "goety:storm_caster_servant",
+      "required": false
+    },
+    {
+      "id": "goety:cryologer_servant",
+      "required": false
+    },
+    {
+      "id": "goety:pillager_servant",
+      "required": false
+    },
+    {
+      "id": "goety:vindicator_servant",
+      "required": false
+    },
+    {
+      "id": "goety:evoker_servant",
+      "required": false
+    },
+    {
+      "id": "goety:neollager",
+      "required": false
+    },
+    {
+      "id": "goety:prisoner",
+      "required": false
     }
   ]
 }

@@ -266,4 +266,47 @@ public final class CharacterDepartures {
         return level.getEntity(id) instanceof Villager villager && actor.getUUID().equals(GuardProxy.linkedGuardUuid(villager))
                 ? villager : null;
     }
+
+    /**
+     * Retires a positively-confirmed orphan helper villager (either a phantom helper left in an older
+     * save for a denied spawn, or a helper positively disowned by the store). Caller must verify positive
+     * Mob Compat ownership evidence and confirm absence of the actor in loaded world chunks first.
+     */
+    public static void retireConfirmedOrphan(ServerLevel level, Villager person, GuardIdentityData data,
+                                             GuardIdentityData.Entry entry) {
+        if (level == null || person == null || person.isRemoved() || data == null || data.isReadOnly()) {
+            return;
+        }
+        MinecraftServer server = level.getServer();
+        long now = level.getGameTime();
+        if (entry != null && person.getUUID().equals(entry.proxyUuid())) {
+            ProxyPairs.broadcastRemoval(person, entry);
+            if (entry.state() == CharacterState.DECEASED) {
+                // Deceased records are preserved for sibling queries; only unlink and discard the stale helper.
+                if (McaBinding.hasHomeVillage(person)) {
+                    McaBinding.leaveHome(person);
+                }
+                GuardIdentityStore.unlink(server, entry.uuid());
+                CharacterTransitions.unlinkPerson(person);
+                person.discard();
+                return;
+            }
+            if (!entry.state().isTerminal()) {
+                data.markDeparted(entry, DepartureCause.UNEXPLAINED, now);
+            }
+            finish(server, data, entry, person, now);
+            return;
+        }
+        boolean disposable = !McaBinding.hasHeartsWithAnyone(person) && person.getInventory().isEmpty()
+                && !McaBinding.willBeRemembered(person);
+        if (McaBinding.hasHomeVillage(person)) {
+            McaBinding.leaveHome(person);
+        }
+        CharacterTransitions.unlinkPerson(person);
+        if (disposable) {
+            McaBinding.rollbackSpawn(person);
+        }
+        person.discard();
+        McaMobCompat.debug("Retired disowned helper villager {} (disposable={}).", person.getUUID(), disposable);
+    }
 }

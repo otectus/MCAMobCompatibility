@@ -151,6 +151,62 @@
     {
       "id": "illager_additions:spearman",
       "required": false
+    },
+    {
+      "id": "irons_spellbooks:archevoker",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:magehunter_vindicator",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:cultist",
+      "required": false
+    },
+    {
+      "id": "irons_artifice:illificer",
+      "required": false
+    },
+    {
+      "id": "irons_artifice:gunslinger",
+      "required": false
+    },
+    {
+      "id": "goety:crusher",
+      "required": false
+    },
+    {
+      "id": "goety:storm_caster",
+      "required": false
+    },
+    {
+      "id": "goety:cryologer",
+      "required": false
+    },
+    {
+      "id": "goety:preacher",
+      "required": false
+    },
+    {
+      "id": "goety:piker",
+      "required": false
+    },
+    {
+      "id": "goety:sorcerer",
+      "required": false
+    },
+    {
+      "id": "goety:envioker",
+      "required": false
+    },
+    {
+      "id": "goety:inquillager",
+      "required": false
+    },
+    {
+      "id": "goety:conquillager",
+      "required": false
     }
   ]
 }

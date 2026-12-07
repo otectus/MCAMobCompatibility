@@ -12,6 +12,7 @@ import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
+import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.WitchAdapter;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
@@ -168,6 +169,7 @@ public final class ProxyPairs {
         public static final int ROLE_OUTFITS = 8;
         public static final int CARRY_ON = 16;
         public static final int SPECIAL_MOBS_WITCHES = 32;
+        public static final int VINERY_WINEMAKERS = 64;
 
         public Policy {
             adapters = Map.copyOf(adapters);
@@ -296,6 +298,9 @@ public final class ProxyPairs {
             if (WitchAdapter.isSpecialMobsWitch(actor) && (flags & Policy.SPECIAL_MOBS_WITCHES) == 0) {
                 return false;
             }
+            if (WanderingTraderAdapter.isVineryWinemaker(actor) && (flags & Policy.VINERY_WINEMAKERS) == 0) {
+                return false;
+            }
             return true;
         }
         return ModIntegrations.carryOn().allowsCarrying();
@@ -315,6 +320,9 @@ public final class ProxyPairs {
                 return false;
             }
             if (WitchAdapter.isSpecialMobsWitch(actor) && (flags & Policy.SPECIAL_MOBS_WITCHES) == 0) {
+                return false;
+            }
+            if (WanderingTraderAdapter.isVineryWinemaker(actor) && (flags & Policy.VINERY_WINEMAKERS) == 0) {
                 return false;
             }
             return true;
@@ -341,6 +349,9 @@ public final class ProxyPairs {
                 return false;
             }
             if (WitchAdapter.isSpecialMobsWitch(actor) && (flags & Policy.SPECIAL_MOBS_WITCHES) == 0) {
+                return false;
+            }
+            if (WanderingTraderAdapter.isVineryWinemaker(actor) && (flags & Policy.VINERY_WINEMAKERS) == 0) {
                 return false;
             }
             return true;
@@ -495,6 +506,9 @@ public final class ProxyPairs {
                 if (adapter == WitchAdapter.INSTANCE && WitchAdapter.includeSpecialMobs()) {
                     flags |= Policy.SPECIAL_MOBS_WITCHES;
                 }
+                if (adapter == WanderingTraderAdapter.INSTANCE && WanderingTraderAdapter.includeVinery()) {
+                    flags |= Policy.VINERY_WINEMAKERS;
+                }
             }
             adapters.put(adapter.id().toString(), flags);
         }
@@ -504,7 +518,7 @@ public final class ProxyPairs {
     private static Pair describeCarried(GuardIdentityData.Entry entry, Villager proxy, boolean remove) {
         NativeCharacterAdapter adapter = NativeCharacterAdapters.byId(entry.adapter()).orElse(null);
         boolean valid = adapter != null && adapter.isActive() && adapter.bindingProblem().isEmpty()
-                && adapter.bridgesActors();
+                && adapter.bridgesActorType(entry.actorType());
         boolean enabled = valid && adapter.opensMcaInteraction();
         Set<Capability> capabilities = valid
                 ? Set.of(Capability.IDENTITY, Capability.EDITOR, Capability.MCA_APPEARANCE) : Set.of();
@@ -563,6 +577,14 @@ public final class ProxyPairs {
         }
     }
 
+    /** Retracts an actorless/unloaded pair from every player tracking its hidden identity. */
+    public static void broadcastRemoval(Villager proxy, GuardIdentityData.Entry entry) {
+        if (entry == null || proxy == null || proxy.level().isClientSide) {
+            return;
+        }
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> proxy), describeCarried(entry, proxy, true));
+    }
+
     @SubscribeEvent
     public static void onStartTracking(PlayerEvent.StartTracking event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getTarget() instanceof Mob target)) {
@@ -574,9 +596,12 @@ public final class ProxyPairs {
             proxy = (Villager) target;
             guard = GuardProxy.guardOf(target);
             if (guard == null) {
-                GuardIdentityData.Entry carried = CharacterTransport.carriedEntry(proxy);
-                if (carried != null) {
-                    CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), describeCarried(carried, proxy, false));
+                GuardIdentityData.Entry partner = CharacterTransport.carriedEntry(proxy);
+                if (partner == null) {
+                    partner = unloadedPartnerEntry(proxy);
+                }
+                if (partner != null) {
+                    CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), describeCarried(partner, proxy, false));
                 }
                 return;
             }
@@ -600,10 +625,26 @@ public final class ProxyPairs {
         if (guard != null) {
             CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), describe(guard, target, true));
         } else {
-            GuardIdentityData.Entry carried = CharacterTransport.carriedEntry(target);
-            if (carried != null) {
-                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), describeCarried(carried, target, true));
+            GuardIdentityData.Entry partner = CharacterTransport.carriedEntry(target);
+            if (partner == null) {
+                partner = unloadedPartnerEntry(target);
+            }
+            if (partner != null) {
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), describeCarried(partner, target, true));
             }
         }
+    }
+
+    private static GuardIdentityData.Entry unloadedPartnerEntry(Villager proxy) {
+        MinecraftServer server = proxy == null ? null : proxy.getServer();
+        if (server == null) {
+            return null;
+        }
+        GuardIdentityData data = GuardIdentityStore.get(server);
+        GuardIdentityData.Entry entry = data.findByProxy(proxy.getUUID());
+        if (entry == null || entry.state().isTerminal() || !proxy.getUUID().equals(entry.proxyUuid())) {
+            return null;
+        }
+        return entry;
     }
 }

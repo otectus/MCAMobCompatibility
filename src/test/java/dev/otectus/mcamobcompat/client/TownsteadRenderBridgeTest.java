@@ -47,6 +47,8 @@ class TownsteadRenderBridgeTest {
         assertFalse(TownsteadRenderBridge.usesAlternateRigForTest());
         TownsteadRenderBridge.release(null);
         TownsteadRenderBridge.releaseForTest(20);
+        assertFalse(TownsteadRenderBridge.shouldCancelDialogueScreen(null, null));
+        assertFalse(TownsteadRenderBridge.shouldCancelDialogueScreen(new Object(), null));
     }
 
     @Test

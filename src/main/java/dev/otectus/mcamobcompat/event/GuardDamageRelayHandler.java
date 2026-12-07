@@ -12,12 +12,15 @@ import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityStruckByLightningEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingConversionEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
@@ -87,7 +90,12 @@ public final class GuardDamageRelayHandler {
     private record Death(Mob guard, DamageSource source, LivingDeathEvent event) {
     }
 
+    /** Refused direct melee hit against a proxy on this server tick, used to suppress follow-up AoE bounces (e.g. Goety chain lightning). */
+    private record RefusedMelee(UUID attacker, long gameTime) {
+    }
+
     private static final ThreadLocal<Relay> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<RefusedMelee> LAST_REFUSED_MELEE = new ThreadLocal<>();
     private static final List<Hit> SURVIVAL_CHECKS = new ArrayList<>();
     private static final Map<UUID, Death> DEATHS = new LinkedHashMap<>();
 
@@ -147,7 +155,11 @@ public final class GuardDamageRelayHandler {
     /** Settles every held death and lethal hit, once the tick's outcomes are final. */
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || (DEATHS.isEmpty() && SURVIVAL_CHECKS.isEmpty())) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        LAST_REFUSED_MELEE.remove();
+        if (DEATHS.isEmpty() && SURVIVAL_CHECKS.isEmpty()) {
             return;
         }
         for (Death death : List.copyOf(DEATHS.values())) {
@@ -327,17 +339,83 @@ public final class GuardDamageRelayHandler {
         }
     }
 
+    /**
+     * Whether a hit on this villager is one its own {@code hurt} must refuse before MCA reacts to it: a hidden
+     * person takes nothing but this mod's relay, or damage that bypasses invulnerability (an operator's
+     * {@code /kill}, the void). Server side; the person's hurt hook ({@code hook.mixin.McaProxyHurtHook}) asks
+     * it at the head of MCA's own override. {@link #onProxyAttacked} applies the same rule later, where the hook
+     * did not land.
+     */
+    public static boolean refusesDirectHit(Object entity, DamageSource source) {
+        if (!(entity instanceof Villager person) || person.level().isClientSide || source == null
+                || isRelaying(person) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                || !GuardProxy.isProxy(person)) {
+            return false;
+        }
+        dev.otectus.mcamobcompat.hook.Hooks.called(dev.otectus.mcamobcompat.hook.Hooks.MCA_PROXY_HURT);
+        recordRefusedMelee(person, source);
+        return true;
+    }
+
+    /** Prevents lightning strikes near a bridged character from hitting/converting its hidden proxy villager into a witch. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onProxyStruckByLightning(EntityStruckByLightningEvent event) {
+        if (GuardProxy.isProxy(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Defense in depth: never let any vanilla/modded conversion discard or transmute a hidden proxy villager. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onProxyConversion(LivingConversionEvent.Pre event) {
+        if (GuardProxy.isProxy(event.getEntity())) {
+            event.setCanceled(true);
+            event.setConversionTimer(0);
+        }
+    }
+
     /** Nothing but a relay, or damage that bypasses invulnerability, may reach a proxy. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onProxyAttacked(LivingAttackEvent event) {
         LivingEntity victim = event.getEntity();
-        if (victim.level().isClientSide || !McaEntities.isMcaVillager(victim) || isRelaying(victim)
-                || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+        DamageSource source = event.getSource();
+        if (victim.level().isClientSide) {
             return;
         }
-        if (GuardProxy.isProxy(victim)) {
-            event.setCanceled(true);
+        if (!McaEntities.isMcaVillager(victim) || !GuardProxy.isProxy(victim)) {
+            RefusedMelee refused = LAST_REFUSED_MELEE.get();
+            if (refused != null) {
+                if (refused.gameTime() != victim.level().getGameTime()) {
+                    LAST_REFUSED_MELEE.remove();
+                } else if (source.getEntity() != null && refused.attacker().equals(source.getEntity().getUUID())) {
+                    if (isVanillaDirectMelee(source)) {
+                        LAST_REFUSED_MELEE.remove();
+                    } else {
+                        // Secondary follow-up spawned immediately after a refused proxy melee hit (e.g. chain lightning).
+                        event.setCanceled(true);
+                    }
+                }
+            }
+            return;
         }
+        if (isRelaying(victim) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return;
+        }
+        recordRefusedMelee(victim, source);
+        event.setCanceled(true);
+    }
+
+    private static void recordRefusedMelee(Entity proxy, DamageSource source) {
+        if (isVanillaDirectMelee(source) && source.getEntity() != null) {
+            LAST_REFUSED_MELEE.set(new RefusedMelee(source.getEntity().getUUID(), proxy.level().getGameTime()));
+        }
+    }
+
+    private static boolean isVanillaDirectMelee(DamageSource source) {
+        return source != null && source.getEntity() != null && source.getDirectEntity() == source.getEntity()
+                && (source.is(DamageTypes.MOB_ATTACK)
+                || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO)
+                || source.is(DamageTypes.PLAYER_ATTACK));
     }
 
     /**
@@ -375,5 +453,6 @@ public final class GuardDamageRelayHandler {
         DEATHS.clear();
         SURVIVAL_CHECKS.clear();
         ACTIVE.remove();
+        LAST_REFUSED_MELEE.remove();
     }
 }

@@ -98,7 +98,9 @@ public final class GuardIdentityStore {
     public static GuardIdentityData.Entry ensureRecord(Mob actor) {
         MinecraftServer server = serverFor(actor);
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
-        if (server == null || adapter == null) {
+        if (server == null || adapter == null
+                || !(actor.level() instanceof ServerLevel actorLevel)
+                || !GuardProxy.isPresentInLevel(actorLevel, actor)) {
             return null;
         }
         if (actor.getPersistentData().getBoolean(dev.otectus.mcamobcompat.character.EnlistContext.KEY_ENLISTING)) {
@@ -279,6 +281,13 @@ public final class GuardIdentityStore {
         GuardIdentityData data = get(server);
         GuardIdentityData.Entry entry = data.find(guard.getUUID());
         if (entry != null) {
+            if (!data.isReadOnly()) {
+                NativeCharacterAdapter claimant = NativeCharacterAdapters.claimant(guard);
+                if (claimant != null) {
+                    data.assignActor(entry, claimant.id().toString(),
+                            EntityType.getKey(guard.getType()).toString());
+                }
+            }
             new GuardIdentityView(server, data, entry).synchronize();
         }
     }

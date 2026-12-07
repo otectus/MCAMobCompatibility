@@ -7,13 +7,18 @@ import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.integration.bettermobcombat.BetterMobCombatModule;
 import dev.otectus.mcamobcompat.integration.bettermobcombatreimagined.BetterMobCombatReimaginedModule;
 import dev.otectus.mcamobcompat.integration.mobplayeranimator.MobPlayerAnimatorModule;
+import dev.otectus.mcamobcompat.integration.vanilla.GoetyActorState;
+import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.monster.SpellcasterIllager;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -259,39 +264,77 @@ public final class AnimationBridge {
     }
 
     /**
-     * Captures the combat-animated arm rotations immediately after {@code HumanoidModel#setupAnim}
+     * Captures the combat-animated or custom-posed arm rotations immediately after {@code HumanoidModel#setupAnim}
      * finishes, before MCA's {@code isPanicking()} block runs.
      */
     public static void onPostSuperSetupAnim(HumanoidModel<?> model, LivingEntity entity) {
         SetupSnapshot snapshot = SETUP_SNAPSHOT.get();
         snapshot.active = false;
-        if (model == null || !isAnimating(entity)) {
+        snapshot.casting = false;
+        snapshot.goetyActor = null;
+        if (model == null) {
+            return;
+        }
+        LivingEntity worldActor = CharacterRenderHandler.currentRenderedActor();
+        boolean worldUsable = worldActor != null && shouldAnimateEntity(worldActor);
+        boolean goetyPose = worldUsable
+                && (GoetyActorState.hasCustomActionAnimation(worldActor)
+                    || GoetyActorState.hasReadyStance(worldActor));
+        boolean bmc = !goetyPose && isAnimating(entity);
+        boolean worldEligible = !bmc && worldUsable;
+        boolean casting = worldEligible && !goetyPose && isActorCastingSpell(worldActor);
+        boolean customArm = worldEligible && hasCustomArmPose(worldActor);
+        if (!bmc && !goetyPose && !casting && !customArm) {
             return;
         }
         snapshot.active = true;
+        snapshot.casting = casting;
+        snapshot.goetyActor = goetyPose ? worldActor : null;
         snapshot.leftX = model.leftArm.xRot;
         snapshot.leftY = model.leftArm.yRot;
         snapshot.leftZ = model.leftArm.zRot;
         snapshot.rightX = model.rightArm.xRot;
         snapshot.rightY = model.rightArm.yRot;
         snapshot.rightZ = model.rightArm.zRot;
-        snapshot.riding = model.riding && entity.isPassenger();
+        snapshot.riding = bmc && model.riding && entity != null && entity.isPassenger();
     }
 
     /**
-     * Finishes MCA's {@code setupAnim} when a combat animation is active: restores arm rotations
-     * clobbered by MCA panic waving, keeps mounted legs seated, anchors child heads, and aligns
-     * female breast geometry with torso rotations on MCA 1.20.1.
+     * Finishes MCA's {@code setupAnim} when a combat animation, firearm aim, Goety ability pose, or
+     * spellcasting pose is active: restores arm rotations clobbered by MCA panic waving, applies Goety
+     * or spellcasting poses, keeps mounted legs seated, anchors child heads, and aligns female breast
+     * and {@code *wear} geometry.
      */
     public static void onPostMcaSetupAnim(HumanoidModel<?> model, LivingEntity entity) {
         SetupSnapshot snapshot = SETUP_SNAPSHOT.get();
         if (!snapshot.active || model == null || entity == null) {
             return;
         }
+        boolean casting = snapshot.casting;
+        LivingEntity goetyActor = snapshot.goetyActor;
         snapshot.active = false;
+        snapshot.casting = false;
+        snapshot.goetyActor = null;
 
         model.leftArm.setRotation(snapshot.leftX, snapshot.leftY, snapshot.leftZ);
         model.rightArm.setRotation(snapshot.rightX, snapshot.rightY, snapshot.rightZ);
+
+        float partialTick = CharacterRenderHandler.currentPartialTick();
+        if (goetyActor != null) {
+            applyGoetyPose(model, goetyActor, partialTick);
+        } else if (casting) {
+            float age = entity.tickCount + partialTick;
+            model.rightArm.z = 0.0F;
+            model.rightArm.x = -5.0F;
+            model.leftArm.z = 0.0F;
+            model.leftArm.x = 5.0F;
+            model.rightArm.xRot = Mth.cos(age * 0.6662F) * 0.25F;
+            model.leftArm.xRot = Mth.cos(age * 0.6662F) * 0.25F;
+            model.rightArm.zRot = 2.3561945F;
+            model.leftArm.zRot = -2.3561945F;
+            model.rightArm.yRot = 0.0F;
+            model.leftArm.yRot = 0.0F;
+        }
 
         if (snapshot.riding) {
             model.leftLeg.setRotation(SITTING_LEG_X, -SITTING_LEG_Y, -SITTING_LEG_Z);
@@ -307,13 +350,204 @@ public final class AnimationBridge {
                 model.head.y = CHILD_HEAD_MAX_Y;
             }
             model.hat.copyFrom(model.head);
+        } else if (goetyActor != null) {
+            model.hat.copyFrom(model.head);
         }
 
         McaModelLayout layout = layoutOf(model.getClass());
+        ModelPart leftArmwear = layout.leftArmwear(model);
+        if (leftArmwear != null) {
+            leftArmwear.copyFrom(model.leftArm);
+        }
+        ModelPart rightArmwear = layout.rightArmwear(model);
+        if (rightArmwear != null) {
+            rightArmwear.copyFrom(model.rightArm);
+        }
+        ModelPart bodyWear = layout.bodyWear(model);
+        if (bodyWear != null && (model.body.xRot != 0.0F || model.body.yRot != 0.0F || model.body.zRot != 0.0F)) {
+            bodyWear.copyFrom(model.body);
+        }
         ModelPart breasts = layout.breasts(model);
         if (!layout.hasSyncWearParts && breasts != null) {
             alignBreastsToBody(model.body, breasts);
         }
+    }
+
+    static void applyGoetyPosePartsForTest(String path, Object actor, ModelPart rightArm, ModelPart leftArm,
+                                           ModelPart body, ModelPart head, float age, float partialTick) {
+        applyGoetyPoseParts(path, actor, rightArm, leftArm, body, head, 0.0F, 0.0F, partialTick, age);
+    }
+
+    private static void applyGoetyPose(HumanoidModel<?> model, LivingEntity actor, float partialTick) {
+        String path = GoetyActorState.goetyPath(actor);
+        if (path == null) {
+            return;
+        }
+        float age = actor.tickCount + partialTick;
+        float walkSpeed = actor.walkAnimation.speed(partialTick);
+        float walkPos = actor.walkAnimation.position(partialTick);
+        applyGoetyPoseParts(path, actor, model.rightArm, model.leftArm, model.body, model.head,
+                walkSpeed, walkPos, partialTick, age);
+    }
+
+    private static void applyGoetyPoseParts(String path, Object actor, ModelPart rightArm, ModelPart leftArm,
+                                            ModelPart body, ModelPart head, float walkSpeed, float walkPos,
+                                            float partialTick, float age) {
+        switch (path) {
+            case "crusher" -> poseCrusher(actor, rightArm, leftArm, body, head, walkSpeed, walkPos, partialTick, age);
+            case "piker" -> posePiker(actor, rightArm, leftArm, body, partialTick, age);
+            case "preacher" -> posePreacher(actor, rightArm, leftArm, body, head, partialTick, age);
+            case "storm_caster", "cryologer", "sorcerer" ->
+                    poseGoetyCaster(actor, path, rightArm, leftArm, head, age);
+            default -> {
+            }
+        }
+    }
+
+    private static void poseCrusher(Object actor, ModelPart rightArm, ModelPart leftArm, ModelPart body,
+                                    ModelPart head, float walkSpeed, float walkPos, float partialTick, float age) {
+        if (!GoetyActorState.isMeleeAttackingObj(actor)) {
+            float swing = Mth.cos(age * 0.25F) * 0.05F + walkSpeed * Mth.sin(walkPos * 0.6662F) * 0.25F;
+            rightArm.xRot = -0.80F + swing;
+            rightArm.yRot = -0.25F;
+            rightArm.zRot = 0.08F;
+            leftArm.xRot = -0.80F + swing;
+            leftArm.yRot = 0.45F;
+            leftArm.zRot = -0.05F;
+            return;
+        }
+        float t = Mth.clamp(GoetyActorState.attackTickObj(actor) + partialTick, 0.0F, 26.0F);
+        float rx, ry, rz, lx, ly, lz, bx, hx;
+        if (t <= 11.0F) {
+            float u = smoothstep(t / 11.0F);
+            rx = Mth.lerp(u, -0.80F, -2.65F);
+            ry = Mth.lerp(u, -0.25F, -0.30F);
+            rz = Mth.lerp(u, 0.08F, -0.18F);
+            lx = Mth.lerp(u, -0.80F, -2.45F);
+            ly = 0.45F;
+            lz = Mth.lerp(u, -0.05F, 0.22F);
+            bx = Mth.lerp(u, 0.0F, -0.22F);
+            hx = Mth.lerp(u, 0.0F, -0.18F);
+        } else if (t <= 13.0F) {
+            float u = (t - 11.0F) * 0.5F;
+            rx = Mth.lerp(u, -2.65F, -0.42F);
+            ry = Mth.lerp(u, -0.30F, -0.18F);
+            rz = Mth.lerp(u, -0.18F, -0.05F);
+            lx = Mth.lerp(u, -2.45F, -0.52F);
+            ly = Mth.lerp(u, 0.45F, 0.36F);
+            lz = Mth.lerp(u, 0.22F, 0.10F);
+            bx = Mth.lerp(u, -0.22F, 0.42F);
+            hx = Mth.lerp(u, -0.18F, 0.25F);
+        } else if (t <= 18.0F) {
+            float u = (t - 13.0F) / 5.0F;
+            rx = Mth.lerp(u, -0.42F, -0.48F);
+            ry = -0.18F;
+            rz = -0.05F;
+            lx = Mth.lerp(u, -0.52F, -0.56F);
+            ly = 0.36F;
+            lz = 0.10F;
+            bx = Mth.lerp(u, 0.42F, 0.34F);
+            hx = Mth.lerp(u, 0.25F, 0.18F);
+        } else {
+            float u = smoothstep((t - 18.0F) / 8.0F);
+            rx = Mth.lerp(u, -0.48F, -0.80F);
+            ry = Mth.lerp(u, -0.18F, -0.25F);
+            rz = Mth.lerp(u, -0.05F, 0.08F);
+            lx = Mth.lerp(u, -0.56F, -0.80F);
+            ly = Mth.lerp(u, 0.36F, 0.45F);
+            lz = Mth.lerp(u, 0.10F, -0.05F);
+            bx = Mth.lerp(u, 0.34F, 0.0F);
+            hx = Mth.lerp(u, 0.18F, 0.0F);
+        }
+        rightArm.setRotation(rx, ry, rz);
+        leftArm.setRotation(lx, ly, lz);
+        body.xRot = bx;
+        head.xRot += hx;
+    }
+
+    private static void posePiker(Object actor, ModelPart rightArm, ModelPart leftArm, ModelPart body,
+                                  float partialTick, float age) {
+        if (!GoetyActorState.isMeleeAttackingObj(actor)) {
+            float bob = Mth.cos(age * 0.22F) * 0.04F;
+            rightArm.setRotation(-0.55F + bob, -0.05F, 0.05F);
+            leftArm.setRotation(-0.85F - bob, 0.45F, 0.08F);
+            return;
+        }
+        float t = Mth.clamp(GoetyActorState.attackTickObj(actor) + partialTick, 0.0F, 20.0F);
+        float rx, lx, bx, by;
+        if (t <= 7.0F) {
+            float u = smoothstep(t / 7.0F);
+            rx = Mth.lerp(u, -0.55F, 0.50F);
+            lx = Mth.lerp(u, -0.85F, -0.95F);
+            bx = 0.0F;
+            by = Mth.lerp(u, 0.0F, 0.28F);
+        } else if (t <= 8.5F) {
+            float u = (t - 7.0F) / 1.5F;
+            rx = Mth.lerp(u, 0.50F, -1.45F);
+            lx = Mth.lerp(u, -0.95F, -0.55F);
+            bx = Mth.lerp(u, 0.0F, 0.16F);
+            by = Mth.lerp(u, 0.28F, -0.22F);
+        } else {
+            float u = smoothstep((t - 8.5F) / 11.5F);
+            rx = Mth.lerp(u, -1.45F, -0.55F);
+            lx = Mth.lerp(u, -0.55F, -0.85F);
+            bx = Mth.lerp(u, 0.16F, 0.0F);
+            by = Mth.lerp(u, -0.22F, 0.0F);
+        }
+        rightArm.setRotation(rx, -0.05F, 0.05F);
+        leftArm.setRotation(lx, 0.45F, 0.08F);
+        body.xRot = bx;
+        body.yRot = by;
+    }
+
+    private static void posePreacher(Object actor, ModelPart rightArm, ModelPart leftArm, ModelPart body,
+                                     ModelPart head, float partialTick, float age) {
+        float t = Mth.clamp(GoetyActorState.healTickObj(actor) + partialTick, 0.0F, 20.0F);
+        float weight;
+        if (t <= 7.0F) {
+            weight = smoothstep(t / 7.0F);
+        } else if (t <= 14.0F) {
+            weight = 1.0F;
+        } else {
+            weight = 1.0F - smoothstep((t - 14.0F) / 6.0F);
+        }
+        float pulse = Mth.cos(age * 0.45F) * 0.08F;
+        rightArm.setRotation(Mth.lerp(weight, -0.65F, -2.20F + pulse), -0.15F * weight, 0.25F * weight);
+        leftArm.setRotation(Mth.lerp(weight, -1.05F, -2.35F + pulse), 0.15F * weight, -0.25F * weight);
+        body.xRot = -0.14F * weight;
+        head.xRot -= 0.35F * weight;
+    }
+
+    private static void poseGoetyCaster(Object actor, String path, ModelPart rightArm, ModelPart leftArm,
+                                        ModelPart head, float age) {
+        if ("cryologer".equals(path) && GoetyActorState.isBreathingObj(actor)) {
+            float wave = Mth.cos(age * 0.45F) * 0.08F;
+            rightArm.setRotation(-1.52F + wave, -0.22F, 0.10F);
+            leftArm.setRotation(-1.48F - wave, 0.25F, -0.10F);
+            head.xRot -= 0.12F;
+            return;
+        }
+        rightArm.xRot = -2.10F + Mth.cos(age * 0.5F) * 0.18F;
+        rightArm.yRot = -0.15F;
+        rightArm.zRot = 0.22F;
+        leftArm.xRot = -1.55F + Mth.sin(age * 0.5F) * 0.22F;
+        leftArm.yRot = 0.28F;
+        leftArm.zRot = -0.35F;
+    }
+
+    private static float smoothstep(float t) {
+        float c = Mth.clamp(t, 0.0F, 1.0F);
+        return c * c * (3.0F - 2.0F * c);
+    }
+
+    private static boolean isActorCastingSpell(LivingEntity actor) {
+        return (actor instanceof SpellcasterIllager si && si.isCastingSpell())
+                || IllagerAdapter.isExternalSpellCasting(actor);
+    }
+
+    private static boolean hasCustomArmPose(LivingEntity actor) {
+        return NativePoseAdapter.customArmPose(actor, InteractionHand.MAIN_HAND) != null
+                || NativePoseAdapter.customArmPose(actor, InteractionHand.OFF_HAND) != null;
     }
 
     /**
@@ -351,7 +585,7 @@ public final class AnimationBridge {
      * propagate cleanly to MCA's clothing, skin, hair, and face layers.
      */
     public static void syncMcaWearParts(HumanoidModel<?> model) {
-        if (model == null || !isEnabled()) {
+        if (model == null || (!isEnabled() && CharacterRenderHandler.currentRenderedActor() == null)) {
             return;
         }
         McaModelLayout layout = layoutOf(model.getClass());
@@ -946,6 +1180,8 @@ public final class AnimationBridge {
 
     private static final class SetupSnapshot {
         boolean active;
+        boolean casting;
+        LivingEntity goetyActor;
         float leftX;
         float leftY;
         float leftZ;

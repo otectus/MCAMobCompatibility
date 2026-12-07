@@ -17,6 +17,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.npc.Villager;
 
@@ -37,10 +40,12 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>The interesting direction is upward. MCA drives an NPC by setting a movement state and by pathing
  * it, and the identity has no AI and cannot walk; so MCA's orders are carried out by the actor's
- * adapter through the native mod's own controls ({@link CharacterCommandRouter}), and -- for Guard
- * Villagers' guards only -- any path MCA gives the identity is replayed onto the guard's navigation and
- * then cancelled. That is what makes MCA's Follow button, and MCA: Crime's escort, move a guard. A
- * recruit's or a worker's path is dropped instead: it would fight the formation or the job the owner set.
+ * adapter through the native mod's own controls ({@link CharacterCommandRouter}), which also keeps MCA's
+ * state to the order the actor actually carries out, and -- for Guard Villagers' guards only -- any path or
+ * walk MCA gives the identity is replayed onto the guard's navigation and then cancelled. That is what makes
+ * MCA's Go Home, and MCA: Crime's escort, move a guard; MCA's Follow moves it through the adapter's own orders
+ * ({@code tickOrders}). A recruit's or a worker's path is dropped instead: it would fight the formation or the
+ * job the owner set.
  * Targets travel both ways where the adapter allows it, for the same reason: MCA: Crime orders a guard
  * to close on a wanted player through {@code setTarget} on the villager it can see, which is the
  * identity -- see {@link #mirrorTargets}.
@@ -72,6 +77,19 @@ public final class GuardProxySync {
     private static final int NO_TARGET = -1;
 
     /**
+     * Actors whose agreed target is an add-on's order pushed up from the person (MCA: Crime's pursuit), by UUID:
+     * the only target the person's side may also take away again. The actor's own fight is never cleared from the
+     * person's side.
+     */
+    private static final java.util.Set<UUID> ADDON_ORDERS = ConcurrentHashMap.newKeySet();
+
+    /**
+     * The actor's target (entity id) the person last refused to take -- another mod vetoed it on the person -- by
+     * actor UUID, so the refusal is retried once a second rather than every tick.
+     */
+    private static final Map<UUID, Integer> DOWN_REFUSED = new ConcurrentHashMap<>();
+
+    /**
      * Persons whose effects changed, each with how many more ends of its level's tick it is hidden again at.
      * Vanilla works out a living entity's invisibility again from its effects, in that entity's own tick and
      * after the start of tick where the pair hides it: an effect arriving on a person, renewed, removed or
@@ -84,9 +102,18 @@ public final class GuardProxySync {
     private GuardProxySync() {
     }
 
-    /** Records who opened an actor's MCA screen. Called from the interaction router. */
+    /**
+     * Records who opened an actor's MCA screen. Called from the interaction router, just before MCA's screen is
+     * opened on the person: MCA's order is brought to the actor's own first, so the screen offers Follow, Stay and
+     * Move as the actor actually stands rather than as the last heartbeat saw it.
+     */
     public static void noteInteraction(Mob guard, UUID player) {
         CharacterCommandRouter.noteInteraction(guard, player);
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(guard);
+        Villager proxy = adapter != null && adapter.opensMcaInteraction() ? GuardProxy.proxyOf(guard) : null;
+        if (proxy != null) {
+            CharacterCommandRouter.reconcileMovement(guard, proxy, adapter);
+        }
     }
 
     /** Forgets an actor's transient state, so the maps cannot outlive the world's NPCs. */
@@ -99,6 +126,8 @@ public final class GuardProxySync {
             LAST_NAME.remove(id);
             LAST_PAIRING.remove(id);
             LAST_TARGET.remove(id);
+            ADDON_ORDERS.remove(id);
+            DOWN_REFUSED.remove(id);
         }
     }
 
@@ -146,6 +175,8 @@ public final class GuardProxySync {
         LAST_NAME.clear();
         LAST_PAIRING.clear();
         LAST_TARGET.clear();
+        ADDON_ORDERS.clear();
+        DOWN_REFUSED.clear();
     }
 
     /**
@@ -164,12 +195,16 @@ public final class GuardProxySync {
             proxy.stopRiding();
         }
         pin(guard, proxy);
+        if (proxy.getAirSupply() < proxy.getMaxAirSupply()) {
+            proxy.setAirSupply(proxy.getMaxAirSupply());
+        }
 
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(guard);
         NativeCharacterAdapter owner = adapter != null ? adapter : NativeCharacterAdapters.claimant(guard);
         boolean suspended = adapter == null && owner != null && owner.claimsExclusively();
         boolean isolated = owner != null && owner.isolatesIdentity();
         GuardProxy.isolate(proxy, owner);
+        GuardProxy.markHostile(proxy, owner != null && owner.hostileRole());
         boolean mirroring = adapter != null && adapter.opensMcaInteraction();
         if (isolated) {
             // An isolated person never holds a target: nothing of MCA may read it as attacking anybody.
@@ -189,7 +224,10 @@ public final class GuardProxySync {
             ProxyEffects.tick(guard, proxy, proxy.tickCount % SLOW_INTERVAL == 0);
         }
         CharacterCommandRouter.tickPause(guard);
-        if (owner != null && owner.decidesMcaActions() && proxy.tickCount % 4 == 0) {
+        if (mirroring && !suspended) {
+            adapter.tickOrders(guard);
+        }
+        if (owner != null && owner.closesOvertakenSessions() && proxy.tickCount % 4 == 0) {
             CharacterActions.closeOvertakenSession(guard, proxy, owner);
         }
 
@@ -214,9 +252,12 @@ public final class GuardProxySync {
         if (proxy.tickCount % SLOW_INTERVAL == 0) {
             if (!suspended) {
                 reassertProfession(guard, proxy);
+                if (adapter != null) {
+                    adapter.maintainIdentity(guard, proxy);
+                }
             }
             if (mirroring) {
-                CharacterCommandRouter.mirrorMoveState(guard, proxy, adapter);
+                CharacterCommandRouter.reconcileMovement(guard, proxy, adapter);
             }
             if (!suspended) {
                 reconcileNames(guard, proxy, owner);
@@ -243,26 +284,88 @@ public final class GuardProxySync {
      * while the bridge is mirroring at all, and only when the actor's adapter accepts it: a guard takes
      * a non-player target, and a player target only under {@code followAddonTargets}; a recruit takes
      * one only when the server made recruits law enforcement; a worker never does.
+     *
+     * <p><b>An empty person is not an order (0.3.4).</b> A person whose target was cleared, or who refused the
+     * actor's target because another mod vetoed it on a villager, says nothing about the actor's fight. Until
+     * 0.3.4 that empty target went up like an order and cleared the actor's own target mid-fight -- every other
+     * tick, where a veto kept refusing it -- so a recruit or a guard could lose its enemy over and over. Now the person's
+     * side clears the actor's target only to withdraw an add-on's own order that it had pushed up; otherwise the
+     * actor's target is put back on the person, a refusal retried once a second. See {@link #targetStep}.
      */
     static void mirrorTargets(Mob guard, Villager proxy, boolean mirroring, NativeCharacterAdapter adapter) {
         LivingEntity guardTarget = guard.getTarget();
         LivingEntity proxyTarget = proxy.getTarget();
         UUID key = guard.getUUID();
-        if (guardTarget == proxyTarget) {
-            LAST_TARGET.put(key, targetId(guardTarget));
-            return;
-        }
         int agreed = LAST_TARGET.getOrDefault(key, NO_TARGET);
         boolean guardChanged = targetId(guardTarget) != agreed;
         boolean proxyChanged = targetId(proxyTarget) != agreed;
-        if (proxyChanged && !guardChanged && mirroring
-                && (proxyTarget == null || adapter.acceptsAddonTarget(guard, proxyTarget))) {
-            guard.setTarget(proxyTarget);
-        } else {
-            // Only on change: every setTarget posts an event.
-            proxy.setTarget(guardTarget);
+        boolean accepted = proxyTarget != null && mirroring && !guardChanged && proxyChanged
+                && adapter.acceptsAddonTarget(guard, proxyTarget);
+        switch (targetStep(guardTarget == proxyTarget, guardChanged, proxyChanged, mirroring, proxyTarget != null,
+                accepted, ADDON_ORDERS.contains(key))) {
+            case AGREE -> DOWN_REFUSED.remove(key);
+            case UP -> {
+                guard.setTarget(proxyTarget);
+                if (guard.getTarget() == proxyTarget) {
+                    ADDON_ORDERS.add(key);
+                }
+            }
+            case WITHDRAW -> {
+                guard.setTarget(null);
+                ADDON_ORDERS.remove(key);
+            }
+            case DOWN -> {
+                if (guardChanged) {
+                    // The actor chose a target of its own since: whatever an add-on ordered is over.
+                    ADDON_ORDERS.remove(key);
+                }
+                int wanted = targetId(guardTarget);
+                Integer refused = DOWN_REFUSED.get(key);
+                // Only on change, or once a second after a refusal: every setTarget posts an event.
+                if (refused == null || refused != wanted || proxy.tickCount % SLOW_INTERVAL == 0) {
+                    proxy.setTarget(guardTarget);
+                    if (proxy.getTarget() == guardTarget) {
+                        DOWN_REFUSED.remove(key);
+                    } else {
+                        DOWN_REFUSED.put(key, wanted);
+                    }
+                }
+            }
         }
         LAST_TARGET.put(key, targetId(guard.getTarget()));
+    }
+
+    /** One tick of the target mirror: what {@link #mirrorTargets} does. */
+    enum TargetStep {
+        /** The pair agree already. */
+        AGREE,
+        /** An add-on's target on the person goes up to the actor. */
+        UP,
+        /** The person's side withdrew the add-on order it had pushed up: the actor's target is cleared. */
+        WITHDRAW,
+        /** The actor's target goes down to the person. */
+        DOWN
+    }
+
+    /**
+     * The pure decision of the target mirror, pinned by {@code GuardProxySyncTargetTest}. Up only for a target the
+     * person changed to on its own side, the actor did not, the bridge mirrors and the adapter accepts; cleared from
+     * the person's side only when what it clears is an add-on's order pushed up before; down in every other case.
+     */
+    static TargetStep targetStep(boolean same, boolean guardChanged, boolean proxyChanged, boolean mirroring,
+                                 boolean proxyHasTarget, boolean accepted, boolean addonOrder) {
+        if (same) {
+            return TargetStep.AGREE;
+        }
+        if (proxyChanged && !guardChanged && mirroring) {
+            if (proxyHasTarget && accepted) {
+                return TargetStep.UP;
+            }
+            if (!proxyHasTarget && addonOrder) {
+                return TargetStep.WITHDRAW;
+            }
+        }
+        return TargetStep.DOWN;
     }
 
     /** The pure half of the guards' upward rule, pinned by GuardProxySyncTargetTest. */
@@ -317,17 +420,32 @@ public final class GuardProxySync {
      * {@code getNavigation().moveTo} on a villager: the proxy is brainless and would stand still
      * forever, so the destination is handed to the entity that can actually walk there. A guard in
      * combat keeps fighting; the path is dropped rather than queued.
+     *
+     * <p>MCA's own walks -- its Go Home -- are not paths but a walk target in the villager's brain, which a brainless
+     * person never walks either (0.3.4): a walk to a place is replayed the same way, and a walk to an entity (MCA
+     * restoring a guard's walk to its enemy) is only dropped, since the guard's own combat already decides that.
      */
     private static void relayNavigation(Mob guard, Villager proxy) {
         PathNavigation navigation = proxy.getNavigation();
-        if (navigation.isDone() || navigation.getPath() == null) {
+        if (!navigation.isDone() && navigation.getPath() != null) {
+            BlockPos target = navigation.getTargetPos();
+            if (target != null && guard.getTarget() == null) {
+                guard.getNavigation().moveTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D, RELAY_SPEED);
+            }
+            navigation.stop();
+        }
+        if (!dev.otectus.mcamobcompat.mca.McaMemories.registers(proxy, MemoryModuleType.WALK_TARGET)) {
             return;
         }
-        BlockPos target = navigation.getTargetPos();
-        if (target != null && guard.getTarget() == null) {
+        WalkTarget walk = proxy.getBrain().getMemory(MemoryModuleType.WALK_TARGET).orElse(null);
+        if (walk == null) {
+            return;
+        }
+        proxy.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+        if (walk.getTarget() instanceof BlockPosTracker place && guard.getTarget() == null) {
+            BlockPos target = place.currentBlockPosition();
             guard.getNavigation().moveTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D, RELAY_SPEED);
         }
-        navigation.stop();
     }
 
     /**

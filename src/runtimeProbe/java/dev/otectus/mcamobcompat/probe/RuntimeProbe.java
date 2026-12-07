@@ -99,6 +99,7 @@ public final class RuntimeProbe {
     @SubscribeEvent
     public static void tick(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
+        if (Boolean.getBoolean("mcamobcompat.ironsProbe") || Boolean.getBoolean("mcamobcompat.goetyProbe")) return;
         var server = e.getServer();
         if (server.getTickCount() % 20 != 0) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {

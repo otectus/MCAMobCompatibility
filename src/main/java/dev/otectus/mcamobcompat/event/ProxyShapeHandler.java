@@ -49,10 +49,27 @@ public final class ProxyShapeHandler {
         if (!McaEntities.isMcaVillager(entity) || !GuardProxy.isProxy(entity)) {
             return;
         }
-        boolean carried = entity.level().isClientSide
-                ? ProxyPairs.isClientCarriedProxy(entity)
+        var actor = GuardProxy.nearbyGuardOf(entity);
+        boolean actorless = entity.level().isClientSide
+                ? (ProxyPairs.isClientCarriedProxy(entity) || actor == null)
                 : CharacterTransport.isCarriedProxy(entity);
-        event.setNewSize(carried ? carriedDimensions(event.getNewSize()) : proxyDimensions(event.getNewSize()));
+        event.setNewSize(actorless ? carriedDimensions(event.getNewSize())
+                : proxyDimensions(actor, event.getNewSize()));
+    }
+
+    /**
+     * The collision shape a proxy gets instead of the one MCA gives it: no wider than
+     * {@link GuardProxy#PROXY_WIDTH} and strictly inside its paired actor's bounding box so narrower or
+     * aquatic actors remain the outer target for every raycast and attack.
+     * {@code setNewSize} without its second argument leaves the eye height as it was.
+     */
+    public static EntityDimensions proxyDimensions(Entity actor, EntityDimensions original) {
+        if (actor == null) {
+            return proxyDimensions(original);
+        }
+        float width = Math.min(GuardProxy.PROXY_WIDTH, Math.max(0.05F, actor.getBbWidth() * 0.5F));
+        float height = Math.min(original.height * 0.9F, Math.max(0.2F, actor.getBbHeight() * 0.8F));
+        return EntityDimensions.scalable(width, height);
     }
 
     /**

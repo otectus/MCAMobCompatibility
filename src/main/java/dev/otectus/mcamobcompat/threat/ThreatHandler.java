@@ -99,7 +99,8 @@ public final class ThreatHandler {
         if (!EMERGENCIES.isEmpty()) {
             holdEmergency(villager);
         }
-        if ((villager.tickCount + villager.getId()) % SCAN_INTERVAL != 0 || !McaEntities.isMcaVillager(villager)
+        if ((villager.tickCount > 1 && (villager.tickCount + villager.getId()) % SCAN_INTERVAL != 0)
+                || !McaEntities.isMcaVillager(villager)
                 || villager.isNoAi() || !villager.isAlive() || villager.isSleeping()) {
             return;
         }
@@ -139,7 +140,7 @@ public final class ThreatHandler {
             brain.eraseMemory(MemoryModuleType.ATTACK_TARGET);
         }
         McaMemories.clearGuardEnemy(villager, threat);
-        runFrom(villager, brain, threat);
+        runFrom(villager, brain, threat, true);
     }
 
     private static void apply(ServerLevel level, Villager villager, ThreatAssessor.Assessment assessment) {
@@ -158,8 +159,9 @@ public final class ThreatHandler {
                     brain.eraseMemory(MemoryModuleType.ATTACK_TARGET);
                 }
                 McaMemories.clearGuardEnemy(villager, threat);
-                runFrom(villager, brain, threat);
-                if (ThreatPolicy.deadly(assessment.facts(), ThreatAssessor.settings())) {
+                boolean deadly = ThreatPolicy.deadly(assessment.facts(), ThreatAssessor.settings());
+                runFrom(villager, brain, threat, deadly);
+                if (deadly) {
                     EMERGENCIES.put(villager.getUUID(), new Emergency(threat, level.getGameTime() + EMERGENCY_TICKS));
                 }
                 if (threat instanceof Creeper) {
@@ -186,15 +188,18 @@ public final class ThreatHandler {
     }
 
     /** Gives MCA's movement a destination away from the threat, unless it already has one. */
-    private static void runFrom(Villager villager, Brain<Villager> brain, LivingEntity threat) {
+    private static void runFrom(Villager villager, Brain<Villager> brain, LivingEntity threat, boolean urgent) {
         if (!McaMemories.registers(villager, MemoryModuleType.WALK_TARGET)) {
             return;
         }
         WalkTarget current = brain.getMemory(MemoryModuleType.WALK_TARGET).orElse(null);
         if (current != null) {
             Vec3 goal = current.getTarget().currentPosition();
-            if (goal.distanceToSqr(threat.position()) > villager.distanceToSqr(threat) + 4.0D
-                    && goal.distanceToSqr(villager.position()) > 4.0D) {
+            if (goal.distanceToSqr(threat.position()) > villager.distanceToSqr(threat) + 2.25D
+                    && goal.distanceToSqr(villager.position()) > 1.0D) {
+                if (urgent && villager.getNavigation().isDone()) {
+                    villager.getNavigation().moveTo(goal.x, goal.y, goal.z, FLEE_SPEED);
+                }
                 return;
             }
         }
@@ -203,8 +208,19 @@ public final class ThreatHandler {
             // A cramped spot can defeat the wide search; a short run on solid ground still helps.
             away = LandRandomPos.getPosAway(villager, FLEE_DISTANCE / 2, FLEE_VERTICAL, threat.position());
         }
+        if (away == null) {
+            away = LandRandomPos.getPosAway(villager, 4, 3, threat.position());
+        }
         if (away != null) {
             brain.setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(away, FLEE_SPEED, 0));
+            if (urgent) {
+                villager.getNavigation().moveTo(away.x, away.y, away.z, FLEE_SPEED);
+            }
+        } else {
+            brain.eraseMemory(MemoryModuleType.WALK_TARGET);
+            if (urgent) {
+                villager.getNavigation().stop();
+            }
         }
     }
 }

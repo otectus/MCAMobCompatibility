@@ -85,10 +85,11 @@ public final class CharacterRenderViews {
         String outfit;
         /** The synced value ids the outfit changed, which the identity need not hold. */
         final Set<Integer> outfitIds = new HashSet<>();
-        /** The actor type the role below was read for, and its role and outfit, cached per view. */
+        /** The actor type the role below was read for, its role and outfit, and Sea Dwellers variant, cached per view. */
         EntityType<?> roleType;
         CharacterRole role;
         String roleOutfit;
+        int seaVariant = Integer.MIN_VALUE;
         /** Whether Townstead client stores hold entries keyed to this view's runtime id. */
         boolean townsteadMirrored;
         /** Whether Townstead data was found on the identity during sync. */
@@ -203,10 +204,26 @@ public final class CharacterRenderViews {
         if (flags == null || (flags & ProxyPairs.Policy.ROLE_OUTFITS) == 0) {
             return null;
         }
-        if (view.roleType != actor.getType()) {
-            view.roleType = actor.getType();
-            view.role = CharacterRole.of(EntityType.getKey(actor.getType()));
-            view.roleOutfit = view.role == null ? null : view.role.outfit(pair.character());
+        EntityType<?> type = actor.getType();
+        var key = EntityType.getKey(type);
+        boolean seaEntity = key != null
+                && dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellerRole.isEligibleEntity(
+                        key.getNamespace(), key.getPath());
+        int seaVariant = seaEntity
+                ? dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersReflection.variant(actor).orElse(0)
+                : Integer.MIN_VALUE;
+        if (view.roleType != type || view.seaVariant != seaVariant) {
+            view.roleType = type;
+            view.seaVariant = seaVariant;
+            if (seaEntity) {
+                view.role = null;
+                var seaRole = dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellerRole.of(
+                        key.getNamespace(), key.getPath(), seaVariant);
+                view.roleOutfit = seaRole == null ? null : seaRole.outfit(pair.character());
+            } else {
+                view.role = CharacterRole.of(key);
+                view.roleOutfit = view.role == null ? null : view.role.outfit(pair.character());
+            }
         }
         return view.roleOutfit;
     }

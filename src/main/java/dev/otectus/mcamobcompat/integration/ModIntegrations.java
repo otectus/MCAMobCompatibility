@@ -7,8 +7,10 @@ import dev.otectus.mcamobcompat.integration.geneticanimals.GeneticAnimalsModule;
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersModule;
 import dev.otectus.mcamobcompat.integration.icysbetterhorses.IcysBetterHorsesModule;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsModule;
+import dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersModule;
 import dev.otectus.mcamobcompat.integration.swem.SwemModule;
 import dev.otectus.mcamobcompat.integration.vanilla.VanillaCharactersModule;
+import dev.otectus.mcamobcompat.integration.vinery.VineryModule;
 import dev.otectus.mcamobcompat.integration.workers.WorkersModule;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
@@ -33,6 +35,8 @@ public final class ModIntegrations {
     private static final AlexsMobsModule ALEXS_MOBS = new AlexsMobsModule();
     private static final RecruitsModule RECRUITS = new RecruitsModule();
     private static final WorkersModule WORKERS = new WorkersModule();
+    private static final SeaDwellersModule SEA_DWELLERS = new SeaDwellersModule();
+    private static final VineryModule VINERY = new VineryModule();
     private static final VanillaCharactersModule VANILLA = new VanillaCharactersModule();
     private static final dev.otectus.mcamobcompat.integration.carryon.CarryOnModule CARRY_ON =
             new dev.otectus.mcamobcompat.integration.carryon.CarryOnModule();
@@ -46,7 +50,7 @@ public final class ModIntegrations {
             new dev.otectus.mcamobcompat.integration.townstead.TownsteadModule();
 
     private static final List<IntegrationModule> MODULES = List.of(GUARD_VILLAGERS, SWEM, GENETIC_ANIMALS,
-            DRAGN_LIVESTOCK, ICYS_BETTER_HORSES, ALEXS_MOBS, RECRUITS, WORKERS, VANILLA, CARRY_ON,
+            DRAGN_LIVESTOCK, ICYS_BETTER_HORSES, ALEXS_MOBS, RECRUITS, WORKERS, SEA_DWELLERS, VINERY, VANILLA, CARRY_ON,
             MOB_PLAYER_ANIMATOR, BETTER_MOB_COMBAT, BETTER_MOB_COMBAT_REIMAGINED, TOWNSTEAD);
 
     private static final Map<String, IntegrationModule> BY_NAMESPACE = new HashMap<>();
@@ -192,6 +196,14 @@ public final class ModIntegrations {
 
     public static WorkersModule workers() {
         return WORKERS;
+    }
+
+    public static SeaDwellersModule seaDwellers() {
+        return SEA_DWELLERS;
+    }
+
+    public static VineryModule vinery() {
+        return VINERY;
     }
 
     /** Pillagers and Wandering Traders as MCA characters: built in, needing no optional mod. */

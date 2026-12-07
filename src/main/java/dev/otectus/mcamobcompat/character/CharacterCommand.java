@@ -26,6 +26,18 @@ public enum CharacterCommand {
     }
 
     /**
+     * An order as the actor carries it out by its native mod's own state, in MCA's terms: follow {@code leader},
+     * hold, or go about its business. {@code leader} is set for {@link #FOLLOW} only, and may be null where the
+     * native mod names nobody.
+     */
+    public record Movement(CharacterCommand command, UUID leader) {
+
+        public static Movement of(CharacterCommand command) {
+            return new Movement(command, null);
+        }
+    }
+
+    /**
      * Who gave an order, from where, and which one it was. {@code initiator} may be null for an
      * order MCA recorded without a player (an add-on's), which an owned actor then refuses.
      */

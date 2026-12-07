@@ -31,6 +31,8 @@ public final class VanillaPolicy {
     public static final String ACTOR_UNAVAILABLE = "message.mcamobcompat.command.actor_unavailable";
     public static final String TRADER_TRADING = "message.mcamobcompat.trader.trading";
     public static final String TRADER_DANGER = "message.mcamobcompat.trader.danger";
+    public static final String WIZARD_HOSTILE = "message.mcamobcompat.wizard.hostile";
+    public static final String WIZARD_TRADING = "message.mcamobcompat.wizard.trading";
     public static final String VISITOR_RESIDENT_ONLY = "message.mcamobcompat.trader.resident_only";
     public static final String VISITOR_COMMITMENT = "message.mcamobcompat.trader.commitment";
     public static final String VISITOR_NOT_FOR_HIRE = "message.mcamobcompat.trader.not_for_hire";
@@ -213,6 +215,33 @@ public final class VanillaPolicy {
         return mayAskToStay && MAIN_QUESTION.equals(question) ? Set.of(STAY_ANSWER) : Set.of();
     }
 
+    // --------------------------------------------------------------------------- iron's wizards
+
+    /**
+     * Whether a player may talk socially to a neutral merchant wizard (Iron's Spells 'n Spellbooks):
+     * it must be alive, neither provoked nor fighting, and not currently serving another customer.
+     */
+    public static SocialAccess wizardAccess(boolean alive, boolean hostileOrAngry, boolean trading) {
+        if (!alive) {
+            return SocialAccess.refused(ACTOR_UNAVAILABLE);
+        }
+        if (hostileOrAngry) {
+            return SocialAccess.refused(WIZARD_HOSTILE);
+        }
+        if (trading) {
+            return SocialAccess.refused(WIZARD_TRADING);
+        }
+        return SocialAccess.ALLOWED;
+    }
+
+    /**
+     * What a neutral merchant wizard's person does with an MCA command: same visitor/merchant rules as a
+     * Wandering Trader, without settlement (wizards keep their native towers/churches).
+     */
+    public static McaAction wizardAction(SocialAccess access, String command, boolean commitmentGift) {
+        return traderAction(access, command, commitmentGift, false);
+    }
+
     // ------------------------------------------------------------------------------------ removal
 
     /**
@@ -262,6 +291,16 @@ public final class VanillaPolicy {
         return "specialmobs".equals(namespace);
     }
 
+    /** Whether {@code namespace:path} is [Let's Do] Vinery's Wandering Winemaker. */
+    public static boolean isVineryWinemaker(String namespace, String path) {
+        return "vinery".equals(namespace) && "wandering_winemaker".equals(path);
+    }
+
+    /** Whether {@code namespace:path} is [Let's Do] Vinery's caravan Trader Mule. */
+    public static boolean isVineryMule(String namespace, String path) {
+        return "vinery".equals(namespace) && "mule".equals(path);
+    }
+
     /** Humanoid illagers have biped proportions; oversized beasts/creatures/constructs do not. */
     public static boolean isHumanoidDimensions(float width, float height) {
         return width > 0.0F && width <= 1.2F && height >= 1.5F && height <= 2.6F;
@@ -284,10 +323,68 @@ public final class VanillaPolicy {
     static final Set<String> KNOWN_DUNGEONS_MOBS = Set.of(
             "geomancer", "iceologer", "mountaineer", "royal_guard", "windcaller", "mage");
     static final Set<String> KNOWN_ILLAGER_ADDITIONS = Set.of("spearman");
+    static final Set<String> KNOWN_IRONS_SPELLBOOKS_HOSTILES = Set.of(
+            "archevoker", "magehunter_vindicator", "cultist");
+    static final Set<String> KNOWN_IRONS_SPELLBOOKS_MERCHANTS = Set.of(
+            "priest", "apothecarist", "pyromancer", "cryomancer");
+    static final Set<String> KNOWN_IRONS_SPELLBOOKS_EXCLUDED = Set.of(
+            "necromancer", "dead_king", "dead_king_corpse", "dead_king_soul",
+            "catacombs_zombie", "citadel_keeper", "fire_boss",
+            "cursed_armor_stand", "frozen_humanoid", "ice_spider",
+            "debug_wizard", "scapegoat", "spectral_steed",
+            "summoned_vex", "summoned_zombie", "summoned_skeleton",
+            "summoned_polar_bear", "summoned_sword", "summoned_claymore",
+            "summoned_rapier", "wisp", "root", "shield", "wall_of_fire", "portal");
+    static final Set<String> KNOWN_IRONS_ARTIFICE_ILLAGERS = Set.of(
+            "illificer", "gunslinger");
+    static final Set<String> KNOWN_IRONS_ARTIFICE_EXCLUDED = Set.of(
+            "bullet", "chain", "soul");
+    static final Set<String> KNOWN_GOETY_ILLAGERS = Set.of(
+            "crusher", "storm_caster", "cryologer", "preacher",
+            "piker", "sorcerer", "envioker", "inquillager", "conquillager");
+    static final Set<String> KNOWN_GOETY_EXCLUDED = Set.of(
+            "minister", "vizier", "vizier_clone", "tormentor", "apostle",
+            "crone", "heresiarch", "warlock", "heretic", "maverick", "reprobate",
+            "ripper", "trampler", "armored_ravager", "ravaged", "ravager",
+            "zombie_ravager", "zombie_vindicator", "skeleton_pillager",
+            "neollager", "prisoner", "hostile_redstone_golem",
+            "hostile_redstone_monstrosity", "raid_boss_summon",
+            "ender_keeper", "endersent", "wight", "skull_lord",
+            "bone_lord", "brood_mother", "wither_necromancer", "hurricane");
 
     static final Set<String> DEDICATED_ILLAGER_NAMESPACES = Set.of(
             "illagerinvasion", "savage_and_ravage", "takesapillage",
-            "friendsandfoes", "enchantwithmob", "illageandspillage");
+            "friendsandfoes", "enchantwithmob", "illageandspillage",
+            "irons_spellbooks", "irons_artifice", "goety");
+
+    /** Whether {@code namespace:path} is a neutral merchant wizard from Iron's Spells 'n Spellbooks. */
+    public static boolean isIronsMerchantWizard(String namespace, String path) {
+        return "irons_spellbooks".equals(namespace) && path != null && KNOWN_IRONS_SPELLBOOKS_MERCHANTS.contains(path);
+    }
+
+    /** Whether {@code namespace:path} is an excluded Goety boss, flying summon, beast, construct or servant. */
+    public static boolean isExcludedGoetyEntity(String namespace, String path) {
+        if (!"goety".equals(namespace) || path == null) {
+            return false;
+        }
+        return KNOWN_GOETY_EXCLUDED.contains(path)
+                || path.endsWith("_servant")
+                || path.startsWith("bound_");
+    }
+
+    /** Whether {@code namespace:path} is an excluded or merchant Iron's entity that must never enter hostile Illager matching. */
+    public static boolean isExcludedIronsEntity(String namespace, String path) {
+        if (namespace == null || path == null) {
+            return false;
+        }
+        if ("irons_spellbooks".equals(namespace)) {
+            return KNOWN_IRONS_SPELLBOOKS_MERCHANTS.contains(path) || KNOWN_IRONS_SPELLBOOKS_EXCLUDED.contains(path);
+        }
+        if ("irons_artifice".equals(namespace)) {
+            return KNOWN_IRONS_ARTIFICE_EXCLUDED.contains(path);
+        }
+        return false;
+    }
 
     /** Whether {@code namespace:path} is a curated humanoid Illager from a known Illager mod. */
     public static boolean isKnownModdedIllager(String namespace, String path) {
@@ -304,6 +401,9 @@ public final class VanillaPolicy {
             case "illagerrevolutionmod" -> KNOWN_ILLAGER_REVOLUTION.contains(path);
             case "dungeons_mobs" -> KNOWN_DUNGEONS_MOBS.contains(path);
             case "illager_additions" -> KNOWN_ILLAGER_ADDITIONS.contains(path);
+            case "irons_spellbooks" -> KNOWN_IRONS_SPELLBOOKS_HOSTILES.contains(path);
+            case "irons_artifice" -> KNOWN_IRONS_ARTIFICE_ILLAGERS.contains(path);
+            case "goety" -> KNOWN_GOETY_ILLAGERS.contains(path);
             default -> false;
         };
     }
@@ -313,7 +413,9 @@ public final class VanillaPolicy {
                                                   Set<String> knownPaths, boolean inIllagerTag,
                                                   boolean inExcludedTag, boolean isAbstractIllager,
                                                   boolean humanoidDimensions, boolean allowAutoDetect) {
-        if (targetNamespace == null || !targetNamespace.equals(entityNamespace) || path == null || inExcludedTag) {
+        if (targetNamespace == null || !targetNamespace.equals(entityNamespace) || path == null
+                || inExcludedTag || isExcludedIronsEntity(entityNamespace, path)
+                || isExcludedGoetyEntity(entityNamespace, path)) {
             return false;
         }
         if (knownPaths.contains(path) || inIllagerTag) {
@@ -327,6 +429,8 @@ public final class VanillaPolicy {
                                              boolean inIllagerTag, boolean inExcludedTag,
                                              boolean isAbstractIllager, boolean humanoidDimensions) {
         if (entityNamespace == null || path == null || inExcludedTag
+                || isExcludedIronsEntity(entityNamespace, path)
+                || isExcludedGoetyEntity(entityNamespace, path)
                 || "minecraft".equals(entityNamespace) || DEDICATED_ILLAGER_NAMESPACES.contains(entityNamespace)) {
             return false;
         }

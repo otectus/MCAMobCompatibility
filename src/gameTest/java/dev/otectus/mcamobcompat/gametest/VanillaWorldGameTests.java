@@ -187,10 +187,12 @@ public final class VanillaWorldGameTests {
         normal(level);
         TestPlayers.clearLeftovers(level);
         ConfigAccess.pin(McaMobCompatConfig.SERVER.pillagersEnabled, false);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.illagersEnabled, false);
     }
 
     @AfterBatch(batch = "vanilla_patrol_control")
     public static void afterPatrolControl(ServerLevel level) {
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.illagersEnabled);
         ConfigAccess.unpin(McaMobCompatConfig.SERVER.pillagersEnabled);
         restore(level);
     }
@@ -488,12 +490,19 @@ public final class VanillaWorldGameTests {
             }
         }
         BlockPos bell = new BlockPos(corner.getX() + 8, platform + 1, corner.getZ() + 8);
+        level.getPoiManager().getInRange(holder -> true, bell, 96,
+                net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.ANY)
+                .map(net.minecraft.world.entity.ai.village.poi.PoiRecord::getPos)
+                .map(BlockPos::immutable)
+                .toList()
+                .forEach(pos -> level.getPoiManager().remove(pos));
         level.setBlock(bell, Blocks.BELL.defaultBlockState(), 3);
         CLEANUP.add(() -> {
             // The village's claim first, while its point of interest still exists; then the platform.
             if (level.getPoiManager().existsAtPosition(PoiTypes.MEETING, bell)) {
                 level.getPoiManager().release(bell);
             }
+            level.getPoiManager().remove(bell);
             for (int x = -4; x < 20; x++) {
                 for (int z = -4; z < 20; z++) {
                     for (int y = 0; y <= 4; y++) {
@@ -872,7 +881,7 @@ public final class VanillaWorldGameTests {
     private static void patrol(GameTestHelper h, boolean bridged) {
         floor(h);
         ServerLevel level = h.getLevel();
-        List<Pillager> patrol = new ArrayList<>();
+        List<net.minecraft.world.entity.monster.AbstractIllager> patrol = new ArrayList<>();
         try {
             Method member = PatrolSpawner.class.getDeclaredMethod("spawnPatrolMember", ServerLevel.class,
                     BlockPos.class, RandomSource.class, boolean.class);
@@ -887,14 +896,14 @@ public final class VanillaWorldGameTests {
             throw new IllegalStateException("Vanilla's patrol member spawn is not reachable", failure);
         }
         AABB box = new AABB(h.absolutePos(BlockPos.ZERO)).expandTowards(16, 8, 16);
-        patrol.addAll(level.getEntitiesOfClass(Pillager.class, box, Entity::isAlive));
+        patrol.addAll(level.getEntitiesOfClass(net.minecraft.world.entity.monster.AbstractIllager.class, box, Entity::isAlive));
         patrol.forEach(VanillaWorldGameTests::owned);
-        h.assertTrue(patrol.size() == 4, "The patrol is " + patrol.size() + " Pillagers");
-        Pillager captain = patrol.stream().filter(Raider::isPatrolLeader).findFirst().orElse(null);
+        h.assertTrue(patrol.size() == 4, "The patrol is " + patrol.size() + " patrol raiders");
+        net.minecraft.world.entity.monster.AbstractIllager captain = patrol.stream().filter(Raider::isPatrolLeader).findFirst().orElse(null);
         h.assertTrue(captain != null && isBanner(captain.getItemBySlot(EquipmentSlot.HEAD)) && captain.hasPatrolTarget(),
                 "The patrol has no captain carrying the banner toward a target");
-        for (Pillager pillager : patrol) {
-            h.assertTrue(patrolling(pillager), "A patrol member is not patrolling");
+        for (net.minecraft.world.entity.monster.AbstractIllager member : patrol) {
+            h.assertTrue(patrolling(member), "A patrol member is not patrolling");
         }
         captain.setPatrolTarget(captain.blockPosition().offset(0, 0, 30));
         BlockPos target = captain.getPatrolTarget();
@@ -914,24 +923,24 @@ public final class VanillaWorldGameTests {
             if (stage[0] == 0) {
                 // Bridged, every member has its person by now; led, every member has the captain's waypoint.
                 boolean ready = now >= start + BRIDGE_WAIT;
-                boolean everyoneLed = patrol.stream().filter(p -> p != captain).allMatch(Pillager::hasPatrolTarget);
+                boolean everyoneLed = patrol.stream().filter(p -> p != captain).allMatch(Raider::hasPatrolTarget);
                 if (!ready || !everyoneLed) {
                     h.assertTrue(now < start + 600, "The captain did not lead its members: captain at "
                             + captain.blockPosition() + " (from " + BlockPos.containing(origin) + ") toward " + target
                             + ", running " + runningGoals(captain) + ", members led "
-                            + patrol.stream().filter(Pillager::hasPatrolTarget).count());
+                            + patrol.stream().filter(Raider::hasPatrolTarget).count());
                     return;
                 }
                 led[0] = now - start;
-                for (Pillager pillager : patrol) {
-                    h.assertTrue(pillager.isAlive() && patrolling(pillager), "A patrol member stopped patrolling");
-                    h.assertTrue(pillager.getCurrentRaid() == null, "A patrol member joined a raid");
-                    Villager person = GuardProxy.proxyOf(pillager);
+                for (net.minecraft.world.entity.monster.AbstractIllager member : patrol) {
+                    h.assertTrue(member.isAlive() && patrolling(member), "A patrol member stopped patrolling");
+                    h.assertTrue(member.getCurrentRaid() == null, "A patrol member joined a raid");
+                    Villager person = GuardProxy.proxyOf(member);
                     if (bridged) {
                         h.assertTrue(person != null && person.isInvisible() && person.isInvulnerable(),
                                 "A patrol member has no hidden person");
                     } else {
-                        h.assertTrue(person == null && GuardIdentityStore.record(pillager) == null,
+                        h.assertTrue(person == null && GuardIdentityStore.record(member) == null,
                                 "The control patrol was bridged");
                     }
                 }
@@ -1337,7 +1346,13 @@ public final class VanillaWorldGameTests {
         // are MCA's villages in it, each keeping on its roll the residents whose bodies an earlier run removed:
         // the house makes a village of its own, as on fresh land, and leaves none behind.
         clearVillages(manager, inside);
-        CLEANUP.add(() -> clearVillages(manager, inside));
+        CLEANUP.add(() -> {
+            clearVillages(manager, inside);
+            for (BlockPos poi : List.of(h.absolutePos(new BlockPos(5, 1, 6)), h.absolutePos(new BlockPos(5, 1, 7)))) {
+                level.getPoiManager().remove(poi);
+                level.setBlock(poi, Blocks.AIR.defaultBlockState(), 3);
+            }
+        });
         // A house: stone walls and roof around a 3 x 3 room, a door, and a bed inside.
         for (int x = 4; x <= 8; x++) {
             for (int z = 4; z <= 8; z++) {
@@ -1513,6 +1528,11 @@ public final class VanillaWorldGameTests {
         CLEANUP.add(() -> {
             if (!person.isRemoved()) {
                 person.discard();
+            }
+            for (BlockPos poi : List.of(h.absolutePos(new BlockPos(2, 1, 10)),
+                    h.absolutePos(new BlockPos(5, 1, 12)), h.absolutePos(new BlockPos(5, 1, 13)))) {
+                level.getPoiManager().remove(poi);
+                level.setBlock(poi, Blocks.AIR.defaultBlockState(), 3);
             }
         });
         McaMobCompat.debug("Resident {} settled for the life test", residentId);

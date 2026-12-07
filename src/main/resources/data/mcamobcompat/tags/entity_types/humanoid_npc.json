@@ -4,6 +4,10 @@
     "minecraft:villager",
     "minecraft:wandering_trader",
     {
+      "id": "vinery:wandering_winemaker",
+      "required": false
+    },
+    {
       "id": "mca:male_villager",
       "required": false
     },
@@ -105,6 +109,22 @@
     },
     {
       "id": "workers:storekeeper",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:priest",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:apothecarist",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:pyromancer",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:cryomancer",
       "required": false
     }
   ]

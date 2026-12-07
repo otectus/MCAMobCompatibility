@@ -271,6 +271,19 @@ public final class CharacterTransport {
         return entity instanceof Villager proxy && !proxy.level().isClientSide && carriedEntry(proxy) != null;
     }
 
+    /** Server side: whether {@code actor} or {@code proxy} is currently held in Carry On transport or by a carrier. */
+    public static boolean isCarried(MinecraftServer server, UUID actor, UUID proxy) {
+        if (server == null) {
+            return false;
+        }
+        GuardIdentityData data = GuardIdentityStore.get(server);
+        if ((actor != null && data.pendingOperation(OperationKind.TRANSPORT, actor) != null)
+                || (proxy != null && data.pendingOperation(OperationKind.TRANSPORT, proxy) != null)) {
+            return true;
+        }
+        return actor != null && ModIntegrations.carryOn().isPresent() && findCarrier(server, actor) != null;
+    }
+
     /** Releases every temporary chunk ticket held by this transport helper. Called on server stop. */
     public static void clear(MinecraftServer server) {
         if (server != null) {

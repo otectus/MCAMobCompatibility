@@ -166,7 +166,12 @@ public final class MobCompatibilityAPI {
         }
     }
 
-    /** Whether this is a hostile character's body or person (a bridged Pillager or Witch). Server side. */
+    /**
+     * Whether this is a hostile character's body or person (a bridged Pillager, Witch or Illager). Server side.
+     * A hostile character's hidden person also carries the scoreboard tag {@code mcamobcompat_hostile}, which an
+     * add-on that does not depend on this mod can read from the entity itself: an MCA villager with that tag is
+     * a raider's person, never a villager to greet or chat with.
+     */
     public static boolean isHostileCharacter(Entity actorOrIdentity) {
         return characterInfo(actorOrIdentity).map(info -> info.standing() == CharacterInfo.Standing.HOSTILE).orElse(false);
     }

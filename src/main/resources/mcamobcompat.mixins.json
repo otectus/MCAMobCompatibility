@@ -9,9 +9,12 @@
     "McaCommandHook",
     "McaDialogueHook",
     "McaEditorSaveHook",
+    "McaProxyHurtHook",
+    "McaTraderConstraintHook",
     "RecruitsConversionHook"
   ],
   "client": [
+    "EntityRenderHook",
     "McaModelAnimationHook"
   ],
   "injectors": {

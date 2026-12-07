@@ -8,7 +8,7 @@ This mod registers **no** blocks, items, or entities. It is a classification/com
 teaches MCA Reborn to recognise modded animals, mounts, livestock and guards, and makes Guard
 Villagers' guards, Villager Recruits' recruits, Villager Workers' workers and vanilla Pillagers, Witches and
 Wandering Traders (0.3.1, built in) and Illagers (0.3.2, built in) MCA characters: the native NPC is the body (the *actor*), a real hidden MCA villager is the person (the *identity*).
-Design and contracts: `docs/NATIVE_CHARACTER_COMPATIBILITY.md`.
+Documentation: `docs/README.md`, `docs/COMPATIBILITY.md`, and `docs/PACK_AUTHORS.md`.
 
 ## Quick Reference
 - **Mod ID**: `mcamobcompat`
@@ -67,7 +67,9 @@ and `pack.mcmeta`. Never hard-code one elsewhere, this file included.
 .hook.mixin     the optional hooks: McaEditorSaveHook, McaCommandHook, McaDialogueHook (dialogue requests, and MCA's
                 answer list: mca.dialogue_answers), RecruitsConversionHook, McaModelAnimationHook (client only:
                 MCA's villager models under combat animations), McaCombatTaskHook (MCA 7.7.1+'s melee task to
-                Better Mob Combat)
+                Better Mob Combat), McaProxyHurtHook (0.3.4: MCA's villager hurt, so a hidden person takes only
+                this mod's relay before MCA reacts), McaTraderConstraintHook (0.3.5: MCA's constraint matching, so
+                the person of an actor with a shop shows MCA's Trade button: mca.trader_constraint)
 .event          Forge-bus handlers: reload, conversion guard and recruit, village defence (GuardDefenseHandler) and
                 GuardAlerts (each adapter's defenders, by its own VillageDefender), chore safety,
                 GuardBridgeHandler (the interaction router), GuardProxyHandler (proxy lifecycle and redirects),
@@ -117,7 +119,8 @@ mod (`CharacterGameTests` is in the core namespace).
   with a weapon recruits an MCA villager instead of blocking the conversion), `guardRecruitmentMode`
   (`NATIVE_GUARD`: enlist as a real guard, the default; `MCA_PROFESSION`: the 0.2 profession in place),
   `guardAppearance`, `guardShowNameTag`, `followAddonTargets` (an attack target an addon set on the
-  hidden proxy is pushed up to the guard; how MCA: Crime's pursuit reaches a bridged guard).
+  hidden proxy is pushed up to the guard; how MCA: Crime's pursuit reaches a bridged guard), and from 0.3.4
+  `guardFollowWithoutHero` (a following guard is walked to its player even without Hero of the Village).
   `[recruits]`: `mcaCharacters`, `mcaInteraction`, `appearance`, `villagerConversion`,
   `lawEnforcement`, and from 0.3.1 `followAddonTargets`, `protectMcaVillagers`, `retaliateAgainstPlayers`,
   `helpRange`, `maxAlerted`, `preventFriendlyFire`, `showNameTag`. `[workers]`: `mcaCharacters`,
@@ -125,7 +128,8 @@ mod (`CharacterGameTests` is in the core namespace).
   `enabled`, `appearance`. `[witches]`: `enabled`, `appearance`, `includeSpecialMobs`. `[illagers]` (0.3.2):
   `enabled`, `appearance`, `vindicators`, `evokers`, `illusioners`, `illagerInvasion`, `savageAndRavage`,
   `itTakesAPillage`, `friendsAndFoes`, `enchantWithMob`, `illageAndSpillage`, `otherModdedIllagers`,
-  `autoDetectModdedIllagers`. `[wandering_traders]`:
+  `autoDetectModdedIllagers`, and from 0.3.4 `archetypeOutfits` (each kind of Illager dressed for its kind:
+  `integration/vanilla/IllagerOutfit`). `[wandering_traders]`:
   `enabled`, `appearance`, `allowSettlement`. `[characters]`:
   `editorPermission`, `editorAdminPermissionLevel`, `editorSessionMinutes`, `playerEnlistment`,
   `playerCivilianReturn`, `forwardMcaCommands`, `socialPause`, `roleOutfits`, `roleDialogue`.
@@ -176,7 +180,9 @@ mod (`CharacterGameTests` is in the core namespace).
   projection, its reassertion, the way home) goes through `McaBinding.keepingClothes`; only a new person
   is dressed by MCA for its role. The link is
   persistent-data on both sides — `mcamobcompat:proxy` on the guard, `mcamobcompat:guard` on the
-  proxy — plus a scoreboard tag `mcamobcompat_proxy` on every proxy for operator selectors. Proxies
+  proxy — plus a scoreboard tag `mcamobcompat_proxy` on every proxy for operator selectors, and
+  `mcamobcompat_hostile` on a hostile character's person (0.3.4), which MCA: Conversations reads (from 1.8.5)
+  to keep a raider's person out of its greetings and chat. Proxies
   are created only through `GuardProxy.create`, from the guard's own tick (with a grace period),
   never on `EntityJoinLevelEvent`, to avoid spawning a duplicate on chunk load. Creation goes
   through `ForgeEventFactory.onFinalizeSpawn` and is rolled back, family-tree node included, if
@@ -221,9 +227,10 @@ mod (`CharacterGameTests` is in the core namespace).
 - **Never import a class from MCA or an optional mod.** Detect with `ModList.get().isLoaded(...)`
   during `FMLCommonSetupEvent.enqueueWork`; refer to their content by registry-id string or `TagKey`.
   `checkJarContents` and `NoOptionalModStaticLinkTest` fail the build if this rule is broken.
-  **Exception:** twelve classes may name a foreign root as dot-form string literals, for reflection or as
+  **Exception:** fourteen classes may name a foreign root as dot-form string literals, for reflection or as
   a Mixin target, each for its own roots only: `mca/McaBinding` and `hook/mixin/` `McaEditorSaveHook`,
-  `McaCommandHook`, `McaDialogueHook`, `McaModelAnimationHook` and `McaCombatTaskHook` (MCA's three roots);
+  `McaCommandHook`, `McaDialogueHook`, `McaModelAnimationHook`, `McaCombatTaskHook`, `McaProxyHurtHook` and
+  `McaTraderConstraintHook` (MCA's three roots);
   `integration/recruits/RecruitsBinding` and `hook/mixin/RecruitsConversionHook` (`com.talhanation.recruits`);
   `integration/workers/WorkersBinding` (`com.talhanation.workers`); `client/TownsteadRenderBridge`
   (`com.aetherianartificer.townstead`); `client/AnimationBridge` (`bmc_re.better_mob_combat`, `dev.kosmx.playerAnim`);
@@ -235,7 +242,17 @@ mod (`CharacterGameTests` is in the core namespace).
   `ModIntegrations` and reaches guard-only state through `GuardReflection` by method name. Icy's
   Better Horses is reached the same way, through `IcyReflection` and its own `bh_*` member names.
   Villager Recruits and Workers are reached through `RecruitsBinding` and `WorkersBinding` by their own
-  member names, and Recruits' events are listened to by the class the binding resolves. Alex's Mobs
+  member names, and Recruits' events are listened to by the class the binding resolves. Realm RPG: Sea
+  Dwellers (`integration/seadwellers`: `SeaDwellersAdapter`, `SeaDwellerRole`, `SeaDwellersReflection`,
+  `SeaDwellersModule`, `SeaDwellersEventHandler`, client `AquaticRenderLayer` / `AquaticRenderSetup`,
+  tested under `-PwithSeaDwellers` / `mcamobcompat_seadwellers`) is optional under `[modules] seaDwellers`
+  and `[sea_dwellers]` (including `useAquaticMcaAppearance`, default `false`), reads `DATA_variant` /
+  `DATA_barter` by unobfuscated field name with zero Sea Dwellers or GeckoLib imports, and blocks Heart of the
+  Sea conversion of MCA villagers. [Let's Do] Vinery (`integration/vinery`: `VineryModule`, plus
+  `WanderingTraderAdapter` visitor bridging for `vinery:wandering_winemaker` and caravan `vinery:mule` release,
+  tested under `-PwithVinery` / `mcamobcompat_vinery` and `-PvineryRestartPhase=save|verify|stageLegacy|verifyLegacy`)
+  is optional under `[modules] vinery` and `[wandering_traders] includeVinery` with zero Vinery or Architectury
+  imports. Alex's Mobs
   needs no reflection at all.
 
 ## Parity with the NeoForge build
@@ -280,8 +297,10 @@ the verified companion tuple per release is kept once, in `MCAReputation/docs/FA
 - **This mod names no sibling type at all.** It meets the family through the hidden `mca:guard` proxy
   (MCA: Crime and MCA: Reputation see an ordinary MCA guard), mirrors Crime's `mcacrime:restrained` and
   `mcacrime:sand_blinded` effects onto the visible guard by registry id (`bridge/ProxyEffects.MIRRORED`,
-  a contract recorded in `FAMILY_COMPATIBILITY.md` and pinned by `ProxyEffectsContractTest`), and gives
-  the proxy the guard's home village so both ledgers name one community. The siblings vendor each
+  a contract recorded in `FAMILY_COMPATIBILITY.md` and pinned by `ProxyEffectsContractTest`), marks a
+  hostile character's person with the scoreboard tag `mcamobcompat_hostile`, which MCA: Conversations reads by
+  name (rule 8 of `FAMILY_COMPATIBILITY.md`, pinned by `HostileTagContractTest`), and gives the proxy the
+  guard's home village so both ledgers name one community. The siblings vendor each
   other's API jars; there is nothing here for them to vendor.
 - **One MCA probe fleet** in every `gradle.properties`: `7.6.20`, `7.6.26`, `7.7.0-beta.2`,
   `7.7.1-alpha.2`, `7.7.1-beta.1`, `7.7.1-beta.2` (all `+1.20.1`), replayed against `mca/McaBinding` by

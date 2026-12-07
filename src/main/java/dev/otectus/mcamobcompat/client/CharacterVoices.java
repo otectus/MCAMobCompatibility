@@ -34,7 +34,8 @@ public final class CharacterVoices {
         PILLAGER,
         WITCH,
         ILLAGER,
-        MODDED_ILLAGER
+        MODDED_ILLAGER,
+        SEA_DWELLER
     }
 
     public enum VoiceCategory {
@@ -44,7 +45,9 @@ public final class CharacterVoices {
         WANDERING_TRADERS,
         PILLAGERS,
         WITCHES,
-        ILLAGERS
+        ILLAGERS,
+        IRONS_WIZARDS,
+        SEA_DWELLERS
     }
 
     public record Classification(SoundKind kind, SoundFamily family, String namespace, String entityHint) {
@@ -106,7 +109,12 @@ public final class CharacterVoices {
             entry("minecraft", "entity.illusioner.ambient", SoundKind.AMBIENT, SoundFamily.ILLAGER, "illusioner"),
             entry("minecraft", "entity.illusioner.hurt", SoundKind.HURT, SoundFamily.ILLAGER, "illusioner"),
             entry("minecraft", "entity.illusioner.death", SoundKind.DEATH, SoundFamily.ILLAGER, "illusioner"),
-            entry("minecraft", "entity.illusioner.celebrate", SoundKind.CELEBRATE, SoundFamily.ILLAGER, "illusioner")
+            entry("minecraft", "entity.illusioner.celebrate", SoundKind.CELEBRATE, SoundFamily.ILLAGER, "illusioner"),
+            // Sea Dwellers Mermorphs (ambient/hurt/death use vanilla squid, glow squid & guardian sounds)
+            entry("minecraft", "entity.squid.ambient", SoundKind.AMBIENT, SoundFamily.SEA_DWELLER, "squid"),
+            entry("minecraft", "entity.glow_squid.ambient", SoundKind.AMBIENT, SoundFamily.SEA_DWELLER, "glow_squid"),
+            entry("minecraft", "entity.guardian.hurt", SoundKind.HURT, SoundFamily.SEA_DWELLER, "guardian"),
+            entry("minecraft", "entity.guardian.death", SoundKind.DEATH, SoundFamily.SEA_DWELLER, "guardian")
     );
 
     private CharacterVoices() {
@@ -166,11 +174,13 @@ public final class CharacterVoices {
             case "recruits" -> VoiceCategory.RECRUITS;
             case "workers" -> VoiceCategory.WORKERS;
             case "wandering_traders" -> VoiceCategory.WANDERING_TRADERS;
+            case "irons_wizards" -> VoiceCategory.IRONS_WIZARDS;
             case "pillagers" -> VoiceCategory.PILLAGERS;
             case "witches" -> VoiceCategory.WITCHES;
             case "vindicators", "evokers", "illusioners", "illager_invasion", "savage_and_ravage",
                     "it_takes_a_pillage", "friends_and_foes", "enchant_with_mob", "illage_and_spillage",
-                    "other_illagers" -> VoiceCategory.ILLAGERS;
+                    "irons_spellbooks", "irons_artifice", "other_illagers" -> VoiceCategory.ILLAGERS;
+            case "sea_dwellers" -> VoiceCategory.SEA_DWELLERS;
             default -> null;
         };
     }
@@ -187,9 +197,15 @@ public final class CharacterVoices {
             case GUARD -> actorCategory == VoiceCategory.GUARD_VILLAGERS;
             case VILLAGER -> actorCategory == VoiceCategory.GUARD_VILLAGERS
                     || actorCategory == VoiceCategory.RECRUITS
-                    || actorCategory == VoiceCategory.WORKERS;
-            case GENERIC -> actorCategory == VoiceCategory.RECRUITS || actorCategory == VoiceCategory.WORKERS;
-            case WANDERING_TRADER -> actorCategory == VoiceCategory.WANDERING_TRADERS;
+                    || actorCategory == VoiceCategory.WORKERS
+                    || actorCategory == VoiceCategory.IRONS_WIZARDS
+                    || (actorCategory == VoiceCategory.ILLAGERS && actorEntityId != null
+                    && ModIds.IRONS_SPELLBOOKS.equals(actorEntityId.getNamespace()));
+            case GENERIC -> actorCategory == VoiceCategory.RECRUITS
+                    || actorCategory == VoiceCategory.WORKERS
+                    || actorCategory == VoiceCategory.IRONS_WIZARDS;
+            case WANDERING_TRADER -> actorCategory == VoiceCategory.WANDERING_TRADERS
+                    || actorCategory == VoiceCategory.IRONS_WIZARDS;
             case PILLAGER -> actorCategory == VoiceCategory.PILLAGERS
                     || (actorCategory == VoiceCategory.ILLAGERS && actorEntityId != null
                     && !"minecraft".equals(actorEntityId.getNamespace()));
@@ -198,9 +214,11 @@ public final class CharacterVoices {
                     && (actorEntityId == null
                     || (!"minecraft".equals(actorEntityId.getNamespace())
                     || actorEntityId.getPath().equals(sound.entityHint())));
-            case MODDED_ILLAGER -> actorCategory == VoiceCategory.ILLAGERS
+            case MODDED_ILLAGER -> (actorCategory == VoiceCategory.ILLAGERS
+                    || actorCategory == VoiceCategory.IRONS_WIZARDS)
                     && actorEntityId != null
                     && actorEntityId.getNamespace().equals(sound.namespace());
+            case SEA_DWELLER -> actorCategory == VoiceCategory.SEA_DWELLERS;
         };
     }
 
@@ -217,6 +235,8 @@ public final class CharacterVoices {
             case PILLAGERS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.pillagersVoices, true);
             case WITCHES -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.witchesVoices, true);
             case ILLAGERS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.illagersVoices, true);
+            case IRONS_WIZARDS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.ironsWizardsVoices, true);
+            case SEA_DWELLERS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.seaDwellersVoices, true);
         };
     }
 

@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
 
 import java.util.Locale;
 import java.util.Map;
@@ -82,6 +83,9 @@ public final class CharacterCommandRouter {
     /** Actors held still while a player talks to them. */
     private static final Map<UUID, Pause> PAUSES = new ConcurrentHashMap<>();
 
+    /** The native order MCA last would not take on each actor's person, by actor UUID: not offered again until it changes. */
+    private static final Map<UUID, String> MCA_REFUSED = new ConcurrentHashMap<>();
+
     private static final AtomicLong SEQUENCE = new AtomicLong();
 
     private record Pause(UUID player, long until) {
@@ -142,6 +146,10 @@ public final class CharacterCommandRouter {
             Hooks.called(Hooks.MCA_COMMAND);
             return CharacterActions.onCommand(deciding, owner, identity, player, command, McaAction.of(McaAction.Kind.NATIVE_TRADE));
         }
+        if (GO_HOME.equals(command.trim().toLowerCase(Locale.ROOT))) {
+            Hooks.called(Hooks.MCA_COMMAND);
+            return goHome(identity, player);
+        }
         CharacterCommand order = movementOrder(command);
         if (order == null) {
             return null;
@@ -168,6 +176,40 @@ public final class CharacterCommandRouter {
         }
         tell(player, result.reasonKey(), actor == null ? identity : actor);
         return Boolean.TRUE;
+    }
+
+    /** MCA's Go Home command, from its Locations page. */
+    private static final String GO_HOME = "gohome";
+
+    /**
+     * MCA's Go Home for a bridged character's person. MCA sets its own order to Move and gives the villager a walk
+     * target home, which a person without AI never walks; before 0.3.4 MCA said the villager was on its way and
+     * nothing moved. An actor whose adapter walks paths MCA lays (a Guard Villagers guard) is released to Move
+     * through the native mod first, then MCA runs and its walk home is replayed onto the actor
+     * ({@code GuardProxySync}); any other actor goes where its own mod sends it, so the command is refused with the
+     * reason rather than answered with a walk nobody takes.
+     */
+    private static Boolean goHome(Villager identity, ServerPlayer player) {
+        if (!ConfigAccess.bool(McaMobCompatConfig.SERVER.forwardMcaCommands, true)) {
+            return null;
+        }
+        Mob actor = GuardProxy.guardOf(identity);
+        NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.bridging(actor);
+        if (adapter == null || !adapter.relaysNavigation()) {
+            tell(player, "message.mcamobcompat.command.native_orders", actor == null ? identity : actor);
+            return Boolean.TRUE;
+        }
+        CharacterCommand.Result result = evaluate(actor, identity, player, CharacterCommand.MOVE);
+        if (result == null) {
+            return Boolean.TRUE;
+        }
+        if (!result.applied()) {
+            tell(player, result.reasonKey(), actor);
+            return Boolean.TRUE;
+        }
+        remember(actor, identity, intent(CharacterCommand.MOVE, null));
+        identity.getPersistentData().remove(KEY_FOLLOW_TARGET);
+        return null;
     }
 
     /**
@@ -207,15 +249,31 @@ public final class CharacterCommandRouter {
         return result;
     }
 
-    // ------------------------------------------------------------------------- the heartbeat fallback
+    // ----------------------------------------------------------------- the heartbeat: one order, two screens
 
     /**
-     * The fallback for an MCA build without the command hook: applies a change of MCA's movement state
-     * through the adapter, with only the sender MCA itself recorded. With the hook armed this does nothing:
-     * every order was already evaluated at MCA's command boundary.
+     * Keeps MCA's order on the person and the native order on the actor one order, once a second and whenever a
+     * player opens MCA's screen on the actor. Whichever side changed since the order last agreed wins, as names and
+     * targets do; the actor wins a tie, because it is the one a player can see.
+     *
+     * <ul>
+     *   <li><b>The native side changed</b> -- the native mod's own screen, whistle or command gave an order, or its
+     *       own rules dropped one -- and MCA's state is set to match, with the player followed as MCA's own Follow
+     *       records it. MCA's screen offers Follow, Stay and Move from that state, so before 0.3.4 a guard told to
+     *       follow through Guard Villagers' screen, or a person enlisted while following someone, showed no Follow
+     *       button at all on MCA's screen.</li>
+     *   <li><b>MCA's side changed</b> without the command hook seeing it -- an MCA build the hook did not land on,
+     *       or MCA itself (its Go Home, its chat commands) -- and the change is applied through the adapter, with
+     *       only what MCA itself attributes: Follow carries the player in MCA's own follow memory, set by MCA from
+     *       the sender; Stay and Move carry nobody, so they are applied only by adapters whose native rules need no
+     *       owner (Guard Villagers' guards) and refused, with MCA's state put back, elsewhere. A Follow whose player
+     *       is offline is consumed without an order: the native mod's own policy for an absent leader stands.</li>
+     * </ul>
+     * Tracking starts when the association is created ({@link #rebind}), so an order given before the first
+     * heartbeat is not mistaken for the baseline.
      */
-    public static void mirrorMoveState(Mob actor, Villager identity, NativeCharacterAdapter adapter) {
-        if (adapter == null || authenticatedOrders()
+    public static void reconcileMovement(Mob actor, Villager identity, NativeCharacterAdapter adapter) {
+        if (adapter == null || actor == null || identity == null
                 || !ConfigAccess.bool(McaMobCompatConfig.SERVER.forwardMcaCommands, true)) {
             return;
         }
@@ -242,10 +300,77 @@ public final class CharacterCommandRouter {
             applied = data.contains(KEY_APPLIED_MOVE) ? data.getString(KEY_APPLIED_MOVE) : intent;
             remember(actor, identity, applied);
         }
-        if (intent.equals(applied)) {
+        CharacterCommand.Movement nativeOrder = adapter.nativeMovement(actor).orElse(null);
+        String nativeIntent = nativeOrder == null ? null : intent(nativeOrder.command(), nativeOrder.leader());
+        switch (MovementStep.of(intent.equals(applied), nativeIntent == null || nativeIntent.equals(applied),
+                nativeIntent != null && nativeIntent.equals(intent))) {
+            case AGREE -> {
+            }
+            case SETTLED -> remember(actor, identity, intent);
+            case TO_MCA -> showOnMca(actor, identity, nativeOrder, nativeIntent);
+            case TO_NATIVE -> applyToNative(actor, identity, adapter, order(movement), followTarget, applied, intent);
+        }
+    }
+
+    /** One look of the heartbeat: which way the order goes. */
+    enum MovementStep {
+        /** Nothing changed on either side. */
+        AGREE,
+        /** Both sides changed to the same order: recorded, nothing to carry. */
+        SETTLED,
+        /** The native side changed (alone, or with MCA's, and wins the tie): MCA is set to it. */
+        TO_MCA,
+        /** MCA's side changed alone: the order is carried out through the adapter. */
+        TO_NATIVE;
+
+        /**
+         * The pure decision of {@link #reconcileMovement}, pinned by {@code MovementReconcileTest}: {@code mcaSame}
+         * and {@code nativeSame} say whether each side still holds the order last agreed (an unreadable native side
+         * counts as unchanged), {@code agree} whether the two sides hold the same order now.
+         */
+        static MovementStep of(boolean mcaSame, boolean nativeSame, boolean agree) {
+            if (mcaSame && nativeSame) {
+                return AGREE;
+            }
+            if (agree) {
+                return SETTLED;
+            }
+            return nativeSame ? TO_NATIVE : TO_MCA;
+        }
+    }
+
+    /**
+     * Sets MCA's order on the person to the native one, with the player followed, and records it as agreed -- only
+     * once MCA really holds it. A Follow whose player is not in the actor's level is not written (MCA records a
+     * Follow by its player, and drops one that names nobody); an order MCA would not take is not tried again until
+     * the native order changes. Either way MCA's own state stays as it was and is not mistaken for a new order.
+     */
+    private static void showOnMca(Mob actor, Villager identity, CharacterCommand.Movement order, String intent) {
+        if (intent.equals(MCA_REFUSED.get(actor.getUUID()))) {
             return;
         }
-        CharacterCommand command = order(movement);
+        UUID leader = order.command() == CharacterCommand.FOLLOW ? order.leader() : null;
+        Player player = leader == null ? null : actor.level().getPlayerByUUID(leader);
+        if (order.command() == CharacterCommand.FOLLOW && player == null) {
+            return;
+        }
+        boolean set = McaBinding.setMoveState(identity, order.command().name(), player);
+        if (!set || !order.command().name().equals(McaBinding.moveState(identity).orElse(null))) {
+            MCA_REFUSED.put(actor.getUUID(), intent);
+            return;
+        }
+        MCA_REFUSED.remove(actor.getUUID());
+        if (leader != null) {
+            identity.getPersistentData().putUUID(KEY_FOLLOW_TARGET, leader);
+        } else {
+            identity.getPersistentData().remove(KEY_FOLLOW_TARGET);
+        }
+        remember(actor, identity, intent);
+    }
+
+    /** Carries a change of MCA's order out through the adapter, with only the sender MCA itself recorded. */
+    private static void applyToNative(Mob actor, Villager identity, NativeCharacterAdapter adapter,
+                                      CharacterCommand command, UUID followTarget, String applied, String intent) {
         if (command == CharacterCommand.FOLLOW) {
             if (followTarget != null) {
                 identity.getPersistentData().putUUID(KEY_FOLLOW_TARGET, followTarget);
@@ -340,6 +465,7 @@ public final class CharacterCommandRouter {
         if (actor != null) {
             LAST_MOVE.remove(actor);
             LAST_ORDER.remove(actor);
+            MCA_REFUSED.remove(actor);
         }
     }
 
@@ -403,6 +529,7 @@ public final class CharacterCommandRouter {
             LAST_ORDER.remove(id);
             LAST_MOVE.remove(id);
             PAUSES.remove(id);
+            MCA_REFUSED.remove(id);
         }
     }
 
@@ -410,5 +537,6 @@ public final class CharacterCommandRouter {
         LAST_ORDER.clear();
         LAST_MOVE.clear();
         PAUSES.clear();
+        MCA_REFUSED.clear();
     }
 }

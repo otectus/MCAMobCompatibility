@@ -4,15 +4,26 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -63,6 +74,14 @@ public final class ClientProxyPairs {
         ProxyPairs.storePolicy(policy);
     }
 
+    /** Queries optional client item extensions (e.g. modded firearm poses) without naming mod classes. */
+    public static HumanoidModel.ArmPose customItemArmPose(LivingEntity actor, InteractionHand hand, ItemStack stack) {
+        if (actor == null || hand == null || stack == null || stack.isEmpty()) {
+            return null;
+        }
+        return IClientItemExtensions.of(stack).getArmPose(actor, hand, stack);
+    }
+
     @SubscribeEvent
     public static void onClientTick(LivingEvent.LivingTickEvent event) {
         if (event.getEntity().level().isClientSide && event.getEntity() instanceof Villager villager
@@ -71,11 +90,74 @@ public final class ClientProxyPairs {
         }
     }
 
-    /** Ages the render views once a second, so the cache cannot outgrow what is on screen. */
-    @SubscribeEvent
+    /** Redirects crosshair targeting away from any hidden proxy before other mods inspect it. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onTick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && Minecraft.getInstance().level != null) {
-            CharacterRenderViews.tick(Minecraft.getInstance().level);
+        Minecraft mc = Minecraft.getInstance();
+        normalizeCrosshairTarget(mc);
+        if (event.phase == TickEvent.Phase.END && mc.level != null) {
+            CharacterRenderViews.tick(mc.level);
+        }
+    }
+
+    /** Handles Townstead's talk key against a bridged mob after crosshair normalization and before Townstead's own listener. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onTickTalkKey(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen == null && mc.level != null && mc.crosshairPickEntity instanceof Mob actor) {
+            Villager identity = ProxyPairs.clientIdentityOf(actor);
+            if (identity != null || ProxyPairs.clientPairOfActor(actor) != null) {
+                Screen screen = TownsteadRenderBridge.handleTalkKeyOnBridgedActor(actor, identity);
+                if (screen != null) {
+                    mc.setScreen(screen);
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.hitResult instanceof EntityHitResult ehr
+                && ehr.getEntity() instanceof Villager villager
+                && (GuardProxy.isProxy(villager) || ProxyPairs.isClientProxy(villager))) {
+            normalizeCrosshairTarget(mc);
+            if (!(mc.hitResult instanceof EntityHitResult next) || next.getEntity() == villager) {
+                event.setCanceled(true);
+                event.setSwingHand(false);
+            }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onScreenOpening(ScreenEvent.Opening event) {
+        if (TownsteadRenderBridge.shouldCancelDialogueScreen(event.getNewScreen(), Minecraft.getInstance().level)) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static void normalizeCrosshairTarget(Minecraft mc) {
+        if (mc == null || mc.level == null || mc.player == null) {
+            return;
+        }
+        if (mc.hitResult instanceof EntityHitResult ehr
+                && ehr.getEntity() instanceof Villager villager
+                && (GuardProxy.isProxy(villager) || ProxyPairs.isClientProxy(villager))) {
+            Mob actor = ProxyPairs.clientGuardOf(villager);
+            if (actor == null) {
+                actor = GuardProxy.nearbyGuardOf(villager);
+            }
+            if (actor != null && actor.isAlive() && !actor.isRemoved()) {
+                mc.hitResult = new EntityHitResult(actor, ehr.getLocation());
+                mc.crosshairPickEntity = actor;
+            } else {
+                mc.crosshairPickEntity = null;
+                double range = mc.gameMode != null ? mc.gameMode.getPickRange() : 4.5D;
+                mc.hitResult = mc.player.pick(range, 1.0F, false);
+            }
         }
     }
 

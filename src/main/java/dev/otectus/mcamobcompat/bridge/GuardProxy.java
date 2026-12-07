@@ -76,6 +76,25 @@ public final class GuardProxy {
     /** Scoreboard tag on every proxy, so an operator can find and remove them with a selector. */
     public static final String TAG_PROXY = McaMobCompat.MOD_ID + "_proxy";
 
+    /**
+     * Scoreboard tag on the hidden person of a hostile character -- a Pillager's, a Witch's, an Illager's -- for
+     * as long as its actor's role is hostile. The one mark a sibling add-on can read without naming this mod: an
+     * MCA villager carrying it is a raider's person, never a villager to greet, chat with or console, whatever
+     * MCA's own class says. Server side, like every scoreboard tag.
+     */
+    public static final String TAG_HOSTILE = McaMobCompat.MOD_ID + "_hostile";
+
+    /** Puts {@link #TAG_HOSTILE} on a person whose actor's role is hostile, and takes it off any other. */
+    public static void markHostile(Villager person, boolean hostile) {
+        if (hostile != person.getTags().contains(TAG_HOSTILE)) {
+            if (hostile) {
+                person.addTag(TAG_HOSTILE);
+            } else {
+                person.removeTag(TAG_HOSTILE);
+            }
+        }
+    }
+
     /** MCA's guard profession, by id: the profession is what makes addons treat the proxy as one. */
     public static final ResourceLocation GUARD_PROFESSION = McaMobCompat.location(ModIds.MCA, "guard");
 
@@ -266,8 +285,21 @@ public final class GuardProxy {
         return create(level, guard, false);
     }
 
+    /**
+     * True only when {@code entity} is alive, not removed, currently living in {@code level}, and
+     * registered in {@code level}'s entity lookup. A spawn denied in {@code EntityJoinLevelEvent}
+     * stays alive and unremoved with {@code entity.level() == level} even though the level never
+     * accepted it, so {@code level.getEntity(uuid) == entity} is the authoritative acceptance check.
+     */
+    public static boolean isPresentInLevel(ServerLevel level, Entity entity) {
+        return level != null && entity != null
+                && entity.level() == level
+                && entity.isAlive() && !entity.isRemoved()
+                && level.getEntity(entity.getUUID()) == entity;
+    }
+
     private static Villager create(ServerLevel level, Mob guard, boolean enforceGrace) {
-        if (level == null || guard == null || guard.level() != level || !guard.isAlive()
+        if (!isPresentInLevel(level, guard)
                 || guard.getPersistentData().getBoolean(EnlistContext.KEY_ENLISTING)) {
             return null;
         }
@@ -279,6 +311,10 @@ public final class GuardProxy {
         }
         Villager existing = proxyOf(guard);
         if (existing != null) {
+            GuardIdentityData.Entry recorded = data.find(guard.getUUID());
+            if (recorded != null && recorded.lastDimension().isEmpty()) {
+                data.noteLocation(recorded, level.dimension().location().toString(), guard.blockPosition().asLong());
+            }
             return existing;
         }
         if (enforceGrace && guard.tickCount < CREATE_GRACE_TICKS) {
@@ -365,6 +401,7 @@ public final class GuardProxy {
             // Before it is ever in the world: an isolated person is never anybody's target, and one that is
             // not a resident is temporary to MCA, whose residency would otherwise give it a village.
             isolate(proxy, adapter);
+            markHostile(proxy, adapter != null && adapter.hostileRole());
             if (adapter != null && !adapter.residency(guard).seeksHome()) {
                 McaBinding.markVisitor(proxy, true);
             }
@@ -399,9 +436,9 @@ public final class GuardProxy {
         // its villager and the family-tree node MCA made for it. The seed is marked, the actor keyed and the
         // pair published only after the commit.
         GuardIdentityData.Entry current = data.find(guard.getUUID());
-        boolean accepted = current == entry && guard.isAlive() && !guard.isRemoved() && proxy.isAlive()
-                && !proxy.isRemoved() && proxy.level() == level && !data.isReadOnly()
-                && !data.blocksPairing(guard.getUUID())
+        boolean accepted = current == entry && isPresentInLevel(level, guard) && isPresentInLevel(level, proxy)
+                && !entry.state().isTerminal()
+                && !data.isReadOnly() && !data.blocksPairing(guard.getUUID())
                 && GuardIdentityStore.linkIfAbsent(level.getServer(), guard.getUUID(), proxy.getUUID());
         if (!accepted) {
             McaBinding.rollbackSpawn(proxy);
@@ -415,6 +452,7 @@ public final class GuardProxy {
             return null;
         }
         data.markSeeded(entry);
+        data.noteLocation(entry, level.dimension().location().toString(), guard.blockPosition().asLong());
         guard.getPersistentData().putUUID(KEY_PROXY, proxy.getUUID());
         CharacterCommandRouter.rebind(proxy);
         // A resident's home village, the way MCA gives any villager one, so a deed against this guard has
@@ -514,7 +552,16 @@ public final class GuardProxy {
         if (!proxy.getDeltaMovement().equals(Vec3.ZERO)) {
             proxy.setDeltaMovement(Vec3.ZERO);
         }
-        if (proxy.getBbWidth() > PROXY_WIDTH + 1.0E-3F) {
+        // An underwater character's hidden identity ticks in water even with NoAI; keep its air full so it
+        // never emits drowning bubbles or drown ticks.
+        if (proxy.getAirSupply() < proxy.getMaxAirSupply()) {
+            proxy.setAirSupply(proxy.getMaxAirSupply());
+        }
+        Mob guard = proxy.level().isClientSide ? ProxyPairs.clientGuardOf(proxy)
+                : (proxy.isAlive() ? guardOf(proxy) : null);
+        float maxWidth = guard == null ? PROXY_WIDTH : Math.min(PROXY_WIDTH, Math.max(0.05F, guard.getBbWidth() * 0.5F));
+        float maxHeight = guard == null ? Float.MAX_VALUE : Math.max(0.2F, guard.getBbHeight() * 0.85F);
+        if (proxy.getBbWidth() > maxWidth + 1.0E-3F || proxy.getBbHeight() > maxHeight + 1.0E-3F) {
             proxy.refreshDimensions();
         }
     }

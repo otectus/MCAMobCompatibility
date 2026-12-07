@@ -64,6 +64,7 @@ public final class ClientProbe {
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent e) {
         if(e.phase!=TickEvent.Phase.END) return;
+        if (Boolean.getBoolean("mcamobcompat.ironsProbe") || Boolean.getBoolean("mcamobcompat.goetyProbe")) return;
         var mc=Minecraft.getInstance();
         // Before the world: report each screen once, so a launch that stalls says where.
         String screen=mc.screen==null?"none":mc.screen.getClass().getName();
@@ -799,6 +800,7 @@ public final class ClientProbe {
     }
     @SubscribeEvent(priority=EventPriority.LOWEST,receiveCanceled=true)
     public static void rendered(RenderLivingEvent.Pre<?,?> e) {
+        if (Boolean.getBoolean("mcamobcompat.ironsProbe") || Boolean.getBoolean("mcamobcompat.goetyProbe")) return;
         var mc=Minecraft.getInstance();
         var entity=e.getEntity();
         if(!e.isCanceled()) renders.merge(entity.getUUID(),1,Integer::sum);

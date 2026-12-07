@@ -1,0 +1,211 @@
+# Pack author & developer guide
+
+Everything MCA: Mob Compatibility knows about entity classification, threat awareness, player-only mounts, and custom Illager outfits is driven by **datapack entity-type tags**, while outfits and role dialogue lines are customizable via **resource packs**.
+
+---
+
+## Datapack structure & `pack_format`
+
+| Edition | `pack_format` | Entity-type tag directory |
+|---|---|---|
+| **Minecraft 1.20.1 (Forge)** | `15` | `data/mcamobcompat/tags/entity_types/<tag>.json` *(plural)* |
+| **Minecraft 1.21.1 (NeoForge)** | `48` | `data/mcamobcompat/tags/entity_type/<tag>.json` *(singular)* |
+
+Always use the `mcamobcompat` namespace so your datapack merges with the shipped defaults.
+
+### Three rules for tag overrides
+
+1. **Always set `"replace": false`** — setting `true` wipes out all vanilla and built-in modded entries.
+2. **Always mark modded entries `{ "id": "...", "required": false }`** — prevents world-load datapack errors when that optional mod is absent.
+3. **Verify real registry IDs with `/mcamobcompat dump <namespace>`** — misspelled IDs silently fail to match. Always run `/reload` and check entities with `/mcamobcompat classify` afterwards.
+
+---
+
+## Shipped tags reference
+
+### Role tags
+
+| Tag | Meaning |
+|---|---|
+| `mcamobcompat:cattle` | Cows, mooshrooms, mooblooms |
+| `mcamobcompat:sheep` | Sheep |
+| `mcamobcompat:pig` | Pigs |
+| `mcamobcompat:poultry` | Chickens and farmed birds |
+| `mcamobcompat:livestock` | Umbrella tag (includes `#mcamobcompat:cattle`, `#mcamobcompat:sheep`, `#mcamobcompat:pig`, `#mcamobcompat:poultry`, llamas, rabbits, goats, caribou) |
+| `mcamobcompat:horse` | Horses, donkeys, mules, skeleton/zombie horses, SWEM horses, DLO equines, Genetic Animals horses, `#icys-better-horses:breed_horses` |
+| `mcamobcompat:mount` | Includes `#mcamobcompat:horse`, camels, striders, `#dragnlivestock:draught_animals`, and 4 Alex's Mobs ground mounts |
+| `mcamobcompat:pet` | Companion pets (`minecraft:cat`, `wolf`, `parrot`, `#forge:cats/dogs/wolves`, plus dynamic `OwnableEntity` detection) |
+| `mcamobcompat:guard` | Entities eligible for the Guard Villagers adapter (`guardvillagers:guard`) |
+| `mcamobcompat:humanoid_npc` | Vanilla/MCA villagers, wandering traders, guards, all 12 Recruits types, all 11 Workers jobs |
+
+*(Tags classify mobs—only a character adapter creates MCA persons. Adding an arbitrary NPC to `humanoid_npc` classifies it without creating a hidden MCA person.)*
+
+### Behavior & Illager tags
+
+| Tag | Ships with | Effect |
+|---|---|---|
+| `mcamobcompat:npc_threats` | `minecraft:creeper` | Mobs MCA villagers spot and avoid/engage before taking damage |
+| `mcamobcompat:player_only_mounts` | `swem:swem_horse`, `alexsmobs:elephant`, `grizzly_bear`, `komodo_dragon`, `tusklin`, `endergrade`, `laviathan` | Mounts that refuse MCA villager riders under `npcRidingPolicy = REFUSE` |
+| `mcamobcompat:illager` | Vanilla Vindicator/Evoker/Illusioner + 37 curated humanoid Illager IDs across 9 mods | Forces entity types to be bridged as Illager characters under `[illagers]` |
+| `mcamobcompat:excluded_illagers` | 12 non-humanoid/minion IDs (`surrendered`, `creepie`, `clay_golem`, `crocofang`, `ragno`, `wild_ravager`, `redstone_golem`, etc.) | Prevents bridging even if auto-detected or tagged in `illager` |
+| `mcamobcompat:illager_outfits/<kind>` | *(not shipped; checked first)* | Overrides the Illager archetype outfit for any entity (`raider`, `brute`, `heavy`, `conjurer`, `illusionist`, `necromancer`, `alchemist`, `pyromancer`, `cryomancer`, `scholar`, `engineer`) |
+
+---
+
+## Copy-pasteable datapack examples
+
+*(For 1.21.1 NeoForge, change `entity_types` in the file paths below to `entity_type`.)*
+
+### 1. Add a modded cow and horse
+
+`data/mcamobcompat/tags/entity_types/cattle.json`:
+```json
+{
+  "replace": false,
+  "values": [
+    { "id": "some_mod:highland_cow", "required": false }
+  ]
+}
+```
+
+`data/mcamobcompat/tags/entity_types/horse.json`:
+```json
+{
+  "replace": false,
+  "values": [
+    { "id": "some_mod:draft_horse", "required": false }
+  ]
+}
+```
+*(Adding a cow to `cattle` automatically includes it in `livestock`; adding a horse to `horse` automatically includes it in `mount`.)*
+
+### 2. Mark a modded mount as player-only
+
+`data/mcamobcompat/tags/entity_types/player_only_mounts.json`:
+```json
+{
+  "replace": false,
+  "values": [
+    { "id": "some_mod:player_only_gryphon", "required": false }
+  ]
+}
+```
+
+### 3. Add a custom creeper-like threat
+
+`data/mcamobcompat/tags/entity_types/npc_threats.json`:
+```json
+{
+  "replace": false,
+  "values": [
+    { "id": "some_mod:volatile_stalker", "required": false }
+  ]
+}
+```
+
+### 4. Bridge or exclude modded Illagers & assign an outfit kind
+
+`data/mcamobcompat/tags/entity_types/illager.json`:
+```json
+{
+  "replace": false,
+  "values": [
+    { "id": "some_mod:siege_warden", "required": false }
+  ]
+}
+```
+
+`data/mcamobcompat/tags/entity_types/excluded_illagers.json`:
+```json
+{
+  "replace": false,
+  "values": [
+    { "id": "some_mod:clockwork_hound", "required": false }
+  ]
+}
+```
+
+`data/mcamobcompat/tags/entity_types/illager_outfits/heavy.json`:
+```json
+{
+  "replace": false,
+  "values": [
+    { "id": "some_mod:siege_warden", "required": false }
+  ]
+}
+```
+
+### 5. Opt-in: Alex's Mobs predator targeting
+
+By default, Alex's Mobs predators only hunt vanilla `minecraft:villager` and `minecraft:wandering_trader`. If your modpack wants crocodiles, caimans, and anacondas to hunt MCA villagers too, add `data/alexsmobs/tags/entity_types/villagers.json`:
+
+```json
+{
+  "replace": false,
+  "values": [
+    { "id": "mca:male_villager", "required": false },
+    { "id": "mca:female_villager", "required": false }
+  ]
+}
+```
+
+---
+
+## Resource pack customization (clothing & dialogue)
+
+### Custom clothing textures
+
+Each character pool ships 4 PNG variants (`0.png` through `3.png`) under `assets/mcamobcompat/skins/clothing/<pool>/`:
+
+- **Vanilla & Witch pools:** `pillager`, `witch`, `wandering_trader`
+- **Serving role overlays:** `recruit`, `noble`, `worker`, `cook`
+- **Illager archetype pools:** `illager_brute`, `illager_heavy`, `illager_conjurer`, `illager_illusionist`, `illager_necromancer`, `illager_alchemist`, `illager_pyromancer`, `illager_cryomancer`, `illager_scholar`, `illager_engineer`
+
+You can replace any texture in a standard resource pack. **Do not** edit `data/mcamobcompat/skins/clothing/neutral.json` or `roles.json`—both are intentionally registered with `"exclude": true` across MCA 7.6 and 7.7 formats so regular villagers never spawn wearing raider or worker outfits. *(MCA logs one harmless format warning at startup for the file targeting the other MCA line.)*
+
+### Customizing role greetings & messages
+
+A resource pack can override `assets/mcamobcompat/lang/en_us.json` (or add localized language files) to customize serving greetings:
+- `dialogue.mcamobcompat.serving.guard/1` through `/4`
+- `dialogue.mcamobcompat.serving.recruit/1` through `/4`
+- `dialogue.mcamobcompat.serving.worker/1` through `/4`
+- `dialogue.mcamobcompat.serving.cook/1` through `/4`
+
+---
+
+## Save format, migration & world safety
+
+Character identities and journals are stored world-wide in the overworld's `DimensionDataStorage` under `mcamobcompat_guard_identities` (currently **schema `5`**):
+
+- **Automatic migration:** Legacy schema `1`, `2`, and `3` records migrate automatically on first load (keeping original v2 snapshots under `LegacyV2`). Schema `4` worlds upgrade seamlessly to schema `5` (which adds departure causes, timestamps, and archived MCA villager snapshots).
+- **Forward safety:** Worlds saved by a newer schema version load **read-only** so an accidental mod downgrade never overwrites newer character data. Conflicting links are quarantined rather than overwritten.
+- **Operator warning on proxies vs enlisted people:**
+  - Hidden MCA villagers carry the `mcamobcompat_proxy` scoreboard tag.
+  - **Never `/kill` a hidden villager belonging to an enlisted person** (check `origin` via `/mcamobcompat characters inspect`)—that hidden villager *is* the original MCA villager with their family tree and memories. Always use `/mcamobcompat character release` or `/mcamobcompat characters repair <target>` instead.
+- **Uninstalling:** Returning enlisted villagers home with `/mcamobcompat character release` before removing the mod restores them cleanly as visible MCA villagers. Any remaining hidden `mcamobcompat_proxy` entities would lose synchronization if the mod is uninstalled.
+
+---
+
+## Developer API & events
+
+Other mods can depend strictly on `dev.otectus.mcamobcompat.api` (compile-time safe; all methods are null-safe and never throw):
+
+### `MobCompatibilityAPI`
+
+- **Classification:** `isLivestock(Entity)`, `isMount(Entity)`, `isGuard(Entity)`, `isPet(Entity)`, `getRoles(Entity)`, `getRoles(EntityType<?>)`, `getOwner(Entity)`, `registerProvider(ClassificationProvider)`
+- **Guard Villagers bridge (server):** `isBridgedGuard(Entity)`, `getGuardIdentity(Entity)` (`Optional<GuardIdentity>`)
+- **Native characters (server):**
+  - `isCharacterActor(Entity)` *(side-agnostic)*
+  - `characterIdentity(Entity actor)` — hidden `VillagerEntityMCA` behind the actor
+  - `characterActor(Entity identity)` — native `Mob` body for a hidden person
+  - `characterUuid(Entity actorOrIdentity)` — canonical UUID across promotions and portals
+  - `characterInfo(Entity actorOrIdentity)` — returns `Optional<CharacterInfo>` with `standing()` (`SERVICE`, `HOSTILE`, `VISITOR`, `RESIDENT`), `lifecycle()`, `lawEnforcement()`, `nativeTrading()`, `civilian()`, `questGiver()`, `residentActions()`
+  - `maySocialize(Entity, Player)`, `isHostileCharacter(Entity)`, `isVisitorCharacter(Entity)`
+
+### Event bus events (`dev.otectus.mcamobcompat.api.event`)
+
+- `CharacterInteractEvent` *(cancellable, fired on both logical sides)* — plain main-hand right-click on any bridged character actor ahead of forwarding to MCA
+- `GuardInteractEvent` *(extends `CharacterInteractEvent`, cancellable)* — plain main-hand right-click on a Guard Villagers guard
+- `CharacterIdentityCreatedEvent` *(server, not cancellable)* — fired once when an actor receives a brand-new MCA person
+- `GuardIdentityCreatedEvent` *(server, not cancellable)* — fired once when a guard identity is first stored
+- `GuardHeartsChangedEvent` *(server, not cancellable)* — fired after `GuardIdentity.modHearts` alters a player's heart balance

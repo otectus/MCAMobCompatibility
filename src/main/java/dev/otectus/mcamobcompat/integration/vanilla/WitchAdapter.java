@@ -73,6 +73,12 @@ public final class WitchAdapter extends VanillaCharacterAdapter {
     }
 
     @Override
+    public boolean bridgesActorType(String actorType) {
+        return bridgesActors() && (actorType == null || actorType.isEmpty()
+                || "minecraft:witch".equals(actorType) || includeSpecialMobs());
+    }
+
+    @Override
     public AppearanceMode appearanceMode() {
         return ConfigAccess.enumValue(McaMobCompatConfig.SERVER.witchesAppearance, AppearanceMode.MCA);
     }

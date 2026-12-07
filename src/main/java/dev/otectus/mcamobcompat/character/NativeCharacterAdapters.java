@@ -2,7 +2,9 @@ package dev.otectus.mcamobcompat.character;
 
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsAdapter;
+import dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
+import dev.otectus.mcamobcompat.integration.vanilla.IronsWizardAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.PillagerAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.WitchAdapter;
@@ -40,9 +42,11 @@ public final class NativeCharacterAdapters {
         List<NativeCharacterAdapter> order = new ArrayList<>();
         order.add(WorkersAdapter.INSTANCE);
         order.add(RecruitsAdapter.INSTANCE);
+        order.add(SeaDwellersAdapter.INSTANCE);
         order.add(PillagerAdapter.INSTANCE);
         order.add(WitchAdapter.INSTANCE);
         order.add(WanderingTraderAdapter.INSTANCE);
+        order.add(IronsWizardAdapter.INSTANCE);
         order.addAll(IllagerAdapter.all());
         order.add(GuardVillagersAdapter.INSTANCE);
         return List.copyOf(order);

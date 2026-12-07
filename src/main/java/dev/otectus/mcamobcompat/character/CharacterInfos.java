@@ -87,7 +87,7 @@ public final class CharacterInfos {
             default -> {
             }
         }
-        if (adapter != null && (!adapter.isActive() || !adapter.bridgesActors())) {
+        if (adapter != null && (!adapter.isActive() || !adapter.bridgesActorType(entry.actorType()))) {
             return CharacterInfo.Lifecycle.SUSPENDED;
         }
         return entry.state() == CharacterState.ACTIVE ? CharacterInfo.Lifecycle.ACTIVE : CharacterInfo.Lifecycle.WAITING;

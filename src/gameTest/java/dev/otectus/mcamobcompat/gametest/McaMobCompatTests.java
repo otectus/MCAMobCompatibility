@@ -28,6 +28,13 @@ public final class McaMobCompatTests {
     public static final String CRIME = "mcamobcompat_crime";
     public static final String RECRUITS = "mcamobcompat_recruits";
     public static final String WORKERS = "mcamobcompat_workers";
+    public static final String SEA_DWELLERS = "mcamobcompat_seadwellers";
+    public static final String VINERY = "mcamobcompat_vinery";
+    public static final String VINERY_RESTART = "mcamobcompat_vinery_restart";
+    public static final String IRONS = "mcamobcompat_irons";
+    public static final String IRONS_RESTART = "mcamobcompat_irons_restart";
+    public static final String GOETY = "mcamobcompat_goety";
+    public static final String GOETY_RESTART = "mcamobcompat_goety_restart";
     /** MCA: Crime's law on a recruit's person: enabled with -PwithCrime and -PwithRecruits (or -PwithWorkers). */
     public static final String CRIME_RECRUITS = "mcamobcompat_crime_recruits";
 

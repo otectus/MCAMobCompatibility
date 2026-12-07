@@ -92,6 +92,11 @@ public abstract class NativeCharacterAdapter {
         return bridgesActors();
     }
 
+    /** Whether this adapter is currently bridging records of {@code actorType} (used when the actor is unloaded). */
+    public boolean bridgesActorType(String actorType) {
+        return bridgesActors();
+    }
+
     /**
      * Whether an actor with no person yet gets one now. Separate from whether anyone may talk to it: a
      * hostile Pillager has a person, a face and a name, and talks to nobody. The default is 0.3.0's rule,
@@ -263,6 +268,11 @@ public abstract class NativeCharacterAdapter {
         return false;
     }
 
+    /** Whether an open MCA session should be closed during sync ticks when {@link #socialAccess} becomes denied. */
+    public boolean closesOvertakenSessions() {
+        return decidesMcaActions();
+    }
+
     /**
      * What MCA's command handler should do with {@code command} from this player, for an adapter that
      * {@linkplain #decidesMcaActions decides MCA actions}. Asked before MCA runs, so a refusal spends nothing
@@ -364,6 +374,30 @@ public abstract class NativeCharacterAdapter {
      */
     public CharacterCommand.Result applyCommand(CharacterCommand.Context context, Mob actor, CharacterCommand command) {
         return CharacterCommand.Result.unsupported("message.mcamobcompat.command.unsupported");
+    }
+
+    /**
+     * The order the actor is carrying out by its native mod's own state right now -- following its owner, holding,
+     * or going about its business -- in MCA's terms, or empty where this adapter cannot read it. MCA's own screen
+     * is kept to it, so MCA offers Follow, Stay and Move as the actor actually stands, whichever screen gave the
+     * order (see {@code CharacterCommandRouter#reconcileMovement}).
+     */
+    public Optional<CharacterCommand.Movement> nativeMovement(Mob actor) {
+        return Optional.empty();
+    }
+
+    /**
+     * Carries out, once a tick, the part of an order the native mod does not do by itself for a bridged actor (a
+     * Guard Villagers guard following a player its own rule would not follow). Nothing by default.
+     */
+    public void tickOrders(Mob actor) {
+    }
+
+    /**
+     * Brings an existing person up to what this adapter now gives a new one, once a second while the pair ticks
+     * (an Illager's person still in the coat an older build gave every Illager). Nothing by default.
+     */
+    public void maintainIdentity(Mob actor, net.minecraft.world.entity.npc.Villager identity) {
     }
 
     /**

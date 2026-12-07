@@ -12,6 +12,15 @@ that runs against both repositories (see [Building](#building)).
 Part of the MCA addon suite, alongside MCA: Quests, MCA: Crime, MCA: Reputation and
 MCA: Conversations.
 
+## Documentation
+
+- **[Documentation Hub](docs/README.md)** — Full index for players, server owners, and pack makers
+- **[Getting Started](docs/GETTING_STARTED.md)** — Supported versions (Forge 1.20.1 & NeoForge 1.21.1), mod requirements, controls, and first steps
+- **[Companions & Recruitment](docs/COMPANIONS_AND_RECRUITMENT.md)** — Guard Villagers, Villager Recruits, Villager Workers, enlistment, orders, outfits, and voices
+- **[Wandering Traders & Illagers](docs/VANILLA_NPCS_AND_ILLAGERS.md)** — Visiting traders, village settlement, Pillagers, Witches, modded Illagers, and archetype outfits
+- **[Animals, Mounts & Threats](docs/ANIMALS_MOUNTS_AND_THREATS.md)** — Semantic mob roles, SWEM, Genetic Animals, DLO, Icy's Better Horses, Alex's Mobs, chore safety, and creeper awareness
+- **[Commands](docs/COMMANDS.md)** · **[Configuration](docs/CONFIGURATION.md)** · **[Compatibility & Ports](docs/COMPATIBILITY.md)** · **[Pack Authors & API](docs/PACK_AUTHORS.md)** · **[FAQ & Troubleshooting](docs/FAQ.md)**
+
 ## What it does
 
 **Guards, recruits and workers are MCA people.** These are the real guards, recruits and workers from
@@ -22,9 +31,11 @@ tree and home. Clients draw the NPC as its person, in its own pose, armour and w
 opens MCA's screen, a crouching click opens the mod's own. MCA's editor edits the person, and MCA's
 Follow, Stay and Move become the mod's own orders, under its own ownership rules. An adult MCA villager
 can take a native role (enlist) and come home again as the same person, possessions and all, and a
-promoted recruit keeps its person. How to play with it: [docs/PLAYER_GUIDE.md](docs/PLAYER_GUIDE.md).
-The design, the capability table and the tested builds:
-[docs/NATIVE_CHARACTER_COMPATIBILITY.md](docs/NATIVE_CHARACTER_COMPATIBILITY.md).
+promoted recruit keeps its person. How to play with it:
+[Companions & Recruitment](docs/COMPANIONS_AND_RECRUITMENT.md) and
+[Wandering Traders & Illagers](docs/VANILLA_NPCS_AND_ILLAGERS.md).
+The compatibility matrix, hook contracts, and NeoForge 1.21.1 port notes:
+[Compatibility & Ports](docs/COMPATIBILITY.md).
 
 **Pillagers, Witches and Wandering Traders are MCA people too** (0.3.1), with no other mod needed. Each keeps
 its vanilla body, AI and rules, and a hidden MCA person behind it gives it a name, a face and a raider's
@@ -36,6 +47,8 @@ with its real offers, and it keeps its llamas, potions and timer and leaves as u
 no home or job; a player it likes can ask it to settle (`character settle`), and the same person then
 becomes an ordinary resident. Each is a server option (`[pillagers]`, `[witches]`, `[wandering_traders]`), and
 switching one off suspends it without deleting anybody.
+
+**Wandering Traders is a settlement path, while Realm RPG: Sea Dwellers Mermorphs are MCA people too (0.3.5).** When Sea Dwellers (`seadwellers`) is installed, eligible underwater Mermorph traders get persistent `RESIDENT` MCA identities automatically (including existing worlds): plain right-click opens MCA's screen, MCA's **Trade** button, crouch-right-click, or `/mcamobcompat character trade` runs a 1-for-1 native barter, Follow/Stay swims underwater, Seashells preserve the MCA person, and Heart of the Sea cannot overwrite MCA villagers. By default they keep Sea Dwellers' own model and animations (`[sea_dwellers] useAquaticMcaAppearance = false`); turning that server option on gives them original aquatic MCA villager outfits, gills, scales, fins, and glow accents live without losing identity, hearts, or offers. (`seadwellers:random_mermorph`, `seadwellers:ocean_dragon`, wildlife, and hostiles stay untouched.)
 
 **It stops Guard Villagers destroying MCA villagers.** This is the headline, and it is not a
 hypothetical. Guard Villagers converts a villager into a guard when you crouch and right-click it
@@ -109,11 +122,9 @@ the Forge conventional entity tags is classified without anyone doing anything.
 - **It does not make villagers steer mounts that only a player can steer.** SWEM's horses, and a few
   of Alex's Mobs' mounts, hand control to a player rider only; a villager aboard is carried along
   with no say in where the animal goes, and that cannot be changed from outside those mods without a
-  mixin. Such mounts refuse villagers instead. The change SWEM would need is written up in
-  [docs/UPSTREAM.md](docs/UPSTREAM.md).
+  mixin. Such mounts refuse villagers instead. See [Animals, Mounts & Threats](docs/ANIMALS_MOUNTS_AND_THREATS.md) and [Compatibility & Ports](docs/COMPATIBILITY.md).
 
-The full design, with the evidence for every claim, is in
-[docs/MCA_MOB_COMPATIBILITY.md](docs/MCA_MOB_COMPATIBILITY.md).
+See the [Documentation Hub](docs/README.md) for the complete player and pack-maker guides.
 
 ## Installing
 
@@ -129,15 +140,17 @@ including none of them. Pillagers, Witches and Wandering Traders need only MCA.
 | Guard Villagers | `guardvillagers` | Conversion block and enlistment, village defence, friendly-fire prevention, guards as MCA people |
 | Villager Recruits | `recruits` | Recruits, companions and nobles as MCA people; enlistment through a noble's hire; promotions keep the person; village defence on the recruit's own stance and orders, and a noble's hire screen as its shop (0.3.1); its conversions never take an MCA villager |
 | Villager Workers | `workers` | Workers as MCA people, defended as villagers; MCA's Move sends a worker back to work; a merchant's stall for its customers (0.3.1); enlistment through a noble's hire |
+| Realm RPG: Sea Dwellers | `seadwellers` | Eligible Mermorph villagers/traders as persistent `RESIDENT` MCA people (0.3.5), 1-for-1 barter preserved on Trade/crouch-click, underwater Follow/Stay, Seashell continuity, Heart of the Sea MCA villager protection, and optional aquatic MCA appearance (`useAquaticMcaAppearance`) |
+| [Let's Do] Vinery | `vinery` | Wandering Winemaker (`vinery:wandering_winemaker`) as a visiting MCA character (`VISITOR`, 0.3.5) with vintner outfits, MCA social screen + **Trade** / crouch-click for live Vinery wine offers, native departure archiving, and **Ask to stay** settlement that unleashes caravan mules (`vinery:mule`) cleanly (`[wandering_traders] includeVinery`, `[modules] vinery`) |
 | SWEM | `swem` | `swem:swem_horse` as horse + mount, ownership recognised, refuses villager riders |
 | Genetic Animals | `eanimod` | `enhanced_cow`, `enhanced_pig`, … classified as livestock |
 | DragN's Livestock Overhaul | `dragnlivestock` | O-Animals classified as livestock, equines as mounts |
 | Icy's Better Horses | `icys_better_horses` | Its horse owners recognised; owned or hitched horses refuse villager riders |
-| Alex's Mobs | `alexsmobs` | Four ground mounts recognised; tamed animals protected as pets. See [docs/ALEXS_MOBS_AUDIT.md](docs/ALEXS_MOBS_AUDIT.md) |
+| Alex's Mobs | `alexsmobs` | Four ground mounts recognised; tamed animals protected as pets. See [Animals, Mounts & Threats](docs/ANIMALS_MOUNTS_AND_THREATS.md) |
 | Golems Kill Creepers | `golemskillcreepers` | Nothing needs integrating: its gamerules are left alone and shown by `threats inspect` |
 
-The exact versions tested are in [docs/DEPENDENCIES.json](docs/DEPENDENCIES.json), and what was tested,
-and how, in [docs/VALIDATION.md](docs/VALIDATION.md).
+Supported versions and platform differences are documented in [Getting Started](docs/GETTING_STARTED.md) and
+[Compatibility & Ports](docs/COMPATIBILITY.md).
 
 ## Commands
 
@@ -240,7 +253,7 @@ mirror Townstead's appearance layers, life-stage scale and armour livery onto MC
 anything; each only falls back to the mod's own renderer. Its `[voices]` section (0.3.2) lets actors drawn as
 their MCA persons speak with MCA's gendered, pitched villager voices, honouring MCA's own voice settings:
 `mcaVoices` (default: on) switches them all, and `guardVillagers`, `recruits`, `workers`, `wanderingTraders`,
-`pillagers`, `witches` and `illagers` (each default: on) one kind at a time.
+`pillagers`, `witches`, `illagers` and `seaDwellers` (each default: on) one kind at a time.
 
 **Guard Villagers options:**
 - **`guard_villagers.blockGuardConversion`** (boolean, default: on) — While on, crouch-right-clicking an MCA villager *while holding a sword or crossbow* blocks Guard Villagers' own conversion; with `recruitMcaVillagersAsGuards` also on (the default) that gesture recruits the villager instead, as `guardRecruitmentMode` says, rather than doing nothing. Either way it stops the irreversible conversion that would otherwise destroy a villager's family tree, marriage, children, genetics, personality and inventory.
@@ -255,6 +268,7 @@ their MCA persons speak with MCA's gendered, pitched villager voices, honouring 
 - **`guard_villagers.guardHelpRange`** (integer, default: 32, range: 1 to 128) — How far, in blocks, to look for guards to alert.
 - **`guard_villagers.maxGuardsAlerted`** (integer, default: 8, range: 1 to 64) — Cap on how many guards a single attack alerts, so a large village does not turn one zombie into a full-village pathfinding storm.
 - **`guard_villagers.followAddonTargets`** (boolean, default: on) — Push an attack target that another MCA addon set on a guard's hidden stand-in up to the guard itself, so MCA: Crime's lawful pursuit of a wanted player actually engages the guard. Off, such a target is reverted to the guard's own on the next tick and bridged guards never enforce Crime's law. Player targets only; other targets are always pushed up, except an MCA villager while `preventGuardFriendlyFire` is on.
+- **`guard_villagers.guardFollowWithoutHero`** (boolean, default: on, 0.3.4) — MCA's Follow (or Guard Villagers' own) makes a bridged guard follow the player who gave it, within a few blocks, by its own navigation, teleporting to that player when far where Guard Villagers' own teleport option allows, even where Guard Villagers would follow only a Hero of the Village. A guard with an enemy fights first. Off: Guard Villagers' own follow rule decides, and MCA's Follow is refused, with the reason, for a player that rule would not follow.
 - **`guard_villagers.guardShowNameTag`** (boolean, default: on) — Show a bridged guard's rolled name permanently above its head. Turning it off only stops new guards gaining one; an existing nameplate is never taken away.
 
 **Villager Recruits options** (`[recruits]`):
@@ -292,16 +306,25 @@ defend an MCA villager.
 
 **Illager options** (`[illagers]`, built in, 0.3.2):
 - **`illagers.enabled`** (boolean, default: on) — Give Vindicators, Evokers, Illusioners and modded humanoid Illagers a persistent MCA person on the Pillager's terms: hostile, isolated, homeless, talking only while it provably cannot fight, and dying once as an outlaw. Pillagers keep their own `[pillagers]` section. Off: suspended, not deleted.
-- **`illagers.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw an Illager with a person: as its person in a raider's outfit, in the Illager's own pose, or with its own model.
+- **`illagers.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw an Illager with a person: as its person in the outfit of its kind, in the Illager's own pose, or with its own model.
+- **`illagers.archetypeOutfits`** (boolean, default: on, 0.3.4) — Dress each Illager's person for its kind, so a raid reads at a glance: the Pillager's coat for crossbowmen and archers, a black jerkin for axe and blade brutes (Vindicator), helm and plate for shield-bearers and knights, a gold-trimmed robe for summoners (Evoker), a blue hood for illusionists, and robes or work clothes for necromancers, alchemists, fire and ice casters, archivists and sappers. Known modded Illagers are listed; any other is judged by its name, its spells, its armour and what it holds, and a datapack can name the kind (see [DATAPACK.md](DATAPACK.md#behaviour-tags)). Chosen once per person; a person still in a Pillager coat this mod gave it is re-dressed once. Off: a new Illager's person wears a Pillager coat, as before 0.3.4, and one already dressed for its kind keeps its outfit.
 - **`illagers.vindicators`**, **`evokers`**, **`illusioners`** (boolean, default: on) — Each vanilla type on its own.
 - **`illagers.illagerInvasion`**, **`savageAndRavage`**, **`itTakesAPillage`**, **`friendsAndFoes`**, **`enchantWithMob`**, **`illageAndSpillage`** (boolean, default: on) — Each dedicated Illager mod on its own: its curated humanoid Illagers, its entries in `mcamobcompat:illager`, and (except Illage and Spillage) any other humanoid Illager of that mod.
 - **`illagers.otherModdedIllagers`** (boolean, default: on) — Illager Revolution, Dungeons Mobs, Illager Additions, the datapack tag `mcamobcompat:illager` and automatically detected Illagers from any other mod.
 - **`illagers.autoDetectModdedIllagers`** (boolean, default: on) — Under `otherModdedIllagers`, treat any other humanoid `AbstractIllager` (not in `mcamobcompat:excluded_illagers`) as an Illager. Off: only tagged and curated ones. See [DATAPACK.md](DATAPACK.md#behaviour-tags).
 
 **Wandering Trader options** (`[wandering_traders]`, built in):
-- **`wandering_traders.enabled`** (boolean, default: on) — Give Wandering Traders a persistent MCA person. A plain right-click opens MCA's screen for it, a crouching right-click its own trades; it keeps its offers, travel, llamas, drinking, panic and departure. It is a visitor: no home, job or village, and resident-only MCA actions are refused with an offer to settle. Off: suspended exactly as for Pillagers; the trader trades natively on any click.
-- **`wandering_traders.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw a trader with a person. An invisible trader (one that drank its potion) is always drawn natively, so nothing of it shows.
-- **`wandering_traders.allowSettlement`** (boolean, default: on) — Let a visiting trader settle down as an ordinary MCA resident (`character settle`): the same person becomes a normal villager where the trader stood, and the travelling shop ends. Off: visitors stay visitors, and resident-only actions are refused with that explanation.
+- **`wandering_traders.enabled`** (boolean, default: on) — Give Wandering Traders (and [Let's Do] Vinery's Wandering Winemaker when enabled) a persistent MCA person. A plain right-click opens MCA's screen for it, whose Trade button (0.3.5) opens its own trades, as a crouching right-click does; it keeps its offers, travel, llamas/caravan mules, drinking, panic and departure. It is a visitor: no home, job or village, and resident-only MCA actions are refused with an offer to settle. Off: suspended exactly as for Pillagers; the trader trades natively on any click.
+- **`wandering_traders.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw a trader with a person (`NATIVE` keeps Vinery's native model and clothing for Winemakers). An invisible trader (one that drank its potion) is always drawn natively, so nothing of it shows.
+- **`wandering_traders.allowSettlement`** (boolean, default: on) — Let a visiting trader settle down as an ordinary MCA resident (`character settle` or MCA's **"Ask to stay"**): the same person becomes a normal villager where the trader stood, accompanying llamas or caravan mules are unleashed cleanly, and the travelling shop ends. Off: visitors stay visitors, and resident-only actions are refused with that explanation.
+- **`wandering_traders.includeVinery`** (boolean, default: on, 0.3.5) — Also bridge [Let's Do] Vinery's Wandering Winemaker (`vinery:wandering_winemaker`) as a visiting character while `[modules] vinery` and `wandering_traders.enabled` are on. Off: Winemakers keep plain Vinery behavior without affecting vanilla Wandering Traders.
+
+**Realm RPG: Sea Dwellers options** (`[sea_dwellers]`, 0.3.5):
+- **`sea_dwellers.mcaCharacters`** (boolean, default: on) — Give eligible Mermorph villagers/traders persistent `RESIDENT` MCA identities automatically on discovery and existing chunk load. Excludes `random_mermorph`, `ocean_dragon`, wildlife, and enemies.
+- **`sea_dwellers.mcaInteraction`** (boolean, default: on) — Plain right-click opens MCA's screen; MCA's **Trade** button, crouch + right-click, or `/mcamobcompat character trade` runs 1-for-1 native barter; holding a Seashell keeps Sea Dwellers' role switch.
+- **`sea_dwellers.useAquaticMcaAppearance`** (boolean, default: off) — Off (`false`) keeps Sea Dwellers' original model, textures, and animations. On (`true`) draws eligible Mermorphs with original aquatic MCA outfits, gills, scales, fins, and glow accents. Synced from server config on reload within ~1s without respawning or altering identity, hearts, or offers.
+- **`sea_dwellers.blockVillagerConversion`** (boolean, default: on) — Prevents Heart of the Sea (`#seadwellers:mermorph_turn_items`) from discarding MCA villagers or bridged Wandering Traders underwater.
+- **`sea_dwellers.showNameTag`** (boolean, default: off) — Shows a persistent MCA nameplate above bridged Mermorphs.
 
 **Character options** (`[characters]`, every adapter):
 - **`characters.editorPermission`** (`ANYONE`, `OWNER_OR_UNOWNED` or `OPERATORS`, default: `OWNER_OR_UNOWNED`) — Who may open MCA's villager editor on a guard, recruit or worker: anyone holding the item (MCA's own rule); the native owner of an owned NPC, anyone for an unowned one, and operators; or operators only.
@@ -432,6 +455,7 @@ gradlew runGameTestServer -PmcaDev77                               # the same ag
 gradlew runGameTestServer -PmcaOnly                                # Pillagers and traders, MCA alone
 gradlew runGameTestServer -PwithSwem -PwithIcy -PwithAlex -PwithGolems
 gradlew runGameTestServer -PwithRecruits -PwithWorkers               # Villager Recruits and Workers
+gradlew runGameTestServer -PwithSeaDwellers                        # Realm RPG: Sea Dwellers (0.3.5)
 gradlew runGameTestServer -PwithCrime -PcrimeJar=<jar> -PwithRecruits # MCA: Crime, beside recruits too
 ```
 
@@ -448,7 +472,7 @@ member the bindings use, and every hook target, must exist in them exactly.
 The native-character hooks are this mod's only Mixin use: one optional config,
 `mcamobcompat.mixins.json`, with string-targeted, `require = 0` injections whose landing is counted at
 start. Why, and their contracts, are in
-[docs/NATIVE_CHARACTER_COMPATIBILITY.md](docs/NATIVE_CHARACTER_COMPATIBILITY.md#hook-contracts).
+[Compatibility & Ports](docs/COMPATIBILITY.md#optional-mixin-hooks--graceful-degradation).
 
 `libs/` is gitignored and holds the optional-mod jars that cannot be fetched: Guard Villagers, added
 to every dev run when present, and SWEM for `-PwithSwem`. Those mods are not redistributable, and
@@ -466,8 +490,8 @@ movement, hearts, guards, recruits, workers, Pillagers and Wandering Traders dra
 persons, MCA's editor saved on one
 client and seen on the other, the native screens, enlistment and the way home, and takes screenshots. It is never part of the
 release jar. `scripts/validation/launch_client.py` launches an installer-created client profile for
-it, and `scripts/validation/run_scenario.py` runs one production scenario with it. What was run, and
-what it showed, is in [docs/VALIDATION.md](docs/VALIDATION.md).
+it, and `scripts/validation/run_scenario.py` runs one production scenario with it. Platform notes and hook
+summaries are in [Compatibility & Ports](docs/COMPATIBILITY.md).
 
 `python3 scripts/parity.py` checks this repository against the NeoForge one: the same files on both
 sides, the loader-neutral ones byte-identical, and no loader-specific file changed on one side only.

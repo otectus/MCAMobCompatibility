@@ -247,7 +247,7 @@ public final class VanillaCharacterGameTests {
             Class<?> list = Class.forName(McaBinding.packageRoot().orElseThrow() + ".resources.ClothingList");
             Object instance = list.getMethod("getInstance").invoke(null);
             java.util.Map<?, ?> clothing = (java.util.Map<?, ?>) list.getField("clothing").get(instance);
-            for (String pool : new String[]{"pillager", "witch", "wandering_trader", "recruit", "noble", "worker", "cook"}) {
+            for (String pool : new String[]{"pillager", "witch", "wandering_trader", "wandering_winemaker", "recruit", "noble", "worker", "cook"}) {
                 for (int i = 0; i < 4; i++) {
                     String id = dev.otectus.mcamobcompat.integration.vanilla.VanillaCharacterAdapter.outfit(pool, i);
                     h.assertTrue(clothing.containsKey(id), "MCA's clothing list does not know " + id);
@@ -451,6 +451,58 @@ public final class VanillaCharacterGameTests {
         trader.setTradingPlayer(null);
         trader.discard();
         h.succeed();
+    }
+
+    /**
+     * MCA's screen asks MCA's constraints, computed on the server, whether to show its Trade button: a trader's
+     * person (no profession, no offers of its own) failed MCA's {@code trader} constraint, so the screen a plain
+     * click opens had no Trade button and the trader no longer traded. The person now stands as a trader, and an
+     * ordinary MCA villager's standing is MCA's own.
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "vanilla_quiet", timeoutTicks = 60)
+    public static void aTradersPersonShowsMcasTradeButton(GameTestHelper h) {
+        floor(h);
+        h.assertTrue(Hooks.armed(Hooks.MCA_TRADER_CONSTRAINT), "The MCA trader-standing hook did not land: " + Hooks.describe());
+        WanderingTrader trader = spawn(h, EntityType.WANDERING_TRADER, new BlockPos(5, 1, 5), true);
+        trader.getOffers();
+        Villager person = person(h, trader);
+        Villager ordinary = mcaVillager(h, new BlockPos(9, 1, 5));
+        ServerPlayer player = player(h, "Shopper");
+        h.assertTrue(WanderingTraderAdapter.INSTANCE.tradesNatively(trader), "A trader says it keeps no shop");
+        h.assertTrue(constraints(person, player).contains("TRADER") && !constraints(person, player).contains("NOT_TRADER"),
+                "A trader's person does not stand as MCA's trader: " + constraints(person, player));
+        java.util.Set<String> before = constraints(ordinary, player);
+        h.assertFalse(CharacterActions.traderConstraint(ordinary, player, new java.util.HashSet<>()),
+                "An ordinary villager's standing was changed");
+        h.assertTrue(before.equals(constraints(ordinary, player)), "An ordinary villager's standing is not MCA's own");
+        trader.setTradingPlayer(player(h, "Other customer"));
+        h.assertTrue(!WanderingTraderAdapter.INSTANCE.socialAccess(trader, player).allowed()
+                && mcaCommand(person, player, "trade") && trader.getTradingPlayer() != player,
+                "MCA's Trade took a trader already serving another customer");
+        trader.setTradingPlayer(null);
+        mcaCommand(person, player, "trade");
+        h.assertTrue(trader.getTradingPlayer() == player, "MCA's Trade did not open the trader's own shop");
+        trader.setTradingPlayer(null);
+        trader.discard();
+        ordinary.discard();
+        h.succeed();
+    }
+
+    /** MCA's own constraint matching for this villager and player, by constant name: what its screen is sent. */
+    private static java.util.Set<String> constraints(Villager villager, ServerPlayer player) {
+        try {
+            String root = McaBinding.packageRoot().orElseThrow();
+            Class<?> constraint = Class.forName(root + ".entity.interaction.Constraint");
+            Class<?> villagerLike = Class.forName(root + ".entity.VillagerLike");
+            Object found = constraint.getMethod("allMatching", villagerLike, ServerPlayer.class).invoke(null, villager, player);
+            java.util.Set<String> names = new java.util.TreeSet<>();
+            for (Object value : (java.util.Set<?>) found) {
+                names.add(((Enum<?>) value).name());
+            }
+            return names;
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("MCA's constraint matching is not reachable", failure);
+        }
     }
 
     @GameTest(template = McaMobCompatTests.EMPTY, batch = "vanilla_hostile", timeoutTicks = 60)
@@ -838,10 +890,17 @@ public final class VanillaCharacterGameTests {
             h.assertTrue(!person.isBaby(), "Illager person is a child");
             h.assertTrue("minecraft:none".equals(profession(person)),
                     "Illager person has a non-empty profession: " + profession(person));
-            String clothes = McaBinding.clothes(person).orElse("");
-            h.assertTrue(clothes.startsWith("mcamobcompat:skins/clothing/pillager/"),
-                    "Illager not dressed in raider outfit: " + clothes);
         }
+        // Since 0.3.4 each kind wears its own: a brute's jerkin, a conjurer's robe, an illusionist's hood.
+        h.assertTrue(dev.otectus.mcamobcompat.integration.vanilla.IllagerOutfit.BRUTE.wears(
+                McaBinding.clothes(vindicatorPerson).orElse("")), "Vindicator not dressed as a brute: "
+                + McaBinding.clothes(vindicatorPerson).orElse(""));
+        h.assertTrue(dev.otectus.mcamobcompat.integration.vanilla.IllagerOutfit.CONJURER.wears(
+                McaBinding.clothes(evokerPerson).orElse("")), "Evoker not dressed as a conjurer: "
+                + McaBinding.clothes(evokerPerson).orElse(""));
+        h.assertTrue(dev.otectus.mcamobcompat.integration.vanilla.IllagerOutfit.ILLUSIONIST.wears(
+                McaBinding.clothes(illusionerPerson).orElse("")), "Illusioner not dressed as an illusionist: "
+                + McaBinding.clothes(illusionerPerson).orElse(""));
         CharacterInfo info = MobCompatibilityAPI.characterInfo(evoker).orElse(null);
         h.assertTrue(info != null && info.standing() == CharacterInfo.Standing.HOSTILE && !info.civilian()
                 && !info.lawEnforcement(), "Evoker did not report as HOSTILE: " + info);

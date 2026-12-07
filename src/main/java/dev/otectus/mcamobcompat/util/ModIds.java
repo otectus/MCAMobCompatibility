@@ -108,6 +108,25 @@ public final class ModIds {
     public static final String ILLAGER_ADDITIONS = "illager_additions";
 
     /**
+     * Realm RPG: Sea Dwellers, by NoCube.
+     *
+     * <p>Forge 1.20.1 (2.9.9) registers eleven distinct Mermorph villager/wild trader entity types
+     * plus the transient {@code seadwellers:random_mermorph} placeholder. NeoForge 1.21.1
+     * (1.0.2 / 25.09.2026) consolidates those twelve trader/biome roles into variants 1..12 on
+     * {@code seadwellers:mermorph}, alongside the quest-giving {@code seadwellers:ocean_dragon}.
+     */
+    public static final String SEA_DWELLERS = "seadwellers";
+
+    /**
+     * [Let's Do] Vinery.
+     *
+     * <p>Registers {@code vinery:wandering_winemaker} (a {@code WanderingTrader} subclass with wine
+     * and grape trades) and {@code vinery:mule} (its caravan companion {@code AbstractChestedHorse}).
+     * Audited at {@code 1.4.41} on Forge 1.20.1 and {@code 1.5.6} on NeoForge 1.21.1.
+     */
+    public static final String VINERY = "vinery";
+
+    /**
      * Townstead, by AetherianArtificer. Adds Roots origins, alternate species rigs, attachments,
      * skin overlays, custom eyes, build proportions, life-stage scaling, senior hair, armor livery,
      * and state forms synced per villager runtime id.
@@ -119,6 +138,15 @@ public final class ModIds {
      * two gamerules are left exactly as the operator set them.
      */
     public static final String GOLEMS_KILL_CREEPERS = "golemskillcreepers";
+
+    /** Iron's Spells 'n Spellbooks. Hostile casters and neutral/merchant wizards. */
+    public static final String IRONS_SPELLBOOKS = "irons_spellbooks";
+
+    /** Iron's Arms 'n Artifice. Illificer and Gunslinger raiders/illagers. */
+    public static final String IRONS_ARTIFICE = "irons_artifice";
+
+    /** Goety - The Dark Arts. Hostile Illagers, bosses, summons and player-owned servants. */
+    public static final String GOETY = "goety";
 
     private ModIds() {
     }

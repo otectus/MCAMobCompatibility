@@ -44,6 +44,14 @@ class CharacterSoundHandlerTest {
                 CharacterVoices.SoundKind.CELEBRATE, CharacterVoices.SoundFamily.ILLAGER);
         assertKindAndFamily("minecraft", "entity.illusioner.hurt",
                 CharacterVoices.SoundKind.HURT, CharacterVoices.SoundFamily.ILLAGER);
+        assertKindAndFamily("minecraft", "entity.squid.ambient",
+                CharacterVoices.SoundKind.AMBIENT, CharacterVoices.SoundFamily.SEA_DWELLER);
+        assertKindAndFamily("minecraft", "entity.glow_squid.ambient",
+                CharacterVoices.SoundKind.AMBIENT, CharacterVoices.SoundFamily.SEA_DWELLER);
+        assertKindAndFamily("minecraft", "entity.guardian.hurt",
+                CharacterVoices.SoundKind.HURT, CharacterVoices.SoundFamily.SEA_DWELLER);
+        assertKindAndFamily("minecraft", "entity.guardian.death",
+                CharacterVoices.SoundKind.DEATH, CharacterVoices.SoundFamily.SEA_DWELLER);
 
         assertNull(CharacterVoices.classify(McaMobCompat.location("minecraft", "entity.player.hurt")));
         assertNull(CharacterVoices.classify(McaMobCompat.location("minecraft", "entity.evoker.cast_spell")));
@@ -94,6 +102,8 @@ class CharacterSoundHandlerTest {
                 CharacterVoices.categoryOfAdapter(McaMobCompat.id("illager_invasion")));
         assertEquals(CharacterVoices.VoiceCategory.ILLAGERS,
                 CharacterVoices.categoryOfAdapter(McaMobCompat.id("vindicators")));
+        assertEquals(CharacterVoices.VoiceCategory.SEA_DWELLERS,
+                CharacterVoices.categoryOfAdapter(McaMobCompat.id("sea_dwellers")));
 
         CharacterVoices.Classification guardHurt =
                 CharacterVoices.classify(McaMobCompat.location("guardvillagers", "entity.guard.hurt"));
@@ -137,6 +147,34 @@ class CharacterSoundHandlerTest {
                 McaMobCompat.location("illagerinvasion", "marauder")));
         assertFalse(CharacterVoices.matches(pillagerHurt, CharacterVoices.VoiceCategory.ILLAGERS,
                 McaMobCompat.location("minecraft", "vindicator")));
+
+        CharacterVoices.Classification seaDwellerHurt =
+                CharacterVoices.classify(McaMobCompat.location("minecraft", "entity.guardian.hurt"));
+        assertTrue(CharacterVoices.matches(seaDwellerHurt, CharacterVoices.VoiceCategory.SEA_DWELLERS,
+                McaMobCompat.location("seadwellers", "mermorph")));
+        assertFalse(CharacterVoices.matches(seaDwellerHurt, CharacterVoices.VoiceCategory.GUARD_VILLAGERS,
+                McaMobCompat.location("guardvillagers", "guard")));
+
+        assertEquals(CharacterVoices.VoiceCategory.IRONS_WIZARDS,
+                CharacterVoices.categoryOfAdapter(McaMobCompat.id("irons_wizards")));
+        assertEquals(CharacterVoices.VoiceCategory.ILLAGERS,
+                CharacterVoices.categoryOfAdapter(McaMobCompat.id("irons_spellbooks")));
+        assertEquals(CharacterVoices.VoiceCategory.ILLAGERS,
+                CharacterVoices.categoryOfAdapter(McaMobCompat.id("irons_artifice")));
+
+        CharacterVoices.Classification villagerAmbient =
+                CharacterVoices.classify(McaMobCompat.location("minecraft", "entity.villager.ambient"));
+        assertTrue(CharacterVoices.matches(villagerAmbient, CharacterVoices.VoiceCategory.IRONS_WIZARDS,
+                McaMobCompat.location("irons_spellbooks", "priest")));
+        assertTrue(CharacterVoices.matches(villagerAmbient, CharacterVoices.VoiceCategory.ILLAGERS,
+                McaMobCompat.location("irons_spellbooks", "archevoker")));
+        assertFalse(CharacterVoices.matches(villagerAmbient, CharacterVoices.VoiceCategory.ILLAGERS,
+                McaMobCompat.location("irons_artifice", "illificer")));
+
+        CharacterVoices.Classification traderYes =
+                CharacterVoices.classify(McaMobCompat.location("minecraft", "entity.wandering_trader.yes"));
+        assertTrue(CharacterVoices.matches(traderYes, CharacterVoices.VoiceCategory.IRONS_WIZARDS,
+                McaMobCompat.location("irons_spellbooks", "pyromancer")));
     }
 
     @Test

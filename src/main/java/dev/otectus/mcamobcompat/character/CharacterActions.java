@@ -4,6 +4,7 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
+import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -120,6 +121,18 @@ public final class CharacterActions {
         Mob actor = GuardProxy.guardOf(identity);
         NativeCharacterAdapter adapter = actor != null ? NativeCharacterAdapters.claimant(actor)
                 : adapterOfIdentity(player.getServer(), identity.getUUID());
+        if (actor == null || !actor.isAlive() || actor.isRemoved()) {
+            dev.otectus.mcamobcompat.hook.Hooks.called(dev.otectus.mcamobcompat.hook.Hooks.MCA_DIALOGUE);
+            closeDialogueSession(player, identity);
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.command.actor_unavailable",
+                    identity.getName()), true);
+            return false;
+        }
+        if (!CharacterBridge.routesToMca(actor)) {
+            dev.otectus.mcamobcompat.hook.Hooks.called(dev.otectus.mcamobcompat.hook.Hooks.MCA_DIALOGUE);
+            closeDialogueSession(player, identity);
+            return false;
+        }
         if (adapter == null || !adapter.decidesMcaActions()) {
             return true;
         }
@@ -132,9 +145,14 @@ public final class CharacterActions {
         if (reason == null) {
             return true;
         }
-        McaBinding.stopInteracting(identity);
-        player.displayClientMessage(Component.translatable(reason, actor == null ? identity.getName() : actor.getName()), true);
+        closeDialogueSession(player, identity);
+        player.displayClientMessage(Component.translatable(reason, actor.getName()), true);
         return false;
+    }
+
+    private static void closeDialogueSession(ServerPlayer player, Villager identity) {
+        McaBinding.stopInteracting(identity);
+        player.closeContainer();
     }
 
     /**
@@ -202,6 +220,32 @@ public final class CharacterActions {
             return false;
         }
         dev.otectus.mcamobcompat.hook.Hooks.called(dev.otectus.mcamobcompat.hook.Hooks.MCA_DIALOGUE_ANSWERS);
+        return true;
+    }
+
+    /**
+     * The trader-standing hook's return: MCA's {@code Constraint#allMatching} found {@code constraints} for
+     * {@code villager} and {@code player}. The person of an actor that keeps a shop of its own -- a Wandering
+     * Trader's offers, a Workers merchant's stall, a noble's hiring ({@link NativeCharacterAdapter#tradesNatively})
+     * -- stands as one of MCA's traders, so MCA's screen shows its Trade button; MCA's {@code trade} command is then
+     * that shop ({@code CharacterCommandRouter}, {@link #onCommand}). Changed in MCA's own set, never replaced.
+     * Nothing changes for any other villager, for a sender this person's actions are unavailable to, or while
+     * the actor keeps no shop. Returns whether the set was changed.
+     */
+    public static boolean traderConstraint(Object villager, ServerPlayer player, Set<?> constraints) {
+        if (!(villager instanceof Villager identity) || player == null || constraints == null
+                || identity.level().isClientSide || !GuardProxy.isProxy(identity)) {
+            return false;
+        }
+        Mob actor = GuardProxy.guardOf(identity);
+        NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.bridging(actor);
+        if (adapter == null || !adapter.tradesNatively(actor) || unavailable(adapter, actor, identity, player) != null) {
+            return false;
+        }
+        if (!McaBinding.admitTrader(constraints)) {
+            return false;
+        }
+        dev.otectus.mcamobcompat.hook.Hooks.called(dev.otectus.mcamobcompat.hook.Hooks.MCA_TRADER_CONSTRAINT);
         return true;
     }
 
@@ -289,7 +333,7 @@ public final class CharacterActions {
         if (reason == null) {
             return false;
         }
-        McaBinding.stopInteracting(identity);
+        closeDialogueSession(player, identity);
         player.displayClientMessage(Component.translatable(reason, actor.getName()), true);
         McaMobCompat.debug("Closed {}'s MCA session with {}: {}", player.getName().getString(), identity.getUUID(), reason);
         return true;
@@ -300,8 +344,10 @@ public final class CharacterActions {
         if (outcome.done()) {
             player.displayClientMessage(Component.translatable(outcome.messageKey(), actor.getName()), false);
             if (outcome.llamas() > 0) {
-                player.displayClientMessage(Component.translatable("message.mcamobcompat.settle.llamas",
-                        outcome.llamas()), false);
+                String companionKey = WanderingTraderAdapter.isVineryWinemaker(actor)
+                        ? "message.mcamobcompat.settle.mules"
+                        : "message.mcamobcompat.settle.llamas";
+                player.displayClientMessage(Component.translatable(companionKey, outcome.llamas()), false);
             }
         } else {
             player.displayClientMessage(Component.translatable(outcome.messageKey(), actor.getName()), false);

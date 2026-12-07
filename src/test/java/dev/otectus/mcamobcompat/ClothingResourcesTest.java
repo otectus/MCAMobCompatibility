@@ -63,7 +63,25 @@ class ClothingResourcesTest {
             }
         }
 
-        assertEquals(28, neutralIds.size(), "Expected 7 pools x 4 outfits");
+        assertEquals(120, neutralIds.size(), "Expected 30 pools x 4 outfits (17 illager + 12 Sea Dwellers + 1 Vinery)");
+        for (dev.otectus.mcamobcompat.integration.vanilla.IllagerOutfit kind
+                : dev.otectus.mcamobcompat.integration.vanilla.IllagerOutfit.values()) {
+            for (int i = 0; i < dev.otectus.mcamobcompat.integration.vanilla.IllagerOutfit.OUTFITS; i++) {
+                assertTrue(neutralIds.contains("mcamobcompat:skins/clothing/" + kind.pool() + "/" + i + ".png"),
+                        kind + " has no listed outfit " + i);
+            }
+        }
+        for (int i = 0; i < dev.otectus.mcamobcompat.integration.vanilla.IllagerOutfit.OUTFITS; i++) {
+            assertTrue(neutralIds.contains("mcamobcompat:skins/clothing/wandering_winemaker/" + i + ".png"),
+                    "wandering_winemaker has no listed outfit " + i);
+        }
+        for (dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellerRole role
+                : dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellerRole.values()) {
+            for (int i = 0; i < dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellerRole.OUTFITS; i++) {
+                assertTrue(neutralIds.contains("mcamobcompat:skins/clothing/" + role.outfitPool() + "/" + i + ".png"),
+                        role + " has no listed outfit " + i);
+            }
+        }
         assertEquals(neutralIds, roleIds, "7.6 neutral.json and 7.7 roles.json must list identical outfit ids");
 
         for (String id : neutralIds) {

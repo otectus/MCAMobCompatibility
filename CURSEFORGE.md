@@ -42,11 +42,11 @@ Bridged NPCs keep their own AI, combat, formations, work jobs, equipment, hitbox
 
 All built-in vanilla character integrations work out of the box with nothing but MCA installed, and every integration is individually toggleable.
 
-### Wandering Traders
+### Wandering Traders & Vinery Winemakers
 
-* Treated as **visiting** MCA characters: plain right-click opens MCA's social screen; crouch-right-click (or MCA's **Trade** button) opens the trader's real merchant screen with its actual offers.
-* Traders keep their llamas, invisibility potions, panic behavior, and normal departure timer, and never take a home or job while travelling.
-* **Settling Down:** Players liked by the trader can ask it to settle permanently into a nearby village with room—either via MCA's **"Ask to stay"** dialogue option or `/mcamobcompat character settle`—turning the exact same person into a regular village resident.
+* Treated as **visiting** MCA characters (covers vanilla Wandering Traders and **[Let's Do] Vinery**'s Wandering Winemaker `vinery:wandering_winemaker`): plain right-click opens MCA's social screen; crouch-right-click (or MCA's **Trade** button) opens the trader's real merchant screen with its actual offers.
+* Traders keep their llamas or caravan mules (`vinery:mule`), invisibility potions, panic behavior, and normal departure timer, and never take a home or job while travelling.
+* **Settling Down:** Players liked by the trader can ask it to settle permanently into a nearby village with room—either via MCA's **"Ask to stay"** dialogue option or `/mcamobcompat character settle`—turning the exact same person into a regular village resident and cleanly unleashing any caravan llamas or mules.
 
 ### Pillagers, Vindicators, Evokers, Illusioners & Witches
 
@@ -134,6 +134,7 @@ MCA: Mob Compatibility classifies creatures into semantic datapack roles (`lives
 
 **Optional Integrations (all supported out of the box when present):**
 * **MCA Suite:** MCA: Conversations, MCA: Quests, MCA: Crime, MCA: Reputation
+* **Villager & Trader Mods:** Pillagers, Witches, Illagers, Wandering Traders, **[Let's Do] Vinery** (`vinery:wandering_winemaker`), **Realm RPG: Sea Dwellers** (`seadwellers`)
 * **NPC & Combat Mods:** Guard Villagers, Villager Recruits, Villager Workers *(1.20.1)*, Townstead, Carry On, Better Mob Combat - Reimagined, Better Mob Combat with Mob Player Animator *(1.20.1)*
 * **Illager & Mob Mods:** Illager Invasion, Savage & Ravage, It Takes a Pillage, Friends & Foes, Enchant with Mob, Illage and Spillage, Illager Revolution, Dungeons Mobs, Illager Additions, Special Mobs
 * **Animal & Mount Mods:** SWEM, Genetic Animals, DragN's Livestock Overhaul, Icy's Better Horses, Alex's Mobs

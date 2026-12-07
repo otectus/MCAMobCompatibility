@@ -147,23 +147,39 @@ public final class CharacterSoundHandler {
     }
 
     /**
-     * For shared vanilla sounds ({@code entity.villager.*}, {@code entity.generic.*}), refuses replacement
-     * if an unpaired mob that natively emits that sound is strictly closer to the sound origin.
+     * For shared vanilla sounds ({@code entity.villager.*}, {@code entity.generic.*}, and Sea Dwellers'
+     * reused squid/guardian sounds), refuses replacement if an unpaired or natively drawn mob that emits
+     * that sound is strictly closer to the sound origin.
      */
     private static boolean hasCloserUnpairedOwner(ClientLevel level, CharacterVoices.Classification sound,
                                                   Mob pairedActor, double x, double y, double z, double bestDistSq) {
         if (sound.family() != CharacterVoices.SoundFamily.VILLAGER
-                && sound.family() != CharacterVoices.SoundFamily.GENERIC) {
+                && sound.family() != CharacterVoices.SoundFamily.GENERIC
+                && sound.family() != CharacterVoices.SoundFamily.SEA_DWELLER) {
             return false;
         }
         AABB box = new AABB(x - 2.0D, y - 2.0D, z - 2.0D, x + 2.0D, y + 2.0D, z + 2.0D);
         for (Mob candidate : level.getEntitiesOfClass(Mob.class, box)) {
-            if (candidate == pairedActor || McaEntities.isMcaVillager(candidate)
-                    || ProxyPairs.clientPairOfActor(candidate) != null) {
+            if (candidate == pairedActor || McaEntities.isMcaVillager(candidate)) {
                 continue;
             }
-            if (sound.family() == CharacterVoices.SoundFamily.VILLAGER && !(candidate instanceof Villager)) {
-                continue;
+            ProxyPairs.Pair candidatePair = ProxyPairs.clientPairOfActor(candidate);
+            if (sound.family() == CharacterVoices.SoundFamily.SEA_DWELLER) {
+                if (candidatePair != null && candidatePair.mcaAppearance()) {
+                    continue;
+                }
+                if (!(candidate instanceof net.minecraft.world.entity.animal.Squid
+                        || candidate instanceof net.minecraft.world.entity.monster.Guardian
+                        || dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersAdapter.INSTANCE.supports(candidate))) {
+                    continue;
+                }
+            } else {
+                if (candidatePair != null) {
+                    continue;
+                }
+                if (sound.family() == CharacterVoices.SoundFamily.VILLAGER && !(candidate instanceof Villager)) {
+                    continue;
+                }
             }
             if (distanceSq(candidate, x, y, z) < bestDistSq) {
                 return true;

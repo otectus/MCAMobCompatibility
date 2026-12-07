@@ -1,5 +1,157 @@
 # Changelog
 
+## 0.3.6
+
+- **Fixed: Canceled or replaced spawns (such as In Control! `deny_with_actions` rules replacing `illagerinvasion:invoker` with `irons_artifice:illificer`) no longer leave behind an invisible targetable MCA villager or open an empty dialogue window.** Rejected `EntityJoinLevelEvent` spawns are now evicted immediately (`receiveCanceled = true`), and every deferred proxy task, `GuardProxy` creation/commit step, and `GuardIdentityStore` write verifies that the source mob is actually registered in `ServerLevel` (`level.getEntity(uuid) == entity`). Client crosshair picking normalizes hidden helper hits onto their visible actor, Townstead's Talk key (`R`) and dialogue screens refuse hostile or actorless targets instead of opening a blank `RpgDialogueScreen`, and pre-existing orphaned helpers in older saves are safely retired when positive Mob Compat ownership evidence confirms no live or unloaded owner exists (never touching legitimate invisible MCA villagers, residents, carried partners, or unloaded chunks).
+- **Added optional Iron's Spells 'n Spellbooks character integration (`[illagers] ironsSpellbooks` and `[irons_spellbooks] wizardMerchants` / `appearance`).** Hostile humanoids (`irons_spellbooks:archevoker` in Evoker Forts and direct spawns, `irons_spellbooks:cultist`, and `irons_spellbooks:magehunter_vindicator`) receive persistent hostile MCA character identities and Conjurer, Necromancer, and Brute outfits while preserving native targeting, spellcasting, summons, equipment and loot. Neutral merchant wizards (`irons_spellbooks:priest`, `irons_spellbooks:apothecarist`, `irons_spellbooks:pyromancer`, `irons_spellbooks:cryomancer`) receive persistent friendly MCA character identities via `IronsWizardAdapter`, supporting MCA social interaction (with MCA's `Trade` button), crouch-right-click or `/mcamobcompat character trade` direct shop access, and automatic combat/customer session suspension. Added a client-only vanilla `EntityRenderDispatcher` hook (`EntityRenderHook`) so GeckoLib-rendered casters display their MCA appearance and spellcasting arm animations without static links to GeckoLib or Iron's mods. Undead, bosses, summons, constructs and spell entities remain excluded.
+- **Added optional Iron's Arms 'n Artifice character integration (`[illagers] ironsArtifice`).** `irons_artifice:illificer` and `irons_artifice:gunslinger` receive persistent hostile MCA character identities with Engineer and Raider outfits across direct, patrol, raid and In Control! replacement spawns. Custom firearm `IClientItemExtensions` two-handed/one-handed aiming poses and 6-pivot arm state restoration keep muskets, flintlocks and reloading aligned on the MCA model while preserving native `ReloadState`, firing, patrol/raid behavior and modifier drops. Projectiles and soul/chain entities remain excluded.
+- **Added optional Goety - The Dark Arts outlaw character integration (`[illagers] goety`) with preserved abilities, weapons and combat animations.** Curated Goety illagers (`goety:crusher`, `goety:piker`, `goety:storm_caster`, `goety:cryologer`, `goety:preacher`, `goety:sorcerer`, `goety:envioker`, `goety:inquillager`, `goety:conquillager` in `#mcamobcompat:illager`) receive persistent hostile MCA outlaw identities and role outfits via `IllagerAdapter.GOETY` while preserving Goety AI, empty server mainhand requirements, damage, knockback, cooldowns and ally filtering. On the client, `GoetyActorState`, `NativePoseAdapter`, `CharacterRenderHandler` and `AnimationBridge` project view-only cosmetic weapons (`goety:great_hammer`, `goety:stormlander`, trident, `goety:storm_staff`, `goety:frost_staff`, book and `goety:ominous_staff`), scale Storm Crushers (`1.3333334x`), and mirror synced windup/smash, thrust, casting, channeling and healing poses onto the MCA model. Proxy protection prevents lightning strikes from converting hidden MCA proxies into witches and cancels follow-up `goety:direct_shock` chain-lightning hits after refused melee hits without altering real target damage, `GuardIdentityStore` seamlessly upgrades existing 0.3.5 Goety saves (`mcamobcompat:other_illagers` to `mcamobcompat:goety`), and bosses, cultists, beasts and player-owned servants (`#mcamobcompat:excluded_illagers`, `_servant`/`bound_`, and runtime owner checks) remain excluded.
+
+## 0.3.5
+
+- **Fixed: Wandering Traders no longer traded.** A plain right-click on a trader opens MCA's screen for its person,
+  and MCA shows its Trade button only for a villager meeting its `trader` constraint: a trading profession, or
+  offers of the villager's own. The trader's person has neither (no profession; the offers stay on the trader), so
+  the screen had no Trade button and a trader traded only for a player who knew to crouch-click, which a single chat
+  hint said once per session. A new optional hook on MCA's constraint matching (`McaTraderConstraintHook`, contract
+  `mca.trader_constraint`) gives the person of an actor that keeps a shop of its own MCA's trader standing, in MCA's
+  own set, so MCA's screen shows Trade, and Trade opens the actor's real shop: a Wandering Trader's offers, a
+  Villager Workers merchant's stall, a Recruits noble's hire screen (their persons lacked the button for the same
+  reason). Every other villager's standing is MCA's own. The crouching click still trades straight away; the trader
+  and merchant hints now mention both. Without the hook, `/mcamobcompat characters adapters` says so and the
+  crouching click and the command remain.
+- **Fixed: `/mcamobcompat character trade` refused a Wandering Trader** as having no shop: the trader's adapter never
+  said it kept one. It now opens the trader's offers, as documented.
+- Wandering Traders, Pillagers, Witches and Illagers stay MCA characters drawn as MCA by default (the 0.3.1 and 0.3.2
+  features). A server that wants their vanilla look sets `appearance = "NATIVE"` in `[wandering_traders]`,
+  `[pillagers]`, `[witches]` or `[illagers]`, or `enabled = false` to leave them entirely vanilla.
+- **Fixed: Guard Villagers guards stopped short of melee reach under Better Mob Combat / Better Mob Combat - Reimagined.**
+  `Guard$GuardMeleeGoal` steps backward inside 3.0 blocks and stops pathing while Better Mob Combat / BMC-R delays melee
+  damage into a windup animation, leaving both native and converted guards swinging out of reach. A supplementary zero-flag
+  approach goal (`GuardMeleeCombatGoal`, attached via `GuardProxyHandler`) closes and holds converted melee guards inside
+  `BetterMobCombatBridge.effectiveGuardMeleeReach` while leaving ranged and vanilla guards untouched. Also hardened
+  `GuardReflection.isGuardVillagersGuard` to require the `guardvillagers` entity-type namespace before reflecting on a mob.
+- **Fixed: Nameplate and health-bar overlays froze at `20/20` HP and `0` armor or failed to track characters drawn as MCA.**
+  When world rendering substituted a detached MCA villager view and cancelled the real actor's `RenderLivingEvent.Pre`,
+  `NativePoseAdapter` omitted health/armor/absorption mirroring, and `RenderNameTagEvent` / `RenderLivingEvent.Post` overlays
+  either missed the actor or read the unmirrored view. Extracted `EntityVitalsMirror` to sync live HP, max HP, armor,
+  toughness, absorption, air, and freeze ticks onto the render view, and updated `CharacterRenderHandler` to suppress overlay
+  rendering on detached views while preserving MCA nameplates and forwarding `RenderNameTagEvent` / `RenderLivingEvent.Post`
+  for the real actor.
+- **Fixed: Enlisted characters carried stale MCA movement/combat state, hidden proxy push events could turn friendly NPCs hostile, and MCA 7.7+ guards could stall inside a burning creeper fuse.**
+  `CharacterTransitions.enlist` now clears `WALK_TARGET`, `ATTACK_TARGET`, and `mca:nearest_guard_enemy` and resets
+  MCA move state to `MOVE`, `GuardProxyHandler.onChangeTarget` suppresses proxy-push target redirection between
+  non-hostile NPCs when not acting in self-defense, and `ThreatHandler` now scans on a villager's initial tick, adds a
+  short-range cramped-ground fallback and stale-target clear in `runFrom`, and drives `PathNavigation.moveTo` directly
+  during deadly burning-fuse emergencies so `MCA 7.7+`'s `WanderOrTeleportToTargetTask` pathfinding cooldown cannot stall
+  an `mca:guard` inside blast range.
+- **Added dedicated Realm RPG: Sea Dwellers (`seadwellers`) integration on Forge 1.20.1 and NeoForge 1.21.1.**
+  - Bridges all eligible underwater Mermorph villager/trader NPCs automatically on discovery and chunk load (the 11
+    distinct Mermorph entity types on 1.20.1 `2.9.9`, and variants `1..12` on `seadwellers:mermorph` read via
+    unobfuscated `DATA_variant` reflection on 1.21.1 `1.0.2_25.09.2026` Remastered) with persistent `RESIDENT` MCA
+    identities, underwater air maintenance, nested bounding boxes, and aquatic MCA villager voices, while keeping
+    `seadwellers:random_mermorph`, `seadwellers:ocean_dragon` (and its quests), wildlife, and hostiles untouched.
+  - Preserves 1-for-1 native bartering (wrapping crouch state so Sea Dwellers never consumes entire stacks), accessible
+    via MCA's **Trade** button, crouch + right-click, or `/mcamobcompat character trade`, along with underwater MCA
+    `Follow` / `Stay` / `Move` swimming navigation, Seashell role/variant continuity (`seashell_of_*` /
+    `seashell_of_random`), and Heart of the Sea conversion protection for MCA villagers and bridged Wandering Traders.
+  - Adds optional server config `[sea_dwellers] useAquaticMcaAppearance` (`false` by default — keeps Sea Dwellers' own
+    models, textures, and animations). Enabling it live-switches eligible Mermorphs to original aquatic MCA villager
+    artwork (48 role outfits across 12 roles, 24 translucent gill/scale/fin overlays across 6 lineages, 6
+    bioluminescent glow maps, and subtle swimming lean) via `AquaticRenderLayer` without respawning or altering
+    identities, hearts, or offers.
+- **Added dedicated [Let's Do] Vinery (`vinery`) Wandering Winemaker support on Forge 1.20.1 (`1.4.41`) and NeoForge 1.21.1 (`1.5.6`).**
+  - Recognizes `vinery:wandering_winemaker` in `WanderingTraderAdapter` (gated by `[modules] vinery = true` and
+    `[wandering_traders] includeVinery = true`) and keeps Vinery's caravan mule (`vinery:mule`) unbridged and free of
+    character identities. Pre-existing world Winemakers gain bridging automatically on chunk load while preserving
+    existing offers and remaining visit timers; any Winemaker previously linked through a generic trader entry reuses
+    its existing MCA person and hearts and upgrades its `wandering_trader/*` outfit once to one of 4 shipped vintner
+    outfits (`wandering_winemaker/0`–`3`).
+  - Plain right-click opens MCA's social screen (showing MCA's **Trade** button once eligible), while crouch +
+    right-click and `/mcamobcompat character trade` open the live Vinery merchant menu directly. Offers, custom item
+    data, prices, remaining uses, busy-customer locks, movement, and departure timers stay native to Vinery; when
+    bridging or MCA interaction is disabled or Vinery is absent, dedicated servers start normally and native Vinery
+    trading continues untouched.
+  - Preserves caravan `vinery:mule` leashes across the visit, archives known Winemakers on natural departure
+    (`DepartureCause.DEPARTURE`), honors `[wandering_traders] allowSettlement` (and MCA **"Ask to stay"** /
+    `/mcamobcompat character settle`), and unleashes accompanying `vinery:mule`s cleanly without dropping Lead items
+    (`message.mcamobcompat.settle.mules`).
+  - Also syncs the Vinery policy bit (`Policy.VINERY_WINEMAKERS`) in `mcamobcompat:proxy_policy` and adds optional tags
+    `vinery:wandering_winemaker` to `#mcamobcompat:humanoid_npc` and `vinery:mule` to `#mcamobcompat:horse`.
+- **Tests:** the MCA binding probe checks the hook's target and MCA's Trade button's `trader` constraint in every
+  probed MCA build (Forge 7.6.20 to 7.7.2, NeoForge 7.7.13 to 7.8.0-beta.1); `HookPluginTest` covers the hook's
+  arming and now resets before each test as well as after, since on NeoForge a real MCA class can record its real
+  injections first. Added unit tests `SeaDwellerRoleTest` (plus 120-outfit and overlay/glow checks in
+  `ClothingResourcesTest`, `VanillaPolicyTest` Vinery ID checks, and `ProxyPairCodecTest` policy flag checks), GameTests
+  `aTradersPersonShowsMcasTradeButton`, `GuardMeleeGameTests`
+  (`unbridgedNativeGuardCardinalAndDiagonalMelee`, `adoptedBridgedGuardDiagonalMelee`,
+  `enlistedNativeGuardCardinalMelee`, `enlistedNativeGuardDiagonalAndSizedMelee`, `enlistedFromStayCivilianMelee`,
+  `mcaProfessionGuardClosesAndDamagesZombie`, `friendlyGuardsDoNotTargetEachOtherThroughProxyPush`,
+  `enlistedCrossbowGuardStillShootsAndDamagesZombie`, `entityVitalsMirrorSyncsMaxHealthDamageHealAndArmor`),
+  `SeaDwellersGameTests` (`defaultIntegrationIdentityAirAndExclusions`,
+  `routingSingleItemBarterConversionGuardAndSeashellContinuity`,
+  `liveAquaticAppearanceTogglePreservesIdentityHeartsAndRole`,
+  `underwaterFollowStayMultiplayerHeartsAndDeathCleanup`), and `VineryGameTests` / `VineryRestartGameTests`
+  (`-PwithVinery`, plus multi-JVM restart & legacy-upgrade phases `-PvineryRestartPhase=save|verify|stageLegacy|verifyLegacy`),
+  verified with and without Vinery and Sea Dwellers on both 1.20.1 Forge and 1.21.1 NeoForge.
+
+## 0.3.4
+
+- **Fixed: Pillagers, Witches and Illagers greeted players and complained when hit.** Two causes:
+  - A character's hidden MCA person stands inside its body, so a sword's sweep, a splash potion or a blast aimed at
+    the body reached the person too, and MCA's own `hurt` reacted before this mod's attack-event veto: the person
+    said MCA's hurt lines ("Ouch! Why did you hit me?"), lost hearts, and raised the bounty that makes MCA's guards
+    nearby warn and then attack the player. Every character's person was exposed to this, a guard's or a recruit's
+    included. A new optional hook on MCA's villager `hurt` (`McaProxyHurtHook`, contract `mca.proxy_hurt`) refuses
+    every hit on a hidden person but this mod's own relay (and an operator's `/kill`) before MCA reacts; a hit on
+    the guard or the recruit itself still reaches MCA as an assault, as before. Without the hook the attack event
+    still refuses the damage, and `/mcamobcompat characters adapters` reports it.
+  - The greetings came from MCA: Conversations, which picked a raider's person like any MCA villager. A hostile
+    character's person now carries the scoreboard tag `mcamobcompat_hostile`, and MCA: Conversations 1.8.5 never
+    picks such a person to greet a player, reply in chat or show interest. The tag is a family contract
+    (`FAMILY_COMPATIBILITY.md` rule 8), pinned by `HostileTagContractTest`.
+- **Each kind of Illager is dressed for its kind** (`IllagerOutfit`). Every Illager's person used to wear one of the
+  four Pillager coats. Ten outfit kinds are added, four variants each, beside the Pillager's coat: brute
+  (Vindicator), heavy (shield-bearers and knights), conjurer (Evoker), illusionist (Illusioner), necromancer,
+  alchemist, pyromancer, cryomancer, scholar and engineer. The vanilla Illagers and the curated types of Illager
+  Invasion, Savage & Ravage, It Takes a Pillage, Friends & Foes, Enchant with Mob, Illage and Spillage, Illager
+  Revolution, Dungeons Mobs and Illager Additions each have a kind; any other Illager is judged by its type name,
+  its spells, its armour and what it holds, and a datapack names a kind outright with the entity type tag
+  `mcamobcompat:illager_outfits/<kind>`. A person still in a Pillager coat this mod gave it is re-dressed once. New
+  server option `[illagers] archetypeOutfits`, on by default.
+- **Fixed: guards made from villagers lost MCA's Follow.**
+  - Guard Villagers follows only a player with Hero of the Village (its own `followHero` default) and only once that
+    player is ten blocks away, so MCA's Follow was accepted and the guard stayed where it was; and MCA's screen,
+    which offers Follow, Stay and Move by MCA's own order, then showed no Follow. A following guard is now walked to
+    within four blocks of its player, and teleported beside them past sixteen where Guard Villagers' own
+    `guardTeleport` allows it; a guard with an enemy fights first. New server option
+    `[guard_villagers] guardFollowWithoutHero`, on by default, which overrides Guard Villagers' Hero of the Village
+    rule for bridged guards; off, that rule decides, and MCA's Follow is refused with the reason for a player it
+    would not follow.
+  - MCA's order on the person and the native order on the actor are kept as one order, both ways, once a second and
+    whenever MCA's screen is opened on the actor: an order given in Guard Villagers', Villager Recruits' or Villager
+    Workers' own screen now shows on MCA's screen, so its buttons match what the actor is doing. Before, MCA's state
+    only ever went down to the actor.
+  - MCA's Go Home walks a guard home: the guard is released, and MCA's walk home is replayed onto it. Before, MCA
+    said the villager was on its way and nothing moved; a recruit or a worker refuses it with the reason, since it
+    goes where its own mod sends it.
+- **Hardened: an actor's own fight is never ended from its person's side.** The target mirror between an actor and
+  its person pushed an empty target on the person up to the actor, which could clear a guard's or a recruit's target
+  mid-fight, again and again wherever that target was refused on the person. The person's side now clears the
+  actor's target only to withdraw an add-on's own order it had pushed up (MCA: Crime's pursuit). Reports of Villager
+  Recruits wandering in combat on NeoForge 1.21.1 were investigated there: in skeleton arenas, owned and following
+  recruits with their persons fought and won as unbridged ones did, and nothing else in this mod was found to take a
+  recruit's target away. On this build the recruit combat GameTests show the same.
+- **Tests:** unit tests for the Illager outfit kinds (every curated Illager has one), the target mirror's decision,
+  the order reconcile and the hurt hook's contract; the clothing resource check covers the forty new textures;
+  `HostileTagContractTest` pins the tag; the MCA binding probe now checks the hurt hook's target in every probed MCA
+  build (7.6.20 to 7.7.2, where it is `m_6469_`). New GameTests: `aStrayHitOnARaidersPersonDrawsNothingFromMca`,
+  `eachVanillaIllagerIsDressedForItsKind`, `anIllagerInAnOldRaidersCoatIsRedressedOnce`,
+  `aGuardFollowsItsPlayerWithoutHeroOfTheVillage`, `anOrderOnGuardVillagersOwnFlagsShowsOnMcasScreen`,
+  `anEmptyPersonNeverEndsTheGuardsFight` and `aHitThatWasNeverTheGuardsIsRefusedBeforeMca`.
+  `aPersistedMcaOrderIsNotAppliedAgainAfterARestart` now expects MCA's screen to show the guard's own release, and
+  `vanillaIllagersGetIsolatedOutlawPersonsAndTrackDespawns` each vanilla Illager's own outfit.
+
 ## 0.3.3
 
 - **Fixed: talking to a Wandering Trader's MCA person disconnected the player on MCA 7.7.2.** When MCA's own

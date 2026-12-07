@@ -22,11 +22,13 @@ heard of takes one JSON file and no code.
 an adapter, which knows its mod's orders, screens and lifecycle, gives a native NPC an MCA person:
 Guard Villagers (any entity in `guard`, `guardvillagers:guard` among them), Villager Recruits and
 Villager Workers (their own entities, recognised by class, whatever the tags say), and the built-in
-Pillager and Wandering Trader adapters (exactly `minecraft:pillager` and `minecraft:wandering_trader`,
-claimed ahead of the `guard` tag). Adding a mod's NPC to `guard` or `humanoid_npc` classifies it; it does
+Pillager and Wandering Trader adapters (`minecraft:pillager`, `minecraft:wandering_trader`, and
+optionally `[Let's Do] Vinery`'s `vinery:wandering_winemaker`, claimed ahead of the `guard` tag). Note
+`vinery:mule` is included optionally in `horse` (and therefore `mount`), never in `humanoid_npc` or
+`guard`. Adding a mod's NPC to `guard` or `humanoid_npc` classifies it; it does
 not bridge it. Putting a Pillager or a trader in `guard` does not make it a guard: it stays the vanilla
 character it is, or, with its integration switched off, plain vanilla. See
-[docs/NATIVE_CHARACTER_COMPATIBILITY.md](docs/NATIVE_CHARACTER_COMPATIBILITY.md).
+[Compatibility & Ports](docs/COMPATIBILITY.md).
 
 Recruits and workers are in `humanoid_npc` and deliberately **not** in `guard`. A recruit is claimed by its
 own adapter while that adapter's binding resolves; were it in `guard`, a Recruits build whose binding failed
@@ -67,7 +69,15 @@ fact about the mob, so it applies even when that mod's module is switched off.
 Without either tag, a modded `AbstractIllager` counts as humanoid when its box is at most 1.2 wide and
 1.5 to 2.6 tall. `[illagers] autoDetectModdedIllagers` switches that guess off for mods without a dedicated
 option; the tags still apply. The ids, and which option governs each mod, are in
-[docs/NATIVE_CHARACTER_COMPATIBILITY.md](docs/NATIVE_CHARACTER_COMPATIBILITY.md#adapters).
+[Wandering Traders & Illagers](docs/VANILLA_NPCS_AND_ILLAGERS.md#supported-modded-illagers-illagers).
+
+**The outfit of an Illager's kind (0.3.4).** Under `[illagers] archetypeOutfits`, an Illager's person is dressed
+for its kind: `raider`, `brute`, `heavy`, `conjurer`, `illusionist`, `necromancer`, `alchemist`, `pyromancer`,
+`cryomancer`, `scholar` or `engineer`. The vanilla Illagers and the curated modded ones have a kind already;
+any other is judged by its type name, then whether it casts spells, holds a potion, wears body armour or
+carries a shield, and holds a bow or crossbow, or an axe, a sword or a trident. A pack names the kind outright with the entity type tag
+`mcamobcompat:illager_outfits/<kind>` -- for example `data/mcamobcompat/tags/entity_types/illager_outfits/heavy.json`
+-- which this mod does not ship and which is consulted before everything else.
 
 ## Adding a mod
 
@@ -117,7 +127,7 @@ this mod:
   Icy's own `#icys-better-horses:breed_horses`.
 - Alex's Mobs registers well over a hundred entity types, including body parts and projectiles, and
   several of its rideable animals can only be steered by a player. What each one is, and why only
-  four are shipped as mounts, is in [docs/ALEXS_MOBS_AUDIT.md](docs/ALEXS_MOBS_AUDIT.md).
+  four are shipped as mounts, is in [Animals, Mounts & Threats](docs/ANIMALS_MOUNTS_AND_THREATS.md).
 
 `/mcamobcompat classify` gives the roles of whatever you are looking at, which is the quickest way to
 check your pack worked. Both need permission level 2, and both update on `/reload`.

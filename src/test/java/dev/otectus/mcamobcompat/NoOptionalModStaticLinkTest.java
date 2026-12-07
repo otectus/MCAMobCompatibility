@@ -90,6 +90,17 @@ class NoOptionalModStaticLinkTest {
             "bmc_re/better_mob_combat",      // Better Mob Combat - Reimagined
             "net/bettercombat",              // Better Combat
             "dev/kosmx/playerAnim",          // Player Animator
+            "net/mcreator/seadwellers",      // Realm RPG: Sea Dwellers (Forge 1.20.1)
+            "net/mcreator/realmrpgseadwellersremaster", // Realm RPG: Sea Dwellers (NeoForge 1.21.1)
+            "net/satisfy/vinery",            // [Let's Do] Vinery
+            "net/satisfy/foundation",        // [Let's Do] Foundation (bundled by Vinery 1.21.1)
+            "io/redspace/ironsspellbooks",   // Iron's Spells 'n Spellbooks
+            "io/redspace/irons_artifice",    // Iron's Arms 'n Artifice
+            "io/redspace/ironslib",          // Iron's Lib
+            "mcjty/incontrol",               // In Control!
+            "software/bernie/geckolib",      // GeckoLib
+            "com/Polarice3/Goety",           // Goety - The Dark Arts
+            "com/Vivideru/Goety",            // Goety - The Dark Arts (1.21.1 helpers)
             // Architectury is a runtime dependency of MCA's Forge build, never ours.
             "dev/architectury",
             // Optional mods reached through tags, events and their own member names only: their
@@ -99,7 +110,13 @@ class NoOptionalModStaticLinkTest {
             "dev.terminalmc.golemskillcreepers", "fuzs.illagerinvasion",
             "com.teamabnormals.savage_and_ravage", "com.izofar.takesapillage",
             "com.faboslav.friendsandfoes", "baguchan.enchantwithmob",
-            "com.yellowbrossproductions.illageandspillage", "dev.architectury",
+            "com.yellowbrossproductions.illageandspillage",
+            "net.mcreator.seadwellers", "net.mcreator.realmrpgseadwellersremaster",
+            "net.satisfy.vinery", "net.satisfy.foundation",
+            "io.redspace.ironsspellbooks", "io.redspace.irons_artifice",
+            "io.redspace.ironslib", "mcjty.incontrol",
+            "software.bernie.geckolib", "dev.architectury",
+            "com.Polarice3.Goety", "com.Vivideru.Goety",
     };
 
     /**
@@ -114,7 +131,9 @@ class NoOptionalModStaticLinkTest {
                 "dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class",
                 "dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class",
                 "dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class",
-                "dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class");
+                "dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class",
+                "dev/otectus/mcamobcompat/hook/mixin/McaProxyHurtHook.class",
+                "dev/otectus/mcamobcompat/hook/mixin/McaTraderConstraintHook.class");
         Map<String, Set<String>> map = new LinkedHashMap<>();
         map.put("forge.net.mca", mca);
         map.put("net.conczin.mca", mca);

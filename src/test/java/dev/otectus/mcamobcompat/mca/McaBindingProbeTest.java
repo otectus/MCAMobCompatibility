@@ -106,8 +106,10 @@ class McaBindingProbeTest {
                 String nodeReport = familyNodeReport(loader, root.get(), name);
                 String editorReport = editorHookReport(loader, root.get(), name);
                 String answersReport = answersHookReport(loader, root.get(), name);
+                String hurtReport = hurtHookReport(loader, root.get(), name);
+                String traderReport = traderConstraintHookReport(loader, root.get(), name);
                 System.out.println("[probe] " + name + " -> " + root.get() + "; " + nodeReport + "; " + editorReport
-                        + "; " + answersReport);
+                        + "; " + answersReport + "; " + hurtReport + "; " + traderReport);
             }
         }
     }
@@ -209,6 +211,61 @@ class McaBindingProbeTest {
                     + "stay_in_village command, which a visiting trader is offered");
         }
         return "answers hook target getValidAnswers(ServerPlayer, " + villager.getSimpleName() + ")";
+    }
+
+    /**
+     * The person's hurt hook's target, as its contract names it: MCA's villager declares its own
+     * {@code hurt(DamageSource, float)} returning a boolean -- under its SRG name on the Forge builds, which ship
+     * SRG names for the Minecraft methods they override, and its official name on NeoForge.
+     */
+    private static String hurtHookReport(ClassLoader loader, String root, String jar) throws Exception {
+        Class<?> villager = Class.forName(root + ".entity.VillagerEntityMCA", false, loader);
+        Class<?> source = Class.forName("net.minecraft.world.damagesource.DamageSource", false, loader);
+        Method hurt = null;
+        for (String name : List.of("hurt", "m_6469_")) {
+            try {
+                hurt = villager.getDeclaredMethod(name, source, float.class);
+                break;
+            } catch (NoSuchMethodException absent) {
+                // the other name
+            }
+        }
+        assertNotNull(hurt, jar + ": VillagerEntityMCA no longer overrides hurt(DamageSource, float), "
+                + "so the person's hurt hook would not land");
+        assertEquals(boolean.class, hurt.getReturnType(), jar + ": VillagerEntityMCA#hurt changed shape");
+        return "hurt hook target " + hurt.getName() + "(DamageSource, float)";
+    }
+
+    /**
+     * The trader-standing hook's target, as its contract names it: MCA's static
+     * {@code Constraint#allMatching(VillagerLike, ServerPlayer)} returning a {@code Set}, the only method of that
+     * name; and MCA's Trade button, which still asks for the {@code trader} constraint that hook admits.
+     */
+    private static String traderConstraintHookReport(URLClassLoader loader, String root, String jar) throws Exception {
+        Class<?> constraint = Class.forName(root + ".entity.interaction.Constraint", false, loader);
+        Class<?> villagerLike = Class.forName(root + ".entity.VillagerLike", false, loader);
+        Class<?> player = Class.forName("net.minecraft.server.level.ServerPlayer", false, loader);
+        Method matching = constraint.getDeclaredMethod("allMatching", villagerLike, player);
+        assertTrue(java.lang.reflect.Modifier.isStatic(matching.getModifiers()), jar + ": Constraint#allMatching is no longer static");
+        assertEquals(java.util.Set.class, matching.getReturnType(), jar + ": Constraint#allMatching changed shape");
+        assertEquals(1, java.util.Arrays.stream(constraint.getDeclaredMethods())
+                .filter(method -> method.getName().equals("allMatching")).count(),
+                jar + ": Constraint has another allMatching, which the hook's name-only selector would also enter");
+        URL gui = loader.findResource("assets/mca/api/gui/main.json");
+        assertNotNull(gui, jar + ": MCA's main screen definition is missing");
+        try (var stream = gui.openStream()) {
+            boolean trade = false;
+            for (var element : com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(stream,
+                    java.nio.charset.StandardCharsets.UTF_8)).getAsJsonArray()) {
+                var button = element.getAsJsonObject();
+                if ("gui.button.trade".equals(button.get("identifier").getAsString())) {
+                    trade = button.has("constraints") && List.of(button.get("constraints").getAsString().split(","))
+                            .contains("trader");
+                }
+            }
+            assertTrue(trade, jar + ": MCA's Trade button no longer asks for the trader constraint the hook admits");
+        }
+        return "trader hook target allMatching(" + villagerLike.getSimpleName() + ", ServerPlayer)";
     }
 
     /**

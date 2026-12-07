@@ -54,6 +54,19 @@ public final class Hooks {
     public static final String MCA_COMBAT_TASK = "mca.combat_task";
 
     /**
+     * MCA's villager {@code hurt}, at its head: a hidden person refuses every hit but this mod's relay before MCA
+     * reacts to it (its hurt line, hearts, bounty and guards), as the loader's attack event would only afterwards.
+     */
+    public static final String MCA_PROXY_HURT = "mca.proxy_hurt";
+
+    /**
+     * MCA's constraint matching, on its way out: the person of an actor that keeps a shop of its own (a Wandering
+     * Trader, a Workers merchant) stands as one of MCA's traders, so MCA's screen shows its Trade button, which
+     * opens the actor's own shop.
+     */
+    public static final String MCA_TRADER_CONSTRAINT = "mca.trader_constraint";
+
+    /**
      * One hook's contract: what it hooks, where, and what happens when it is missing. Targets are
      * described, not named in full: the dotted names live only in the mixin classes themselves, the
      * build-time allowlist's exact entries.
@@ -130,7 +143,24 @@ public final class Hooks {
                     "MCA Reborn 7.7.x+ (Forge 1.20.1 / NeoForge 1.21.1)", "server",
                     "forwards weapon range and delayed upswing to Better Mob Combat when active without Reimagined",
                     "head (2 methods)",
-                    "MCA 7.7+ villagers use vanilla melee timing when Better Mob Combat 1.3.0 is present"));
+                    "MCA 7.7+ villagers use vanilla melee timing when Better Mob Combat 1.3.0 is present"),
+            new Contract(MCA_PROXY_HURT, "mca",
+                    "<mca root>.entity.VillagerEntityMCA",
+                    "hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z (m_6469_ on Forge)",
+                    "MCA Reborn 7.6.20-7.7.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "server",
+                    "runs for every villager and every relayed hit; a hidden person refuses any other hit (a sweep, "
+                            + "a splash, a blast) before MCA reacts", "head",
+                    "the attack event still refuses the damage, but MCA's own reaction to it -- its hurt line, "
+                            + "hearts, bounty and guards -- runs first, as before 0.3.4"),
+            new Contract(MCA_TRADER_CONSTRAINT, "mca",
+                    "<mca root>.entity.interaction.Constraint",
+                    "static allMatching(L<mca root>/entity/VillagerLike;Lnet/minecraft/server/level/ServerPlayer;)"
+                            + "Ljava/util/Set;",
+                    "MCA Reborn 7.6.20-7.7.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "server",
+                    "runs for every villager; the person of an actor that keeps a shop of its own gains MCA's "
+                            + "trader standing (TRADER, never NOT_TRADER), in MCA's own set", "return",
+                    "MCA's screen shows no Trade button for such a person; a crouching click and "
+                            + "/mcamobcompat character trade still open the shop, as before 0.3.5"));
 
     /** Injected handler name fragment to the hook it belongs to, and how many of that kind it needs. */
     static final Map<String, String> HANDLERS = Map.ofEntries(
@@ -147,7 +177,9 @@ public final class Hooks {
             Map.entry("mcamobcompat$copyPropertiesHead", MCA_MODEL_ANIMATION),
             Map.entry("mcamobcompat$copyPropertiesTail", MCA_MODEL_ANIMATION),
             Map.entry("mcamobcompat$bmcWithinRange", MCA_COMBAT_TASK),
-            Map.entry("mcamobcompat$bmcStart", MCA_COMBAT_TASK));
+            Map.entry("mcamobcompat$bmcStart", MCA_COMBAT_TASK),
+            Map.entry("mcamobcompat$proxyHurt", MCA_PROXY_HURT),
+            Map.entry("mcamobcompat$traderConstraint", MCA_TRADER_CONSTRAINT));
 
     /**
      * Handler name fragment to the call sites it needs before its hook counts as armed, where that is more

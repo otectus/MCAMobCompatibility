@@ -16,14 +16,16 @@ import java.util.Set;
  * {@code gradle.properties} and listed with their checksums in
  * {@code docs/NATIVE_CHARACTER_COMPATIBILITY.md}.
  *
- * <p>Forge 1.20.1: Guard Villagers, Villager Recruits and Villager Workers, all audited.
+ * <p>Forge 1.20.1: Guard Villagers, Villager Recruits, Villager Workers, Realm RPG: Sea Dwellers
+ * (2.9.9), and [Let's Do] Vinery (1.4.41), all audited.
  */
 public final class PlatformArtifacts {
 
     /** The loader this jar is built for, for messages. */
     public static final String LOADER = "Forge";
 
-    private static final Set<String> VERIFIED = Set.of(ModIds.GUARD_VILLAGERS, ModIds.RECRUITS, ModIds.WORKERS);
+    private static final Set<String> VERIFIED = Set.of(
+            ModIds.GUARD_VILLAGERS, ModIds.RECRUITS, ModIds.WORKERS, ModIds.SEA_DWELLERS, ModIds.VINERY);
 
     /**
      * The audited builds of the mods an accessory integration reaches inside of, by mod id: Mob Player Animator,

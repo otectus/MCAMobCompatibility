@@ -36,6 +36,7 @@ configurations {
     gameTestImplementation.extendsFrom implementation
     gameTestRuntimeOnly.extendsFrom runtimeOnly
     runtimeProbeImplementation.extendsFrom implementation
+    runtimeProbeRuntimeOnly.extendsFrom runtimeOnly
 }
 
 
@@ -69,11 +70,41 @@ minecraft {
 
         client {
             property 'forge.enabledGameTestNamespaces', mod_id
+            if (project.hasProperty('withIronsProbe') || project.hasProperty('withGoetyProbe')) {
+                workingDirectory project.file('run-client')
+                if (project.hasProperty('withIronsProbe')) {
+                    property 'mcamobcompat.ironsProbe', 'true'
+                    args '--username', 'ProbeIrons', '--quickPlayMultiplayer', '127.0.0.1:25577'
+                } else {
+                    property 'mcamobcompat.goetyProbe', 'true'
+                    args '--username', 'ProbeGoety', '--quickPlayMultiplayer', '127.0.0.1:25578'
+                }
+                mods {
+                    mcamobcompat_probe {
+                        source sourceSets.runtimeProbe
+                    }
+                }
+            }
         }
 
         server {
             property 'forge.enabledGameTestNamespaces', mod_id
             args '--nogui'
+            if (project.hasProperty('withIronsProbe') || project.hasProperty('withGoetyProbe') || project.hasProperty('mcaOnly')) {
+                workingDirectory project.file('run-server')
+            }
+            if (project.hasProperty('withIronsProbe') || project.hasProperty('withGoetyProbe')) {
+                if (project.hasProperty('withIronsProbe')) {
+                    property 'mcamobcompat.ironsProbe', 'true'
+                } else {
+                    property 'mcamobcompat.goetyProbe', 'true'
+                }
+                mods {
+                    mcamobcompat_probe {
+                        source sourceSets.runtimeProbe
+                    }
+                }
+            }
         }
 
         // `gradlew runGameTestServer` runs every GameTest in the mcamobcompat namespace against the
@@ -82,6 +113,15 @@ minecraft {
         gameTestServer {
             workingDirectory project.file('run-gametest')
             property 'forge.enabledGameTestNamespaces', gameTestNamespaces()
+            if (project.hasProperty('vineryRestartPhase')) {
+                property 'vinery.restart.phase', project.property('vineryRestartPhase').toString()
+            }
+            if (project.hasProperty('ironsRestartPhase')) {
+                property 'irons.restart.phase', project.property('ironsRestartPhase').toString()
+            }
+            if (project.hasProperty('goetyRestartPhase')) {
+                property 'goety.restart.phase', project.property('goetyRestartPhase').toString()
+            }
             mods {
                 mcamobcompat_tests {
                     source sourceSets.gameTest
@@ -104,6 +144,9 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
  * vanilla characters need nothing but MCA.
  */
 def gameTestNamespaces() {
+    if (project.hasProperty('vineryRestartPhase')) return 'mcamobcompat_vinery_restart'
+    if (project.hasProperty('ironsRestartPhase')) return 'mcamobcompat_irons_restart'
+    if (project.hasProperty('goetyRestartPhase')) return 'mcamobcompat_goety_restart'
     if (project.hasProperty('mcaOnly')) {
         return 'mcamobcompat_vanilla'
     }
@@ -115,6 +158,10 @@ def gameTestNamespaces() {
     if (project.hasProperty('withCrime')) namespaces << 'mcamobcompat_crime'
     if (project.hasProperty('withRecruits') || project.hasProperty('withWorkers')) namespaces << 'mcamobcompat_recruits'
     if (project.hasProperty('withWorkers')) namespaces << 'mcamobcompat_workers'
+    if (project.hasProperty('withSeaDwellers')) namespaces << 'mcamobcompat_seadwellers'
+    if (project.hasProperty('withVinery')) namespaces << 'mcamobcompat_vinery'
+    if (project.hasProperty('withIrons')) namespaces << 'mcamobcompat_irons'
+    if (project.hasProperty('withGoety')) namespaces << 'mcamobcompat_goety'
     // MCA: Crime's law on a recruit's person: needs both mods.
     if (project.hasProperty('withCrime') && (project.hasProperty('withRecruits') || project.hasProperty('withWorkers'))) {
         namespaces << 'mcamobcompat_crime_recruits'
@@ -125,6 +172,8 @@ def gameTestNamespaces() {
 repositories {
     // Architectury API (hard runtime dependency of MCA Reborn's Forge build).
     maven { url = 'https://maven.architectury.dev/' }
+    // CurseMaven for dev-only optional mods fetched under opt-in flags (-PwithSeaDwellers).
+    maven { url = 'https://cursemaven.com'; content { includeGroup 'curse.maven' } }
 
     // MCA Reborn via Modrinth Maven. exclusiveContent keeps this repo scoped to the
     // maven.modrinth group and routes resolution through ForgeGradle's deobf pipeline.
@@ -314,8 +363,8 @@ dependencies {
     // runtime therefore cannot apply. remapDevMods (below) rewrites every SRG member name in a
     // copy of the jar -- annotations included -- to the official names a dev run uses.
     devModSource "maven.modrinth:minecraft-comes-alive-reborn:${mcaDevVersion}"
-    if (!project.hasProperty('mcaDev77')) {
-        // Architectury API (Forge) -- MCA 7.6's Forge build needs it on the dev run classpath. This
+    if (!project.hasProperty('mcaDev77') || project.hasProperty('withVinery')) {
+        // Architectury API (Forge) -- MCA 7.6's Forge build and [Let's Do] Vinery need it on the dev run classpath. This
         // mod names not one Architectury symbol, so it is never a compile dependency: an accidental
         // `import dev.architectury.*` stays a compile error. (MCA 7.7 drops Architectury, which is
         // why mods.toml does not declare it.)
@@ -324,10 +373,10 @@ dependencies {
 
     // Optional mods and their libraries, for dev runs and GameTests only, one flag per mod. Pinned
     // in gradle.properties; runtime-only so that nothing can ever compile against them.
-    if (project.hasProperty('withSwem') || project.hasProperty('withIcy') || project.hasProperty('withCrime')) {
+    if (project.hasProperty('withSwem') || project.hasProperty('withIcy') || project.hasProperty('withCrime') || project.hasProperty('withSeaDwellers') || project.hasProperty('withIrons')) {
         devModSource "maven.modrinth:geckolib:${dev_geckolib_version}"
     }
-    if (project.hasProperty('withSwem')) {
+    if (project.hasProperty('withSwem') || project.hasProperty('withIrons')) {
         devModSource "maven.modrinth:playeranimator:${dev_playeranimator_version}"
     }
     if (project.hasProperty('withIcy')) {
@@ -348,6 +397,29 @@ dependencies {
     }
     if (project.hasProperty('withWorkers')) {
         devModSource "maven.modrinth:villager-workers:${dev_workers_version}"
+    }
+    if (project.hasProperty('withSeaDwellers')) {
+        devModSource "curse.maven:nocubes-sea-dwellers-536530:${dev_seadwellers_file}"
+    }
+    if (project.hasProperty('withVinery')) {
+        devModSource "maven.modrinth:lets-do-vinery:${dev_vinery_version}"
+    }
+    if (project.hasProperty('withIrons') || project.hasProperty('ironsRestartPhase')
+            || project.hasProperty('withGoety') || project.hasProperty('goetyRestartPhase')
+            || project.hasProperty('withGoetyProbe')) {
+        devModSource "maven.modrinth:curios:${dev_curios_version}"
+    }
+    if (project.hasProperty('withIrons') || project.hasProperty('ironsRestartPhase')) {
+        devModSource "maven.modrinth:irons-lib:${dev_irons_lib_version}"
+        devModSource "maven.modrinth:irons-spells-n-spellbooks:${dev_irons_spellbooks_version}"
+        devModSource "maven.modrinth:irons-artifice:${dev_irons_artifice_version}"
+        devModSource "maven.modrinth:puzzles-lib:${dev_puzzleslib_version}"
+        devModSource "maven.modrinth:illager-invasion:${dev_illager_invasion_version}"
+        devModSource "maven.modrinth:in-control:${dev_incontrol_version}"
+    }
+    if (project.hasProperty('withGoety') || project.hasProperty('goetyRestartPhase')
+            || project.hasProperty('withGoetyProbe')) {
+        devModSource "maven.modrinth:goety:${dev_goety_version}"
     }
     // MCA: Crime is not on Modrinth in the version the effect mirror targets, so -PwithCrime takes a
     // built jar: -PcrimeJar=<path to mcacrime-<version>.jar> (its Forge 1.20.1 release jar). It runs the
@@ -480,6 +552,12 @@ tasks.register('checkJarContents') {
                          'icy/betterhorses/', 'com/github/alexthe666/', 'codx/codxlib/',
                          'dev/terminalmc/golemskillcreepers/', 'com/talhanation/',
                          'com/aetherianartificer/townstead/',
+                         'net/mcreator/seadwellers/', 'net/mcreator/realmrpgseadwellersremaster/',
+                         'net/satisfy/vinery/', 'net/satisfy/foundation/',
+                         'io/redspace/ironsspellbooks/', 'io/redspace/irons_artifice/',
+                         'io/redspace/ironslib/', 'mcjty/incontrol/',
+                         'software/bernie/geckolib/',
+                         'com/Polarice3/Goety/', 'com/Vivideru/Goety/',
                          'forge/net/mca/', 'net/mca/', 'forge/net/conczin/mca/',
                          'net/conczin/mca/', 'dev/architectury/',
                          // The GameTest mod is its own source set and must never reach this jar.
@@ -495,6 +573,12 @@ tasks.register('checkJarContents') {
                               'com/izofar/takesapillage', 'com/faboslav/friendsandfoes',
                               'baguchan/enchantwithmob', 'com/yellowbrossproductions/illageandspillage',
                               'me/Thelnfamous1/', 'bmc_re/better_mob_combat', 'net/bettercombat', 'dev/kosmx/playerAnim',
+                              'net/mcreator/seadwellers', 'net/mcreator/realmrpgseadwellersremaster',
+                              'net/satisfy/vinery', 'net/satisfy/foundation',
+                              'io/redspace/ironsspellbooks', 'io/redspace/irons_artifice',
+                              'io/redspace/ironslib', 'mcjty/incontrol',
+                              'software/bernie/geckolib',
+                              'com/Polarice3/Goety', 'com/Vivideru/Goety',
                               // Optional mods' dotted names that no class may hold at all.
                               'tallestegg.guardvillagers', 'com.alaharranhonor.swem',
                               'mokiyoki.enhancedanimals', 'com.dragn0007', 'icy.betterhorses',
@@ -502,7 +586,12 @@ tasks.register('checkJarContents') {
                               'fuzs.illagerinvasion', 'com.teamabnormals.savage_and_ravage',
                               'com.izofar.takesapillage', 'com.faboslav.friendsandfoes',
                               'baguchan.enchantwithmob', 'com.yellowbrossproductions.illageandspillage',
-                              'dev.architectury']
+                              'net.mcreator.seadwellers', 'net.mcreator.realmrpgseadwellersremaster',
+                              'net.satisfy.vinery', 'net.satisfy.foundation',
+                              'io.redspace.ironsspellbooks', 'io.redspace.irons_artifice',
+                              'io.redspace.ironslib', 'mcjty.incontrol',
+                              'software.bernie.geckolib', 'dev.architectury',
+                              'com.Polarice3.Goety', 'com.Vivideru.Goety']
         // Dotted form is a Class.forName or Mixin target name. Each root may appear only in the exact
         // class files listed -- the reflective bindings and the optional hooks -- and no prefix matches.
         def dottedAllowlist = [
@@ -511,19 +600,25 @@ tasks.register('checkJarContents') {
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
-                                                     'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class'],
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaProxyHurtHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaTraderConstraintHook.class'],
                 'net.conczin.mca'                 : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
-                                                     'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class'],
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaProxyHurtHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaTraderConstraintHook.class'],
                 'net.mca.'                        : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
-                                                     'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class'],
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaProxyHurtHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaTraderConstraintHook.class'],
                 'com.talhanation.recruits'        : ['dev/otectus/mcamobcompat/integration/recruits/RecruitsBinding.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/RecruitsConversionHook.class'],
                 'com.talhanation.workers'         : ['dev/otectus/mcamobcompat/integration/workers/WorkersBinding.class'],
@@ -645,11 +740,14 @@ tasks.register('verifyProductionJar') {
                 }
             }
             ['assets/mcamobcompat/lang/en_us.json', 'pack.mcmeta', 'mcamobcompat.mixins.json',
+             'dev/otectus/mcamobcompat/hook/mixin/EntityRenderHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
+             'dev/otectus/mcamobcompat/hook/mixin/McaProxyHurtHook.class',
+             'dev/otectus/mcamobcompat/hook/mixin/McaTraderConstraintHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/RecruitsConversionHook.class',
              'dev/otectus/mcamobcompat/hook/HookPlugin.class'].each {
                 if (zip.getEntry(it) == null) {

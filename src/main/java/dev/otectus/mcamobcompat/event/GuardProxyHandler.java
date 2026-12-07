@@ -1,18 +1,28 @@
 package dev.otectus.mcamobcompat.event;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
+import dev.otectus.mcamobcompat.bridge.GuardBridge;
+import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.bridge.GuardProxySync;
 import dev.otectus.mcamobcompat.character.CharacterBridge;
 import dev.otectus.mcamobcompat.character.CharacterDepartures;
+import dev.otectus.mcamobcompat.character.CharacterOrigin;
+import dev.otectus.mcamobcompat.character.CharacterSettlement;
 import dev.otectus.mcamobcompat.character.CharacterTransitions;
 import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.EnlistContext;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.combat.CombatPolicy;
+import dev.otectus.mcamobcompat.combat.CombatRelations;
+import dev.otectus.mcamobcompat.integration.guardvillagers.GuardMeleeCombatGoal;
 import dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures;
+import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.mca.McaEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -22,6 +32,7 @@ import net.minecraft.world.entity.monster.AbstractIllager;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -43,7 +54,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
@@ -85,12 +98,27 @@ public final class GuardProxyHandler {
     private static final Map<ServerLevel, Queue<Mob>> PENDING_IMMEDIATE =
             Collections.synchronizedMap(new WeakHashMap<>());
 
+    /** Actor UUIDs currently queued in {@link #PENDING_IMMEDIATE} (prevents duplicate queueing on repeat notifications). */
+    private static final Set<UUID> PENDING_ACTORS = ConcurrentHashMap.newKeySet();
+
+    /** Actors observed unloading cleanly this session (chunk unload, dimension change, Carry On unload). */
+    private static final Set<UUID> UNLOADED_ACTORS = ConcurrentHashMap.newKeySet();
+
     private GuardProxyHandler() {
     }
 
-    /** Clears pending immediate-creation queues. Called when a server stops. */
+    /** Clears pending immediate-creation queues and transient session tracking. Called when a server stops. */
     public static void clearPending() {
         PENDING_IMMEDIATE.clear();
+        PENDING_ACTORS.clear();
+        UNLOADED_ACTORS.clear();
+    }
+
+    /** Clears the in-memory unloaded-chunk marker for {@code actorId} (used when simulating a fresh server start in tests). */
+    public static void forgetUnloadedActor(UUID actorId) {
+        if (actorId != null) {
+            UNLOADED_ACTORS.remove(actorId);
+        }
     }
 
     /**
@@ -112,7 +140,7 @@ public final class GuardProxyHandler {
         }
         NativeCharacterAdapter claimant = NativeCharacterAdapters.claimant(mob);
         if ((claimant != null && claimant.hostileRole()) || mob instanceof AbstractIllager || mob instanceof Witch
-                || mob.getType() == EntityType.WANDERING_TRADER) {
+                || WanderingTraderAdapter.INSTANCE.supports(mob)) {
             // The start of a hostile/visitor actor's tick: its despawn check is over, and a trader's timer is
             // read before its own countdown runs (see VanillaDepartures).
             VanillaDepartures.onTickStart(mob);
@@ -149,8 +177,13 @@ public final class GuardProxyHandler {
             return;
         }
         // A person is created apart from whether anyone may talk to it: a hostile Pillager has one too.
-        if (mob.tickCount % CREATE_INTERVAL == 0 && mob.isAlive() && adapter != null && adapter.createsIdentity(mob)) {
-            GuardProxy.create(level, mob);
+        if (mob.tickCount % CREATE_INTERVAL == 0 && mob.isAlive()) {
+            if (GuardBridge.isBridgedGuard(mob)) {
+                GuardIdentityStore.ensureRecord(mob);
+            }
+            if (adapter != null && adapter.createsIdentity(mob)) {
+                GuardProxy.create(level, mob);
+            }
         }
     }
 
@@ -177,7 +210,115 @@ public final class GuardProxyHandler {
                 proxy.stopRiding();
             }
             GuardProxySync.pin(guard, proxy);
+            return;
         }
+        if (guard == null && proxy.tickCount >= GuardProxy.CREATE_GRACE_TICKS
+                && proxy.tickCount % CREATE_INTERVAL == 0
+                && proxy.level() instanceof ServerLevel level) {
+            tryRepairConfirmedOrphan(level, proxy);
+        }
+    }
+
+    /**
+     * Safely repairs an orphaned helper villager left behind in a save (e.g. a denied spawn from 0.3.2–0.3.5
+     * or a helper positively disowned by the identity store) using strictly verified ownership and loaded-chunk
+     * evidence. Never removes legitimate MCA villagers, settled residents, enlisted persons, or unloaded owners.
+     */
+    public static boolean tryRepairConfirmedOrphan(ServerLevel level, Villager proxy) {
+        if (level == null || proxy == null || !proxy.isAlive() || proxy.isRemoved()
+                || !McaEntities.isMcaVillager(proxy)) {
+            return false;
+        }
+        if (CharacterSettlement.settledStamp(proxy) != null
+                || proxy.getPersistentData().contains(CharacterTransitions.KEY_CIVILIAN)) {
+            return false;
+        }
+        MinecraftServer server = level.getServer();
+        GuardIdentityData data = GuardIdentityStore.get(server);
+        if (data.isReadOnly()) {
+            return false;
+        }
+        UUID tagGuardId = GuardProxy.linkedGuardUuid(proxy);
+        GuardIdentityData.Entry byProxy = data.findByProxy(proxy.getUUID());
+        boolean markedProxy = tagGuardId != null || proxy.getTags().contains(GuardProxy.TAG_PROXY) || byProxy != null;
+        if (!markedProxy) {
+            return false;
+        }
+        if (byProxy != null && byProxy.origin() == CharacterOrigin.ENLISTED_PERSON) {
+            return false;
+        }
+        UUID guardId = tagGuardId != null ? tagGuardId : (byProxy != null ? byProxy.uuid() : null);
+        if (GuardProxy.guardOf(proxy) != null) {
+            return false;
+        }
+        if (guardId != null && (GuardIdentityStore.resolveLoaded(server, guardId) != null
+                || UNLOADED_ACTORS.contains(guardId))) {
+            return false;
+        }
+        if (CharacterTransport.isCarried(server, guardId, proxy.getUUID())
+                || data.pendingOperationFor(proxy.getUUID()) != null) {
+            return false;
+        }
+        GuardIdentityData.Entry entry = guardId != null ? data.find(guardId) : byProxy;
+        if (entry != null && (entry.origin() == CharacterOrigin.ENLISTED_PERSON
+                || data.isQuarantined(entry.uuid())
+                || entry.openTransition() != null
+                || data.pendingOperationFor(entry.uuid()) != null)) {
+            return false;
+        }
+
+        boolean storeDisowns = entry == null
+                || (entry.proxyUuid() != null && !entry.proxyUuid().equals(proxy.getUUID()))
+                || (entry.state().isTerminal() && entry.proxyUuid() == null);
+        boolean confirmedMissingPhantom = false;
+        if (!storeDisowns && entry.origin() == CharacterOrigin.ADOPTED_ACTOR
+                && proxy.getUUID().equals(entry.proxyUuid())
+                && !UNLOADED_ACTORS.contains(entry.uuid())
+                && allNeighbourChunksEntitiesLoaded(level, proxy.chunkPosition())) {
+            String lastDim = entry.lastDimension();
+            if (lastDim.isEmpty()) {
+                confirmedMissingPhantom = true;
+            } else {
+                ServerLevel ownerLevel = levelMatchingDimension(server, lastDim);
+                if (ownerLevel != null) {
+                    ChunkPos ownerChunk = new ChunkPos(BlockPos.of(entry.lastPos()));
+                    if (allNeighbourChunksEntitiesLoaded(ownerLevel, ownerChunk)
+                            && ownerLevel.getEntity(entry.uuid()) == null) {
+                        confirmedMissingPhantom = true;
+                    }
+                }
+            }
+        }
+        if (!storeDisowns && !confirmedMissingPhantom) {
+            return false;
+        }
+        McaMobCompat.LOGGER.info("Retiring confirmed orphan helper villager {} (actor {}, disowns={}, phantom={}).",
+                proxy.getUUID(), guardId, storeDisowns, confirmedMissingPhantom);
+        CharacterDepartures.retireConfirmedOrphan(level, proxy, data, entry);
+        return true;
+    }
+
+    private static boolean allNeighbourChunksEntitiesLoaded(ServerLevel level, ChunkPos center) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (!level.areEntitiesLoaded(ChunkPos.asLong(center.x + dx, center.z + dz))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static ServerLevel levelMatchingDimension(MinecraftServer server, String dimId) {
+        if (server == null || dimId == null || dimId.isEmpty()) {
+            return null;
+        }
+        for (ServerLevel candidate : server.getAllLevels()) {
+            if (candidate.dimension().location().toString().equals(dimId)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     /**
@@ -240,13 +381,14 @@ public final class GuardProxyHandler {
         if (event.loadedFromDisk() || !(event.getLevel() instanceof ServerLevel level)
                 || !(event.getEntity() instanceof Mob mob) || McaEntities.isMcaVillager(mob)
                 || !mob.isAlive() || mob.isRemoved()
-                || CharacterBridge.adapterOf(mob) == null
+                || (CharacterBridge.adapterOf(mob) == null && !GuardBridge.isBridgedGuard(mob))
                 || mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
                 || mob.getPersistentData().getBoolean(EnlistContext.KEY_ENLISTING)) {
             return;
         }
+        UNLOADED_ACTORS.remove(mob.getUUID());
         Queue<Mob> queue = PENDING_IMMEDIATE.computeIfAbsent(level, ignored -> new ConcurrentLinkedQueue<>());
-        if (queue.size() < PENDING_LIMIT) {
+        if (queue.size() < PENDING_LIMIT && PENDING_ACTORS.add(mob.getUUID())) {
             queue.add(mob);
         }
     }
@@ -256,13 +398,20 @@ public final class GuardProxyHandler {
         if (queue == null || queue.isEmpty()) {
             return;
         }
+        int processed = 0;
         Mob mob;
-        while ((mob = queue.poll()) != null) {
-            if (!mob.isAlive() || mob.isRemoved() || mob.level() != level
+        while (processed < PENDING_LIMIT && (mob = queue.poll()) != null) {
+            processed++;
+            PENDING_ACTORS.remove(mob.getUUID());
+            if (!GuardProxy.isPresentInLevel(level, mob)
                     || CharacterTransitions.isLeavingForTransition(mob)
                     || mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
                     || mob.getPersistentData().getBoolean(EnlistContext.KEY_ENLISTING)) {
                 continue;
+            }
+            UNLOADED_ACTORS.remove(mob.getUUID());
+            if (GuardBridge.isBridgedGuard(mob)) {
+                GuardIdentityStore.ensureRecord(mob);
             }
             NativeCharacterAdapter adapter = CharacterBridge.adapterOf(mob);
             if (adapter != null && adapter.createsIdentity(mob)) {
@@ -282,8 +431,14 @@ public final class GuardProxyHandler {
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
-        if (!(event.getEntity() instanceof Mob guard) || McaEntities.isMcaVillager(guard)
-                || (NativeCharacterAdapters.claimant(guard) == null
+        if (!(event.getEntity() instanceof Mob guard) || McaEntities.isMcaVillager(guard)) {
+            return;
+        }
+        if (!event.isCanceled()) {
+            UNLOADED_ACTORS.remove(guard.getUUID());
+        }
+        GuardMeleeCombatGoal.attachIfNeeded(guard);
+        if ((NativeCharacterAdapters.claimant(guard) == null
                 && !GuardIdentityStore.hasRecord(level.getServer(), guard.getUUID()))
                 || !guard.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)) {
             return;
@@ -300,12 +455,19 @@ public final class GuardProxyHandler {
     /**
      * A native mod replacing an actor -- a Recruits promotion -- adds the new actor inside the same
      * call that discarded the old one; the transition reads it against its open bracket. Last, and
-     * cancelled joins included, so the bracket sees exactly what Recruits got.
+     * cancelled joins included, so the bracket sees exactly what Recruits got; canceled fresh joins are
+     * evicted immediately from {@link #PENDING_IMMEDIATE}.
      */
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onReplacementJoin(EntityJoinLevelEvent event) {
-        if (event.getLevel() instanceof ServerLevel && event.getEntity() instanceof Mob mob
+        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob
                 && !McaEntities.isMcaVillager(mob)) {
+            if (event.isCanceled() && PENDING_ACTORS.remove(mob.getUUID())) {
+                Queue<Mob> queue = PENDING_IMMEDIATE.get(level);
+                if (queue != null) {
+                    queue.remove(mob);
+                }
+            }
             CharacterTransitions.onActorJoined(mob, event.isCanceled());
         }
     }
@@ -335,8 +497,17 @@ public final class GuardProxyHandler {
             return;
         }
         Entity.RemovalReason reason = mob.getRemovalReason();
-        if (reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
+        if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK
+                || reason == Entity.RemovalReason.CHANGED_DIMENSION
+                || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
             if (!McaEntities.isMcaVillager(mob) && (mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
+                    || CharacterBridge.adapterOf(mob) != null
+                    || GuardIdentityStore.hasRecord(level.getServer(), mob.getUUID()))) {
+                UNLOADED_ACTORS.add(mob.getUUID());
+            }
+            if (reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER
+                    && !McaEntities.isMcaVillager(mob)
+                    && (mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
                     || CharacterBridge.isBridgedActor(mob))) {
                 CharacterTransport.onActorUnloadedWithPlayer(level, mob);
             }
@@ -438,6 +609,12 @@ public final class GuardProxyHandler {
         NativeCharacterAdapter owner = actor == null ? null : NativeCharacterAdapters.claimant(actor);
         if (actor == null || (owner != null && owner.isolatesIdentity()) || actor == attacker || !actor.isAlive()
                 || attacker.isAlliedTo(actor) || !attacker.canAttack(actor)) {
+            event.setCanceled(true);
+            return;
+        }
+        CombatRelations.Hit hit = CombatRelations.resolve(attacker, actor);
+        if (hit != null && hit.attackerKind().npc() && hit.victimKind().npc()
+                && hit.relation() != CombatPolicy.Relation.ENEMY && !hit.selfDefence()) {
             event.setCanceled(true);
             return;
         }

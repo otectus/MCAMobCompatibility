@@ -97,12 +97,14 @@ public final class GuardBridgeHandler {
      * heartbeat instead: a native mod that replaces an actor (a Recruits promotion) adds the new one
      * inside the very call the character moves over in, and a record made at its join would compete.
      */
+    /**
+     * Previously created guard identity records synchronously during {@code EntityJoinLevelEvent};
+     * deferred to post-join accepted-entity tick/drain in {@link GuardProxyHandler} so spawns denied
+     * by spawn-control mods never leak persistent records or creation events.
+     */
     @SubscribeEvent
     public static void onEntityJoin(EntityJoinLevelEvent event) {
-        if (event.getLevel() instanceof ServerLevel && event.getEntity() instanceof Mob actor
-                && dev.otectus.mcamobcompat.bridge.GuardBridge.isBridgedGuard(actor)) {
-            GuardIdentityStore.ensureRecord(actor);
-        }
+        // Intentional no-op: record creation waits until the entity is confirmed present in ServerLevel.
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -141,7 +143,12 @@ public final class GuardBridgeHandler {
                 ? GuardProxy.nearbyGuardOf(selected)
                 : selected instanceof Mob mob && !McaEntities.isMcaVillager(mob) ? mob : null;
         if (selectedProxy && actor == null) {
-            // An identity whose actor is not here: nothing should open MCA for an invisible villager.
+            // An identity whose actor is not here: never open MCA for an actorless or invisible helper,
+            // and clean up positively-confirmed orphan helpers on the server.
+            if (!client && selected instanceof Villager orphanCandidate
+                    && event.getLevel() instanceof ServerLevel serverLevel) {
+                GuardProxyHandler.tryRepairConfirmedOrphan(serverLevel, orphanCandidate);
+            }
             cancel(event, InteractionResult.SUCCESS);
             return;
         }

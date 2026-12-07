@@ -1,6 +1,7 @@
 package dev.otectus.mcamobcompat.hook;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
@@ -20,6 +21,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class HookPluginTest {
 
+    /**
+     * Before as well as after: where the unit tests run inside the game's transforming class loader (NeoForge),
+     * a real MCA class loaded during start-up records its real injections before the first test.
+     */
+    @BeforeEach
     @AfterEach
     void forget() {
         Hooks.resetForTest();
@@ -104,6 +110,26 @@ class HookPluginTest {
         Hooks.recordInjections("mcamobcompat$bmcStart", "a.ExtendedMeleeAttackTask", 1);
         assertTrue(Hooks.armed(Hooks.MCA_COMBAT_TASK));
         assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_COMBAT_TASK)));
+    }
+
+    @Test
+    void thePersonsHurtHookIsItsOwnAndArmedByItsOneHandler() {
+        assertFalse(Hooks.armed(Hooks.MCA_PROXY_HURT), "Nothing has landed yet.");
+        Hooks.recordInjections("mcamobcompat$command", "a.VillagerCommandHandler", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_PROXY_HURT), "The command hook says nothing about a person's hurt.");
+        Hooks.recordInjections("mcamobcompat$proxyHurt", "a.VillagerEntityMCA", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_PROXY_HURT));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_PROXY_HURT)));
+    }
+
+    @Test
+    void theTraderStandingHookIsItsOwnAndArmedByItsOneHandler() {
+        assertFalse(Hooks.armed(Hooks.MCA_TRADER_CONSTRAINT), "Nothing has landed yet.");
+        Hooks.recordInjections("mcamobcompat$answers", "a.Question", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_TRADER_CONSTRAINT), "The answers hook says nothing about MCA's constraints.");
+        Hooks.recordInjections("mcamobcompat$traderConstraint", "a.Constraint", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_TRADER_CONSTRAINT));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_TRADER_CONSTRAINT)));
     }
 
 }

@@ -434,7 +434,9 @@ public final class CharacterGameTests {
         h.runAtTickTime(190, () -> {
             h.assertTrue(!GuardReflection.patrolling(guard).orElse(true),
                     "An MCA order that only persisted was applied again over the guard's own order");
-            h.assertTrue("STAY".equals(McaBinding.moveState(identity).orElse("")), "MCA's own state was changed");
+            // Since 0.3.4 MCA's screen shows the order the guard carries out: the guard's own release, not the old Stay.
+            h.assertTrue("MOVE".equals(McaBinding.moveState(identity).orElse("")),
+                    "MCA's screen still shows " + McaBinding.moveState(identity).orElse("?") + " for a released guard");
             guard.discard();
             identity.discard();
             h.succeed();

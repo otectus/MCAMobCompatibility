@@ -5,6 +5,7 @@ import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.bridge.GuardProxySync;
+import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import dev.otectus.mcamobcompat.util.ItemStacks;
@@ -250,16 +251,18 @@ public final class CharacterSettlement {
     }
 
     /**
-     * Lets the trader's own caravan go: each llama leashed to it is unleashed without a lead dropping, so no
-     * lead is duplicated and no leash names a removed trader. Nothing is tamed, re-leashed or given an owner,
-     * and a llama a player leashed or tamed is not the trader's and is never touched. Freed trader llamas
-     * keep vanilla's own timer and wander off when their caravan's time ends.
+     * Lets the trader's own caravan go: each trader llama or Vinery mule leashed to it is unleashed without a lead
+     * dropping, so no lead is duplicated and no leash names a removed trader. Nothing is tamed, re-leashed or given
+     * an owner, and an animal a player leashed or tamed is not the trader's and is never touched. Freed caravan
+     * companions keep their own timer and wander off when their caravan's time ends.
      */
     static int releaseLlamas(Mob actor) {
         int released = 0;
-        for (TraderLlama llama : actor.level().getEntitiesOfClass(TraderLlama.class,
-                actor.getBoundingBox().inflate(LLAMA_RANGE), llama -> llama.getLeashHolder() == actor)) {
-            llama.dropLeash(true, false);
+        for (Mob companion : actor.level().getEntitiesOfClass(Mob.class,
+                actor.getBoundingBox().inflate(LLAMA_RANGE),
+                mob -> mob.getLeashHolder() == actor
+                        && (mob instanceof TraderLlama || WanderingTraderAdapter.isVineryMule(mob)))) {
+            companion.dropLeash(true, false);
             released++;
         }
         return released;

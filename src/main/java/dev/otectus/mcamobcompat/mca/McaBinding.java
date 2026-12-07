@@ -218,6 +218,14 @@ public final class McaBinding {
     /** Its field, bound by shape at start without initialising MCA's enum; read on first use. */
     private static volatile java.lang.reflect.Field villageSpaceField;
 
+    /**
+     * {@code Constraint.TRADER} and {@code NOT_TRADER}: MCA's standing for a villager who trades, which its
+     * Trade button requires. Bound by shape like the field above; read only inside MCA's own constraint
+     * matching, by which time MCA has initialised its enum.
+     */
+    private static volatile java.lang.reflect.Field traderField;
+    private static volatile java.lang.reflect.Field notTraderField;
+
     /** {@code FamilyTree#get(ServerLevel)}, {@code #getOrEmpty(UUID)}, {@code #remove(UUID)}. */
     private static volatile Method familyGet;
     private static volatile Method familyLookup;
@@ -312,6 +320,19 @@ public final class McaBinding {
             villageSpaceField = field;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
             warnMissing("Constraint.VILLAGE_HAS_SPACE", t);
+        }
+
+        try {
+            Class<?> constraint = Class.forName(packageRoot + ".entity.interaction.Constraint", false, loader);
+            java.lang.reflect.Field trader = constraint.getField("TRADER");
+            java.lang.reflect.Field notTrader = constraint.getField("NOT_TRADER");
+            if (!trader.isEnumConstant() || !notTrader.isEnumConstant()) {
+                throw new NoSuchFieldException("Constraint.TRADER or NOT_TRADER is not an enum constant");
+            }
+            traderField = trader;
+            notTraderField = notTrader;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+            warnMissing("Constraint.TRADER", t);
         }
 
         // A visitor's temporary mark, and MCA's own interaction session. getInteractions() has a covariant
@@ -1118,6 +1139,15 @@ public final class McaBinding {
      * with no player recorded as the leader. False when unbound or the name is not one of MCA's.
      */
     public static boolean setMoveState(Entity entity, String state) {
+        return setMoveState(entity, state, null);
+    }
+
+    /**
+     * Sets MCA's own movement order on this villager, with {@code leader} as the player a {@code FOLLOW} follows
+     * (MCA's own follow memory), as MCA's own Follow command records it; null records nobody. False when unbound or
+     * the name is not one of MCA's.
+     */
+    public static boolean setMoveState(Entity entity, String state, Player leader) {
         Method setter = setMoveState;
         Object brain = boundBrain(entity, setter);
         if (brain == null || state == null) {
@@ -1127,7 +1157,7 @@ public final class McaBinding {
             Class<?> type = setter.getParameterTypes()[0];
             for (Object constant : type.getEnumConstants()) {
                 if (((Enum<?>) constant).name().equals(state)) {
-                    setter.invoke(brain, constant, null);
+                    setter.invoke(brain, constant, "FOLLOW".equals(state) ? leader : null);
                     return true;
                 }
             }
@@ -1511,6 +1541,57 @@ public final class McaBinding {
         }
     }
 
+    /** Whether MCA's trader standing can be admitted on this MCA build (the constraints hook's half). */
+    public static boolean canAdmitTrader() {
+        return traderField != null && notTraderField != null;
+    }
+
+    /**
+     * Gives the set MCA's {@code Constraint#allMatching} just built its trader standing: {@code TRADER} added,
+     * {@code NOT_TRADER} removed. In place, so the set keeps the class MCA built (MCA 7.7.2 checks the classes in
+     * its packets, as the dialogue answers taught); false, and the set as it was, when it cannot be changed.
+     */
+    @SuppressWarnings("unchecked")
+    public static boolean admitTrader(java.util.Set<?> constraints) {
+        java.lang.reflect.Field trader = traderField;
+        java.lang.reflect.Field notTrader = notTraderField;
+        if (constraints == null || trader == null || notTrader == null) {
+            return false;
+        }
+        Object admitted;
+        Object refused;
+        try {
+            admitted = trader.get(null);
+            refused = notTrader.get(null);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError t) {
+            traderField = null;
+            notTraderField = null;
+            retire("Constraint.TRADER", t);
+            return false;
+        }
+        if (!(admitted instanceof Enum<?> constant) || !sameEnum(constraints, constant)) {
+            return false;
+        }
+        try {
+            java.util.Set<Object> set = (java.util.Set<Object>) constraints;
+            set.remove(refused);
+            set.add(admitted);
+            return true;
+        } catch (UnsupportedOperationException | ClassCastException immutable) {
+            return false;
+        }
+    }
+
+    /** Whether every element of the set is a constant of the same enum as {@code constant}: MCA's own constraints. */
+    private static boolean sameEnum(java.util.Set<?> constraints, Enum<?> constant) {
+        for (Object element : constraints) {
+            if (!(element instanceof Enum<?> other) || other.getDeclaringClass() != constant.getDeclaringClass()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** The name of one of MCA's dialogue questions ({@code Question#getName()}), or empty. */
     public static Optional<String> questionName(Object question) {
         Method name = questionName;
@@ -1706,13 +1787,14 @@ public final class McaBinding {
                 + state(getInteractions != null && stopInteracting != null && getInteractingPlayer != null));
         lines.add("SpecialCaseGift (commitment gifts): " + state(specialCaseGift != null));
         lines.add("Constraint.VILLAGE_HAS_SPACE (settlement): " + state(villageSpaceField != null));
+        lines.add("Constraint.TRADER (MCA's Trade button for a shop's person): " + state(canAdmitTrader()));
         lines.add("Config.voices (MCA/vanilla voice toggles): "
                 + state(configInstance != null && useMcaVoicesField != null && useVanillaVoicesField != null));
         return lines;
     }
 
     /** How many lines {@link #describeBindings} always returns, bound or not. */
-    public static final int BINDING_LINES = 30;
+    public static final int BINDING_LINES = 31;
 
     /** Members that failed to bind or were retired this session, with the reason. */
     public static Map<String, String> failures() {
@@ -1813,6 +1895,8 @@ public final class McaBinding {
         specialCaseGift = null;
         villageSpaceRule = null;
         villageSpaceField = null;
+        traderField = null;
+        notTraderField = null;
         configInstance = null;
         useMcaVoicesField = null;
         useVanillaVoicesField = null;

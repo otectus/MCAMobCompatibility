@@ -62,6 +62,8 @@ public final class McaMobCompatConfig {
         public final ForgeConfigSpec.BooleanValue alexsMobsModule;
         public final ForgeConfigSpec.BooleanValue recruitsModule;
         public final ForgeConfigSpec.BooleanValue workersModule;
+        public final ForgeConfigSpec.BooleanValue seaDwellersModule;
+        public final ForgeConfigSpec.BooleanValue vineryModule;
         public final ForgeConfigSpec.BooleanValue carryOnModule;
         public final ForgeConfigSpec.BooleanValue townsteadModule;
         public final ForgeConfigSpec.BooleanValue betterMobCombatModule;
@@ -113,6 +115,15 @@ public final class McaMobCompatConfig {
             workersModule = builder
                     .comment("Villager Workers (mod id 'workers'), which needs Villager Recruits.")
                     .define("workers", true);
+            seaDwellersModule = builder
+                    .comment("Realm RPG: Sea Dwellers (mod id 'seadwellers'). NOTE: turning this off also",
+                            "disables protection against Heart of the Sea villager conversion, which destroys",
+                            "an MCA villager's family tree, marriage and memories.")
+                    .define("seaDwellers", true);
+            vineryModule = builder
+                    .comment("[Let's Do] Vinery (mod id 'vinery'): Wandering Winemaker visiting MCA character",
+                            "support and Vinery caravan mule mount classification.")
+                    .define("vinery", true);
             carryOnModule = builder
                     .comment("Carry On (mod id 'carryon'): carrying a character's actor keeps its MCA person,",
                             "who follows the actor to where it is put down. Off: a character cannot be picked up.")
@@ -151,6 +162,8 @@ public final class McaMobCompatConfig {
         public final ForgeConfigSpec.BooleanValue pillagersVoices;
         public final ForgeConfigSpec.BooleanValue witchesVoices;
         public final ForgeConfigSpec.BooleanValue illagersVoices;
+        public final ForgeConfigSpec.BooleanValue ironsWizardsVoices;
+        public final ForgeConfigSpec.BooleanValue seaDwellersVoices;
 
         Client(ForgeConfigSpec.Builder builder) {
             builder.comment("Rendering.").push("rendering");
@@ -219,6 +232,15 @@ public final class McaMobCompatConfig {
             illagersVoices = builder
                     .comment("Use MCA villager voices for Vindicators, Evokers, Illusioners and modded Illagers.")
                     .define("illagers", true);
+            ironsWizardsVoices = builder
+                    .comment("Use MCA villager voices for Iron's Spells 'n Spellbooks neutral wizard merchants",
+                            "(Priest, Apothecarist, Pyromancer, Cryomancer).")
+                    .define("ironsWizards", true);
+            seaDwellersVoices = builder
+                    .comment("Use MCA villager voices for Sea Dwellers Mermorphs while rendered with the",
+                            "optional aquatic MCA appearance ('[sea_dwellers] useAquaticMcaAppearance = true').",
+                            "With the default Sea Dwellers appearance, Mermorphs keep their native sounds.")
+                    .define("seaDwellers", true);
             builder.pop();
         }
     }
@@ -237,6 +259,7 @@ public final class McaMobCompatConfig {
         public final ForgeConfigSpec.BooleanValue recruitMcaVillagersAsGuards;
         public final ForgeConfigSpec.BooleanValue guardShowNameTag;
         public final ForgeConfigSpec.BooleanValue followAddonTargets;
+        public final ForgeConfigSpec.BooleanValue guardFollowWithoutHero;
         public final ForgeConfigSpec.EnumValue<GuardRecruitmentMode> guardRecruitmentMode;
         public final ForgeConfigSpec.EnumValue<AppearanceMode> guardAppearance;
 
@@ -273,8 +296,15 @@ public final class McaMobCompatConfig {
         public final ForgeConfigSpec.BooleanValue illagersFriendsAndFoes;
         public final ForgeConfigSpec.BooleanValue illagersEnchantWithMob;
         public final ForgeConfigSpec.BooleanValue illagersIllageAndSpillage;
+        public final ForgeConfigSpec.BooleanValue illagersIronsSpellbooks;
+        public final ForgeConfigSpec.BooleanValue illagersIronsArtifice;
+        public final ForgeConfigSpec.BooleanValue illagersGoety;
         public final ForgeConfigSpec.BooleanValue illagersOtherModded;
         public final ForgeConfigSpec.BooleanValue illagersAutoDetect;
+        public final ForgeConfigSpec.BooleanValue illagersArchetypeOutfits;
+
+        public final ForgeConfigSpec.BooleanValue ironsWizardMerchants;
+        public final ForgeConfigSpec.EnumValue<AppearanceMode> ironsWizardsAppearance;
 
         public final ForgeConfigSpec.BooleanValue witchesEnabled;
         public final ForgeConfigSpec.EnumValue<AppearanceMode> witchesAppearance;
@@ -283,6 +313,13 @@ public final class McaMobCompatConfig {
         public final ForgeConfigSpec.BooleanValue wanderingTradersEnabled;
         public final ForgeConfigSpec.EnumValue<AppearanceMode> wanderingTradersAppearance;
         public final ForgeConfigSpec.BooleanValue wanderingTradersAllowSettlement;
+        public final ForgeConfigSpec.BooleanValue wanderingTradersIncludeVinery;
+
+        public final ForgeConfigSpec.BooleanValue seaDwellersMcaCharacters;
+        public final ForgeConfigSpec.BooleanValue seaDwellersMcaInteraction;
+        public final ForgeConfigSpec.BooleanValue useAquaticMcaAppearance;
+        public final ForgeConfigSpec.BooleanValue seaDwellersBlockVillagerConversion;
+        public final ForgeConfigSpec.BooleanValue seaDwellersShowNameTag;
 
         public final ForgeConfigSpec.EnumValue<EditorPermission> editorPermission;
         public final ForgeConfigSpec.IntValue editorAdminPermissionLevel;
@@ -428,6 +465,14 @@ public final class McaMobCompatConfig {
                             "always pushed up, except an MCA villager while 'preventGuardFriendlyFire'",
                             "is on.")
                     .define("followAddonTargets", true);
+            guardFollowWithoutHero = builder
+                    .comment("MCA's Follow on a bridged guard (and Guard Villagers' own Follow) makes the guard",
+                            "follow the player who gave it, within a few blocks, walking with its own navigation",
+                            "and teleporting to that player when far, as Guard Villagers' own option allows --",
+                            "even where Guard Villagers would follow only a player with Hero of the Village. A",
+                            "guard with an enemy fights first. Off: Guard Villagers' own follow rule decides, and",
+                            "MCA's Follow is refused, with the reason, for a player that rule would not follow.")
+                    .define("guardFollowWithoutHero", true);
             builder.pop();
 
             builder.comment("Villager Recruits (mod id 'recruits'): recruits, shieldmen, bowmen, crossbowmen,",
@@ -564,9 +609,22 @@ public final class McaMobCompatConfig {
                             "their own '[pillagers]' section).")
                     .define("enabled", true);
             illagersAppearance = builder
-                    .comment("How clients draw bridged Illagers: MCA (their MCA person in a raider outfit",
-                            "with native Illager poses) or NATIVE (their original model).")
+                    .comment("How clients draw bridged Illagers: MCA (their MCA person in the outfit of their",
+                            "kind, with native Illager poses) or NATIVE (their original model).")
                     .defineEnum("appearance", AppearanceMode.MCA);
+            illagersArchetypeOutfits = builder
+                    .comment("Dress each Illager's MCA person for its kind, so a raid reads at a glance: the",
+                            "Pillager's coat for crossbowmen and archers, a black jerkin for axe and blade",
+                            "brutes (Vindicator), helm and plate for shield-bearers and knights, a gold-trimmed",
+                            "robe for summoners (Evoker), a blue hood for illusionists, and robes or work clothes",
+                            "for necromancers, alchemists, fire and ice casters, archivists and sappers. Known",
+                            "modded Illagers are listed; any other is judged by its name, its spells, its armour",
+                            "and what it holds, and a datapack can name the kind with the entity type tags",
+                            "'#mcamobcompat:illager_outfits/<kind>'. Chosen once per person; a person still",
+                            "in a Pillager coat this mod gave it is re-dressed for its kind. MCA's editor may",
+                            "change the clothes freely afterwards. Off: a new Illager's person wears a Pillager",
+                            "coat, as before 0.3.4, and one already dressed for its kind keeps its outfit.")
+                    .define("archetypeOutfits", true);
             illagersVindicators = builder
                     .comment("Bridge vanilla Vindicators (minecraft:vindicator).")
                     .define("vindicators", true);
@@ -596,6 +654,19 @@ public final class McaMobCompatConfig {
                     .comment("Bridge humanoid Illagers from Illage and Spillage (mod id 'illageandspillage';",
                             "excludes non-humanoid beasts and machines).")
                     .define("illageAndSpillage", true);
+            illagersIronsSpellbooks = builder
+                    .comment("Bridge hostile humanoids from Iron's Spells 'n Spellbooks (mod id 'irons_spellbooks':",
+                            "Archevoker, Cultist, Magehunter Vindicator).")
+                    .define("ironsSpellbooks", true);
+            illagersIronsArtifice = builder
+                    .comment("Bridge hostile Illagers from Iron's Arms 'n Artifice (mod id 'irons_artifice':",
+                            "Illificer, Gunslinger).")
+                    .define("ironsArtifice", true);
+            illagersGoety = builder
+                    .comment("Bridge hostile humanoid Illagers from Goety - The Dark Arts (mod id 'goety':",
+                            "Crusher, Storm Caster, Cryologer, Preacher, Piker, Sorcerer, Envioker, Inquillager,",
+                            "Conquillager; excludes bosses, flying summons, beasts, constructs and player servants).")
+                    .define("goety", true);
             illagersOtherModded = builder
                     .comment("Bridge Illagers from Illager Revolution, Dungeons Mobs, Illager Additions,",
                             "datapack entries in '#mcamobcompat:illager', and auto-detected humanoid Illagers.")
@@ -628,12 +699,12 @@ public final class McaMobCompatConfig {
                     .define("includeSpecialMobs", true);
             builder.pop();
 
-            builder.comment("Vanilla Wandering Traders as MCA characters. Built in; needs no other mod.",
-                            "A trader keeps its real offers, merchant screen, travel, llamas, drinking, panic",
-                            "and its normal departure. A plain right-click opens MCA's screen for its person;",
-                            "a crouching right-click opens its own trades. It is a visitor: it never takes a",
-                            "home, a job or a village of its own, and resident-only MCA actions (home, work,",
-                            "follow, marriage...) are refused with an offer to settle instead.",
+            builder.comment("Vanilla Wandering Traders (and [Let's Do] Vinery's Wandering Winemaker) as MCA characters.",
+                            "A trader keeps its real offers, merchant screen, travel, caravan companions (llamas or",
+                            "Vinery mules), drinking, panic and its normal departure. A plain right-click opens MCA's",
+                            "screen for its person; MCA's Trade button or a crouching right-click opens its own trades.",
+                            "It is a visitor: it never takes a home, a job or a village of its own, and resident-only",
+                            "MCA actions (home, work, follow, marriage...) are refused with an offer to settle instead.",
                             "",
                             "Switching this off suspends the integration without deleting anybody, exactly as",
                             "for Pillagers: an existing person stays hidden and inert, the trader trades",
@@ -654,6 +725,65 @@ public final class McaMobCompatConfig {
                             "a village with room. Off: visitors stay visitors, and resident-only actions are",
                             "refused with that explanation.")
                     .define("allowSettlement", true);
+            wanderingTradersIncludeVinery = builder
+                    .comment("Also bridge [Let's Do] Vinery's Wandering Winemaker (vinery:wandering_winemaker) as a",
+                            "visiting MCA character while '[modules] vinery' and '[wandering_traders] enabled' are true.",
+                            "Switching this off suspends Winemakers cleanly without deleting existing identities, while",
+                            "vanilla Wandering Traders remain active.")
+                    .define("includeVinery", true);
+            builder.pop();
+
+            builder.comment("Realm RPG: Sea Dwellers (mod id 'seadwellers').",
+                            "Gives friendly Sea Dwellers Mermorphs (all 11 Mermorph types on 1.20.1 and all",
+                            "12 variants of seadwellers:mermorph on 1.21.1) full persistent MCA villager",
+                            "identities, relationships, marriage, children, family trees, and underwater Follow",
+                            "and Stay commands while preserving native bartering, currency checks, cooldowns,",
+                            "Seashell role changes, and aquatic swimming movement.",
+                            "Wild creatures, enemies, spawner placeholders ('seadwellers:random_mermorph'), and",
+                            "'seadwellers:ocean_dragon' remain completely outside the integration.")
+                    .push("sea_dwellers");
+            seaDwellersMcaCharacters = builder
+                    .comment("Bridge eligible Sea Dwellers Mermorphs to persistent MCA villager identities.",
+                            "Existing residents in previously saved chunks are adopted automatically on load.")
+                    .define("mcaCharacters", true);
+            seaDwellersMcaInteraction = builder
+                    .comment("Route plain right-clicks on eligible Sea Dwellers Mermorphs to MCA's villager",
+                            "screen while keeping native bartering accessible via MCA's Trade button,",
+                            "crouch-right-click, or /mcamobcompat character trade. Holding a Seashell in your",
+                            "main hand still triggers Sea Dwellers' native role/variant change directly.")
+                    .define("mcaInteraction", true);
+            useAquaticMcaAppearance = builder
+                    .comment("Render eligible Sea Dwellers Mermorphs with this mod's custom aquatic MCA",
+                            "villager appearance (original gills, scales, fins, role outfits, and glow accents)",
+                            "instead of Sea Dwellers' own model and animations.",
+                            "Default (false): keeps Sea Dwellers' original model, textures and animations.",
+                            "Scope: server-authoritative world setting in <world>/serverconfig/mcamobcompat-server.toml,",
+                            "synced to connected clients. Changes take effect within ~1 second on config",
+                            "reload without respawning traders, rerolling appearance, resetting hearts, or",
+                            "altering trade offers. Clients can still opt out locally in [rendering].")
+                    .define("useAquaticMcaAppearance", false);
+            seaDwellersBlockVillagerConversion = builder
+                    .comment("Prevent Heart of the Sea conversion ('#seadwellers:mermorph_turn_items') from",
+                            "discarding MCA villagers and bridged Wandering Traders underwater, which would",
+                            "permanently destroy their family tree, marriage, hearts and memories.")
+                    .define("blockVillagerConversion", true);
+            seaDwellersShowNameTag = builder
+                    .comment("Show a persistent MCA nameplate above bridged Sea Dwellers Mermorphs.")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Iron's Spells 'n Spellbooks neutral/merchant wizards (mod id 'irons_spellbooks':",
+                            "Priest, Apothecarist, Pyromancer, Cryomancer). Hostile casters are controlled",
+                            "under '[illagers] ironsSpellbooks'.")
+                    .push("irons_spellbooks");
+            ironsWizardMerchants = builder
+                    .comment("Give Iron's Spells 'n Spellbooks neutral merchant wizards (Priest, Apothecarist,",
+                            "Pyromancer, Cryomancer) a persistent visiting MCA person while keeping their",
+                            "native trades and provocation behavior.")
+                    .define("wizardMerchants", true);
+            ironsWizardsAppearance = builder
+                    .comment("How clients draw a bridged Iron's merchant wizard: MCA or NATIVE.")
+                    .defineEnum("appearance", AppearanceMode.MCA);
             builder.pop();
 
             builder.comment("MCA characters behind native NPCs, whatever mod the NPC comes from.").push("characters");

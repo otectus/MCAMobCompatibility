@@ -260,4 +260,101 @@ class VanillaPolicyTest {
         assertFalse(VanillaPolicy.matchesOtherIllager("illagerrevolutionmod", "wild_ravager",
                 false, true, false, false));
     }
+
+    @Test
+    void vineryWinemakerAndMuleMatchOnlyTheirExactEntityIds() {
+        assertTrue(VanillaPolicy.isVineryWinemaker("vinery", "wandering_winemaker"));
+        assertFalse(VanillaPolicy.isVineryWinemaker("minecraft", "wandering_trader"));
+        assertFalse(VanillaPolicy.isVineryWinemaker("vinery", "mule"));
+        assertFalse(VanillaPolicy.isVineryWinemaker(null, "wandering_winemaker"));
+
+        assertTrue(VanillaPolicy.isVineryMule("vinery", "mule"));
+        assertFalse(VanillaPolicy.isVineryMule("minecraft", "trader_llama"));
+        assertFalse(VanillaPolicy.isVineryMule("minecraft", "mule"));
+        assertFalse(VanillaPolicy.isVineryMule("vinery", "wandering_winemaker"));
+    }
+
+    // --------------------------------------------------------------------------- iron's integrations
+
+    @Test
+    void ironsHostileCastersAndArtificeIllagersMatchAndExcludedEntitiesStayRejected() {
+        assertTrue(VanillaPolicy.matchesModdedIllagerGroup("irons_spellbooks", "irons_spellbooks", "archevoker",
+                VanillaPolicy.KNOWN_IRONS_SPELLBOOKS_HOSTILES, false, false, false, true, false));
+        assertTrue(VanillaPolicy.matchesModdedIllagerGroup("irons_spellbooks", "irons_spellbooks", "cultist",
+                VanillaPolicy.KNOWN_IRONS_SPELLBOOKS_HOSTILES, false, false, false, true, false));
+        assertTrue(VanillaPolicy.matchesModdedIllagerGroup("irons_spellbooks", "irons_spellbooks", "magehunter_vindicator",
+                VanillaPolicy.KNOWN_IRONS_SPELLBOOKS_HOSTILES, false, false, true, true, false));
+
+        for (String excluded : new String[]{
+                "priest", "apothecarist", "pyromancer", "cryomancer",
+                "necromancer", "dead_king", "dead_king_corpse", "catacombs_zombie",
+                "citadel_keeper", "fire_boss", "cursed_armor_stand", "frozen_humanoid",
+                "ice_spider", "debug_wizard", "scapegoat", "spectral_steed",
+                "summoned_vex", "summoned_zombie", "summoned_skeleton", "wisp", "root"}) {
+            assertFalse(VanillaPolicy.matchesModdedIllagerGroup("irons_spellbooks", "irons_spellbooks", excluded,
+                    VanillaPolicy.KNOWN_IRONS_SPELLBOOKS_HOSTILES, true, false, true, true, true), excluded);
+            assertFalse(VanillaPolicy.matchesOtherIllager("irons_spellbooks", excluded, true, false, true, true), excluded);
+        }
+
+        assertTrue(VanillaPolicy.matchesModdedIllagerGroup("irons_artifice", "irons_artifice", "illificer",
+                VanillaPolicy.KNOWN_IRONS_ARTIFICE_ILLAGERS, false, false, true, true, true));
+        assertTrue(VanillaPolicy.matchesModdedIllagerGroup("irons_artifice", "irons_artifice", "gunslinger",
+                VanillaPolicy.KNOWN_IRONS_ARTIFICE_ILLAGERS, false, false, true, true, true));
+        for (String excluded : new String[]{"bullet", "chain", "soul"}) {
+            assertFalse(VanillaPolicy.matchesModdedIllagerGroup("irons_artifice", "irons_artifice", excluded,
+                    VanillaPolicy.KNOWN_IRONS_ARTIFICE_ILLAGERS, true, false, true, true, true), excluded);
+            assertFalse(VanillaPolicy.matchesOtherIllager("irons_artifice", excluded, true, false, true, true), excluded);
+        }
+    }
+
+    @Test
+    void ironsMerchantWizardsFollowVisitorRulesAndRefuseProvokedOrTradingInteraction() {
+        assertTrue(VanillaPolicy.isIronsMerchantWizard("irons_spellbooks", "priest"));
+        assertTrue(VanillaPolicy.isIronsMerchantWizard("irons_spellbooks", "apothecarist"));
+        assertTrue(VanillaPolicy.isIronsMerchantWizard("irons_spellbooks", "pyromancer"));
+        assertTrue(VanillaPolicy.isIronsMerchantWizard("irons_spellbooks", "cryomancer"));
+        assertFalse(VanillaPolicy.isIronsMerchantWizard("irons_spellbooks", "archevoker"));
+        assertFalse(VanillaPolicy.isIronsMerchantWizard("irons_spellbooks", "cultist"));
+
+        assertTrue(VanillaPolicy.wizardAccess(true, false, false).allowed());
+        assertEquals(VanillaPolicy.ACTOR_UNAVAILABLE, VanillaPolicy.wizardAccess(false, false, false).reasonKey());
+        assertEquals(VanillaPolicy.WIZARD_HOSTILE, VanillaPolicy.wizardAccess(true, true, false).reasonKey());
+        assertEquals(VanillaPolicy.WIZARD_TRADING, VanillaPolicy.wizardAccess(true, false, true).reasonKey());
+
+        assertEquals(McaAction.Kind.NATIVE_TRADE, VanillaPolicy.wizardAction(TALKS, "trade", false).kind());
+        assertEquals(VanillaPolicy.SETTLEMENT_OFF, VanillaPolicy.wizardAction(TALKS, "stay_in_village", false).reasonKey());
+        assertEquals(McaAction.Kind.RESIDENT_ONLY, VanillaPolicy.wizardAction(TALKS, "follow", false).kind());
+        assertEquals(McaAction.Kind.MCA, VanillaPolicy.wizardAction(TALKS, "gift", false).kind());
+        assertEquals(McaAction.Kind.RESIDENT_ONLY, VanillaPolicy.wizardAction(TALKS, "gift", true).kind());
+        assertEquals(VanillaPolicy.WIZARD_HOSTILE,
+                VanillaPolicy.wizardAction(SocialAccess.refused(VanillaPolicy.WIZARD_HOSTILE), "gift", false).reasonKey());
+    }
+
+    // --------------------------------------------------------------------------- goety
+
+    @Test
+    void goetyHostileIllagersMatchAndExcludedBossesSummonsAndServantsStayRejected() {
+        for (String illager : new String[]{
+                "crusher", "storm_caster", "cryologer", "preacher",
+                "piker", "sorcerer", "envioker", "inquillager", "conquillager"}) {
+            assertTrue(VanillaPolicy.isKnownModdedIllager("goety", illager), illager);
+            assertTrue(VanillaPolicy.matchesModdedIllagerGroup("goety", "goety", illager,
+                    VanillaPolicy.KNOWN_GOETY_ILLAGERS, false, false, true, true, false), illager);
+            assertFalse(VanillaPolicy.matchesOtherIllager("goety", illager, false, false, true, true), illager);
+        }
+        for (String excluded : new String[]{
+                "minister", "vizier", "vizier_clone", "tormentor", "apostle",
+                "crone", "heresiarch", "warlock", "heretic", "maverick", "reprobate",
+                "ripper", "trampler", "armored_ravager", "hostile_redstone_golem",
+                "hostile_redstone_monstrosity", "raid_boss_summon",
+                "crusher_servant", "piker_servant", "storm_caster_servant", "cryologer_servant",
+                "pillager_servant", "vindicator_servant", "evoker_servant",
+                "bound_evoker", "bound_cryologer", "bound_storm_caster", "neollager", "prisoner"}) {
+            assertFalse(VanillaPolicy.isKnownModdedIllager("goety", excluded), excluded);
+            assertTrue(VanillaPolicy.isExcludedGoetyEntity("goety", excluded), excluded);
+            assertFalse(VanillaPolicy.matchesModdedIllagerGroup("goety", "goety", excluded,
+                    VanillaPolicy.KNOWN_GOETY_ILLAGERS, true, false, true, true, true), excluded);
+            assertFalse(VanillaPolicy.matchesOtherIllager("goety", excluded, true, false, true, true), excluded);
+        }
+    }
 }

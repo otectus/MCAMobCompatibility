@@ -1,5 +1,6 @@
 package dev.otectus.mcamobcompat.integration.vanilla;
 
+import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.bridge.GuardInteractions;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
@@ -12,25 +13,33 @@ import dev.otectus.mcamobcompat.character.NativeRoleState;
 import dev.otectus.mcamobcompat.character.Residency;
 import dev.otectus.mcamobcompat.character.SocialAccess;
 import dev.otectus.mcamobcompat.combat.CombatPolicy;
+import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
+import dev.otectus.mcamobcompat.util.ModIds;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.horse.AbstractChestedHorse;
 import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * Vanilla Wandering Traders as MCA characters ({@code [wandering_traders]}).
@@ -52,8 +61,16 @@ public final class WanderingTraderAdapter extends VanillaCharacterAdapter {
 
     public static final WanderingTraderAdapter INSTANCE = new WanderingTraderAdapter();
 
-    /** How many merchant outfits this mod ships (assets/mcamobcompat/skins/clothing/wandering_trader). */
+    public static final String TRADER_POOL = "wandering_trader";
+    public static final String WINEMAKER_POOL = "wandering_winemaker";
+    public static final ResourceLocation VINERY_WINEMAKER_ID = McaMobCompat.location(ModIds.VINERY, "wandering_winemaker");
+    public static final ResourceLocation VINERY_MULE_ID = McaMobCompat.location(ModIds.VINERY, "mule");
+
+    /** How many merchant outfits this mod ships per pool (assets/mcamobcompat/skins/clothing/wandering_trader and wandering_winemaker). */
     public static final int OUTFITS = 4;
+
+    /** Persons already checked once this session for upgrading generic trader outfits on Winemakers. */
+    private static final Set<Villager> DRESSED = Collections.newSetFromMap(new WeakHashMap<>());
 
     /** How long a social pause may hold a trader: ten seconds, and never while it is in danger or trading. */
     private static final int PAUSE_TICKS = 200;
@@ -78,12 +95,77 @@ public final class WanderingTraderAdapter extends VanillaCharacterAdapter {
             EquipmentSlot.FEET};
 
     private WanderingTraderAdapter() {
-        super("wandering_traders", EntityType.WANDERING_TRADER, "wandering_trader", OUTFITS);
+        super("wandering_traders", EntityType.WANDERING_TRADER, TRADER_POOL, OUTFITS);
+    }
+
+    /** Whether [Let's Do] Vinery's Wandering Winemaker is enabled under {@code [modules] vinery} and {@code [wandering_traders] includeVinery}. */
+    public static boolean includeVinery() {
+        return ModIntegrations.vinery().isActive()
+                && ConfigAccess.bool(McaMobCompatConfig.SERVER.wanderingTradersIncludeVinery, true);
+    }
+
+    /** Whether {@code entity} is Vinery's {@code vinery:wandering_winemaker}. */
+    public static boolean isVineryWinemaker(Entity entity) {
+        if (!(entity instanceof WanderingTrader)) {
+            return false;
+        }
+        ResourceLocation key = EntityType.getKey(entity.getType());
+        return key != null && VanillaPolicy.isVineryWinemaker(key.getNamespace(), key.getPath());
+    }
+
+    /** Whether {@code entity} is Vinery's caravan {@code vinery:mule}. */
+    public static boolean isVineryMule(Entity entity) {
+        if (!(entity instanceof AbstractChestedHorse)) {
+            return false;
+        }
+        ResourceLocation key = EntityType.getKey(entity.getType());
+        return key != null && VanillaPolicy.isVineryMule(key.getNamespace(), key.getPath());
+    }
+
+    @Override
+    public boolean supports(Mob actor) {
+        return actor != null && (actor.getType() == EntityType.WANDERING_TRADER || isVineryWinemaker(actor));
     }
 
     @Override
     public boolean bridgesActors() {
         return ConfigAccess.bool(McaMobCompatConfig.SERVER.wanderingTradersEnabled, true);
+    }
+
+    @Override
+    public boolean bridgesActor(Mob actor) {
+        return bridgesActors() && actor != null
+                && (actor.getType() == EntityType.WANDERING_TRADER || (isVineryWinemaker(actor) && includeVinery()));
+    }
+
+    @Override
+    public boolean bridgesActorType(String actorType) {
+        return bridgesActors() && (!VINERY_WINEMAKER_ID.toString().equals(actorType) || includeVinery());
+    }
+
+    @Override
+    public void seedIdentity(Mob actor, Villager identity) {
+        if (isVineryWinemaker(actor)) {
+            if (identity.isBaby()) {
+                identity.setBaby(false);
+            }
+            int index = Math.floorMod(identity.getUUID().hashCode(), OUTFITS);
+            McaBinding.setClothes(identity, outfit(WINEMAKER_POOL, index));
+            return;
+        }
+        super.seedIdentity(actor, identity);
+    }
+
+    @Override
+    public void maintainIdentity(Mob actor, Villager identity) {
+        if (!isVineryWinemaker(actor) || !DRESSED.add(identity)) {
+            return;
+        }
+        String current = McaBinding.clothes(identity).orElse("");
+        if (current.startsWith("mcamobcompat:skins/clothing/" + TRADER_POOL + "/")) {
+            int index = Math.floorMod(identity.getUUID().hashCode(), OUTFITS);
+            McaBinding.setClothes(identity, outfit(WINEMAKER_POOL, index));
+        }
     }
 
     @Override
@@ -157,6 +239,16 @@ public final class WanderingTraderAdapter extends VanillaCharacterAdapter {
     public DepartureCause departureCause(Mob actor) {
         int delay = actor instanceof WanderingTrader trader ? trader.getDespawnDelay() : 0;
         return VanillaPolicy.traderDeparture(delay, VanillaDepartures.hadTimer(actor));
+    }
+
+    /**
+     * A trader keeps a shop: its offers, reached through MCA's own Trade button on its person's screen, a
+     * crouching click and {@code /mcamobcompat character trade}. Before 0.3.5 this was left false, so the command
+     * refused a trader as having no shop.
+     */
+    @Override
+    public boolean tradesNatively(Mob actor) {
+        return actor instanceof WanderingTrader;
     }
 
     /**

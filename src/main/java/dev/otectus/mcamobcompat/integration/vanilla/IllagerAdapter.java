@@ -35,9 +35,13 @@ import net.minecraft.world.entity.raid.Raider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
 
+import java.lang.reflect.Method;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
@@ -106,6 +110,21 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
             VanillaPolicy.KNOWN_ILLAGE_AND_SPILLAGE, false,
             () -> ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersIllageAndSpillage, true));
 
+    public static final IllagerAdapter IRONS_SPELLBOOKS = moddedGroup(
+            "irons_spellbooks", "Iron's Spells 'n Spellbooks", ModIds.IRONS_SPELLBOOKS,
+            VanillaPolicy.KNOWN_IRONS_SPELLBOOKS_HOSTILES, false,
+            () -> ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersIronsSpellbooks, true));
+
+    public static final IllagerAdapter IRONS_ARTIFICE = moddedGroup(
+            "irons_artifice", "Iron's Arms 'n Artifice", ModIds.IRONS_ARTIFICE,
+            VanillaPolicy.KNOWN_IRONS_ARTIFICE_ILLAGERS, true,
+            () -> ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersIronsArtifice, true));
+
+    public static final IllagerAdapter GOETY = moddedGroup(
+            "goety", "Goety - The Dark Arts", ModIds.GOETY,
+            VanillaPolicy.KNOWN_GOETY_ILLAGERS, false,
+            () -> ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersGoety, true));
+
     public static final IllagerAdapter OTHER_ILLAGERS = new IllagerAdapter(
             "other_illagers", "Modded Illagers",
             actor -> {
@@ -134,6 +153,9 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
             FRIENDS_AND_FOES,
             ENCHANT_WITH_MOB,
             ILLAGE_AND_SPILLAGE,
+            IRONS_SPELLBOOKS,
+            IRONS_ARTIFICE,
+            GOETY,
             OTHER_ILLAGERS);
 
     private final String label;
@@ -188,7 +210,11 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
 
     @Override
     public boolean supports(Mob actor) {
-        return actor != null && matcher.test(actor);
+        if (actor == null || (actor instanceof net.minecraft.world.entity.OwnableEntity ownable
+                && ownable.getOwnerUUID() != null)) {
+            return false;
+        }
+        return matcher.test(actor);
     }
 
     @Override
@@ -333,8 +359,65 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
         if (identity.isBaby()) {
             identity.setBaby(false);
         }
-        int index = Math.floorMod(identity.getUUID().hashCode(), PillagerAdapter.OUTFITS);
-        McaBinding.setClothes(identity, VanillaCharacterAdapter.outfit("pillager", index));
+        McaBinding.setClothes(identity, outfitKind(actor).outfit(identity.getUUID()));
+    }
+
+    /** The kind this Illager is dressed as: its own under {@code [illagers] archetypeOutfits}, a raider's otherwise. */
+    private static IllagerOutfit outfitKind(Mob actor) {
+        return ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersArchetypeOutfits, true)
+                ? IllagerOutfit.of(actor) : IllagerOutfit.RAIDER;
+    }
+
+    /** Persons already looked at this session for {@link #maintainIdentity}: each is looked at once. */
+    private static final Set<Villager> DRESSED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /**
+     * Re-dresses, once, a person made before 0.3.4 dressed every Illager in a Pillager coat: one still wearing a coat
+     * from this mod's Pillager pool, whose Illager is of another kind, takes its kind's outfit. Anything else -- clothes
+     * MCA's editor chose, a Pillager, archetype outfits switched off -- is left as it is.
+     */
+    @Override
+    public void maintainIdentity(Mob actor, Villager identity) {
+        if (!DRESSED.add(identity)) {
+            return;
+        }
+        IllagerOutfit kind = outfitKind(actor);
+        if (kind == IllagerOutfit.RAIDER || !IllagerOutfit.RAIDER.wears(McaBinding.clothes(identity).orElse(null))) {
+            return;
+        }
+        McaBinding.setClothes(identity, kind.outfit(identity.getUUID()));
+    }
+
+    /** Cached zero-arg {@code boolean isCasting()} methods for optional custom spellcaster mobs. */
+    private static final Map<Class<?>, Optional<Method>> IS_CASTING_METHODS = new ConcurrentHashMap<>();
+
+    /** Whether an optional third-party spellcaster mob reports active spellcasting via Goety state or public {@code isCasting()}. */
+    public static boolean isExternalSpellCasting(LivingEntity actor) {
+        if (actor == null) {
+            return false;
+        }
+        if (GoetyActorState.isCastingOrChanneling(actor)) {
+            return true;
+        }
+        Optional<Method> handle = IS_CASTING_METHODS.computeIfAbsent(actor.getClass(), cls -> {
+            try {
+                Method m = cls.getMethod("isCasting");
+                Class<?> ret = m.getReturnType();
+                if (ret == boolean.class || ret == Boolean.class) {
+                    return Optional.of(m);
+                }
+            } catch (NoSuchMethodException | SecurityException ignored) {
+            }
+            return Optional.empty();
+        });
+        if (handle.isEmpty()) {
+            return false;
+        }
+        try {
+            return Boolean.TRUE.equals(handle.get().invoke(actor));
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return false;
+        }
     }
 
     @Override
@@ -342,7 +425,8 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
         String activity;
         if (raiding(actor)) {
             activity = "activity.mcamobcompat.raiding";
-        } else if (actor instanceof SpellcasterIllager caster && caster.isCastingSpell()) {
+        } else if ((actor instanceof SpellcasterIllager caster && caster.isCastingSpell())
+                || isExternalSpellCasting(actor)) {
             activity = "activity.mcamobcompat.casting";
         } else if (actor.getTarget() != null) {
             activity = "activity.mcamobcompat.fighting";

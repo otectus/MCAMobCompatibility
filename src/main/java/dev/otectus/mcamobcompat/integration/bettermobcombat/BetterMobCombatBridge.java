@@ -9,12 +9,15 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.behavior.BehaviorUtils;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ProjectileWeaponItem;
 
 import java.lang.reflect.Method;
 
 /**
  * Common/server-side reflective bridge from MCA 7.7+'s {@code ExtendedMeleeAttackTask} to
- * <b>Better Mob Combat</b> when Better Mob Combat is loaded without Better Mob Combat - Reimagined.
+ * <b>Better Mob Combat</b> when Better Mob Combat is loaded without Better Mob Combat - Reimagined,
+ * plus shared Better Combat weapon-reach queries used to keep Guard Villagers melee positioning
+ * inside active Better Combat / Better Mob Combat weapon hitboxes.
  *
  * <p>Better Mob Combat 1.3.0 only targets MCA's legacy {@code forge.net.mca} / {@code fabric.net.mca}
  * package roots; on MCA 7.7+ ({@code conczin.mca}), this bridge forwards range checks and attack
@@ -23,6 +26,8 @@ import java.lang.reflect.Method;
  */
 public final class BetterMobCombatBridge {
 
+    private static volatile boolean betterCombatBound;
+    private static volatile boolean betterCombatFailed;
     private static volatile boolean bound;
     private static volatile boolean failed;
 
@@ -31,6 +36,9 @@ public final class BetterMobCombatBridge {
     private static Method weaponRegistryGetAttributes;
     private static Method weaponAttributesAttacks;
     private static Method weaponAttributesAttackRange;
+    private static Method weaponAttributesRangeBonus;
+    private static Method attackRangeMultiplier;
+    private static Class<?> entityBetterCombatClass;
     private static Method entityGetCurrentAttack;
     private static Method attackHandAttack;
     private static Method mobCombatIsAttackReady;
@@ -51,6 +59,46 @@ public final class BetterMobCombatBridge {
                 && BetterMobCombatModule.isModuleActive()
                 && !BetterMobCombatReimaginedModule.isModuleActive()
                 && ensureBound();
+    }
+
+    /**
+     * Returns Better Combat's effective melee reach in blocks for a guard holding a Better Combat melee
+     * weapon while Better Mob Combat or Better Mob Combat - Reimagined is active, or {@link Double#NaN}
+     * when native Guard Villagers reach applies.
+     */
+    public static double effectiveGuardMeleeReach(Mob guard) {
+        if (guard == null || (!BetterMobCombatModule.isModuleActive()
+                && !BetterMobCombatReimaginedModule.isModuleActive())) {
+            return Double.NaN;
+        }
+        ItemStack mainHand = guard.getMainHandItem();
+        if (mainHand.isEmpty() || mainHand.getItem() instanceof ProjectileWeaponItem) {
+            return Double.NaN;
+        }
+        if (!ensureBetterCombatBound()) {
+            return Double.NaN;
+        }
+        try {
+            if (isActive() && isBlacklisted(guard)) {
+                return Double.NaN;
+            }
+            Object attributes = weaponAttributesOf(guard);
+            if (attributes == null) {
+                return Double.NaN;
+            }
+            double range = ((Number) weaponAttributesAttackRange.invoke(attributes)).doubleValue();
+            if (range <= 0.0D) {
+                double bonus = weaponAttributesRangeBonus != null
+                        ? ((Number) weaponAttributesRangeBonus.invoke(attributes)).doubleValue() : 0.0D;
+                range = 2.5D + bonus;
+            }
+            double multiplier = currentAttackRangeMultiplier(guard, attributes);
+            return Math.max(0.5D, range * multiplier);
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            McaMobCompat.debug("Could not inspect Better Combat reach for guard {}: {}",
+                    guard.getUUID(), failure.toString());
+            return Double.NaN;
+        }
     }
 
     /**
@@ -120,6 +168,36 @@ public final class BetterMobCombatBridge {
         }
     }
 
+    private static double currentAttackRangeMultiplier(Mob mob, Object attributes)
+            throws ReflectiveOperationException {
+        if (attackRangeMultiplier == null) {
+            return 1.0D;
+        }
+        if (entityBetterCombatClass != null && entityBetterCombatClass.isInstance(mob)) {
+            Object currentAttack = entityGetCurrentAttack.invoke(mob);
+            if (currentAttack != null) {
+                Object attack = attackHandAttack.invoke(currentAttack);
+                if (attack != null) {
+                    return Math.max(0.05D, ((Number) attackRangeMultiplier.invoke(attack)).doubleValue());
+                }
+            }
+        }
+        Object attacks = weaponAttributesAttacks.invoke(attributes);
+        if (attacks instanceof Object[] array && array.length > 0) {
+            double shortest = Double.POSITIVE_INFINITY;
+            for (Object entry : array) {
+                if (entry != null) {
+                    shortest = Math.min(shortest,
+                            Math.max(0.05D, ((Number) attackRangeMultiplier.invoke(entry)).doubleValue()));
+                }
+            }
+            if (Double.isFinite(shortest)) {
+                return shortest;
+            }
+        }
+        return 1.0D;
+    }
+
     private static void triggerUpswing(Mob mob, LivingEntity target, Object attributes) {
         if (failed) {
             return;
@@ -144,7 +222,11 @@ public final class BetterMobCombatBridge {
 
     private static Object weaponAttributesOf(Mob mob) throws ReflectiveOperationException {
         Object attributes = weaponRegistryGetAttributes.invoke(null, mob.getMainHandItem());
-        if (attributes == null || weaponAttributesAttacks.invoke(attributes) == null) {
+        if (attributes == null) {
+            return null;
+        }
+        Object attacks = weaponAttributesAttacks.invoke(attributes);
+        if (attacks == null || (attacks instanceof Object[] array && array.length == 0)) {
             return null;
         }
         return attributes;
@@ -163,11 +245,53 @@ public final class BetterMobCombatBridge {
         return result instanceof LivingEntity living ? living : null;
     }
 
+    private static synchronized boolean ensureBetterCombatBound() {
+        if (betterCombatBound) {
+            return !betterCombatFailed && weaponRegistryGetAttributes != null;
+        }
+        if (betterCombatFailed) {
+            return false;
+        }
+        try {
+            ClassLoader loader = BetterMobCombatBridge.class.getClassLoader();
+            Class<?> weaponRegistry = Class.forName("net.bettercombat.logic.WeaponRegistry", false, loader);
+            weaponRegistryGetAttributes = weaponRegistry.getMethod("getAttributes", ItemStack.class);
+
+            Class<?> weaponAttributes = Class.forName("net.bettercombat.api.WeaponAttributes", false, loader);
+            weaponAttributesAttacks = weaponAttributes.getMethod("attacks");
+            weaponAttributesAttackRange = weaponAttributes.getMethod("attackRange");
+            weaponAttributesRangeBonus = optionalMethod(weaponAttributes, "rangeBonus");
+
+            Class<?> attackClass = Class.forName("net.bettercombat.api.WeaponAttributes$Attack", false, loader);
+            attackRangeMultiplier = optionalMethod(attackClass, "rangeMultiplier");
+
+            entityBetterCombatClass = Class.forName("net.bettercombat.api.EntityPlayer_BetterCombat", false, loader);
+            entityGetCurrentAttack = entityBetterCombatClass.getMethod("getCurrentAttack");
+
+            Class<?> attackHand = Class.forName("net.bettercombat.api.AttackHand", false, loader);
+            attackHandAttack = attackHand.getMethod("attack");
+
+            betterCombatBound = true;
+            return true;
+        } catch (ClassNotFoundException | NoSuchMethodException | LinkageError | RuntimeException failure) {
+            betterCombatBound = true;
+            betterCombatFailed = true;
+            McaMobCompat.debug("Better Combat weapon attributes are unavailable for guard reach checks: {}",
+                    failure.toString());
+            return false;
+        }
+    }
+
     private static synchronized boolean ensureBound() {
         if (bound) {
             return mobCombatSetDelayedUpswing != null;
         }
         if (failed) {
+            return false;
+        }
+        if (!ensureBetterCombatBound()) {
+            bound = true;
+            failed = true;
             return false;
         }
         try {
@@ -177,19 +301,8 @@ public final class BetterMobCombatBridge {
             isBlacklistedForBetterCombat = getServerConfigHelper.getReturnType()
                     .getMethod("isBlacklistedForBetterCombat", Entity.class);
 
-            Class<?> weaponRegistry = Class.forName("net.bettercombat.logic.WeaponRegistry", false, loader);
-            weaponRegistryGetAttributes = weaponRegistry.getMethod("getAttributes", ItemStack.class);
-
             Class<?> weaponAttributes = Class.forName("net.bettercombat.api.WeaponAttributes", false, loader);
-            weaponAttributesAttacks = weaponAttributes.getMethod("attacks");
-            weaponAttributesAttackRange = weaponAttributes.getMethod("attackRange");
-
             Class<?> attackClass = Class.forName("net.bettercombat.api.WeaponAttributes$Attack", false, loader);
-            Class<?> playerBc = Class.forName("net.bettercombat.api.EntityPlayer_BetterCombat", false, loader);
-            entityGetCurrentAttack = playerBc.getMethod("getCurrentAttack");
-
-            Class<?> attackHand = Class.forName("net.bettercombat.api.AttackHand", false, loader);
-            attackHandAttack = attackHand.getMethod("attack");
 
             Class<?> helper = Class.forName("me.Thelnfamous1.bettermobcombat.logic.MobCombatHelper", false, loader);
             mobCombatIsAttackReady = helper.getMethod("isAttackReady", Mob.class);
@@ -211,6 +324,14 @@ public final class BetterMobCombatBridge {
         }
     }
 
+    private static Method optionalMethod(Class<?> owner, String name) {
+        try {
+            return owner.getMethod(name);
+        } catch (NoSuchMethodException | LinkageError | RuntimeException ignored) {
+            return null;
+        }
+    }
+
     private static void disable(Throwable failure) {
         if (!failed) {
             failed = true;
@@ -221,6 +342,8 @@ public final class BetterMobCombatBridge {
 
     /** Clears resolved handles for tests or session resets. */
     public static void reset() {
+        betterCombatBound = false;
+        betterCombatFailed = false;
         bound = false;
         failed = false;
         getServerConfigHelper = null;
@@ -228,6 +351,9 @@ public final class BetterMobCombatBridge {
         weaponRegistryGetAttributes = null;
         weaponAttributesAttacks = null;
         weaponAttributesAttackRange = null;
+        weaponAttributesRangeBonus = null;
+        attackRangeMultiplier = null;
+        entityBetterCombatClass = null;
         entityGetCurrentAttack = null;
         attackHandAttack = null;
         mobCombatIsAttackReady = null;

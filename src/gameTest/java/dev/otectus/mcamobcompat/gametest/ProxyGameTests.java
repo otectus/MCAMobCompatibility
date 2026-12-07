@@ -689,6 +689,263 @@ public final class ProxyGameTests {
         h.succeed();
     }
 
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 80)
+    public static void deniedIllagerAndGuardJoinLeavesZeroProxyOrRecord(GameTestHelper h) {
+        for (int x = 0; x < 12; x++) {
+            for (int z = 0; z < 12; z++) {
+                h.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        ServerLevel level = h.getLevel();
+        var server = level.getServer();
+        BlockPos pos = h.absolutePos(new BlockPos(5, 1, 5));
+
+        Mob deniedEvoker = EntityType.EVOKER.create(level);
+        h.assertTrue(deniedEvoker != null, "Missing evoker type");
+        deniedEvoker.moveTo(Vec3.atBottomCenterOf(pos));
+        deniedEvoker.setNoAi(true);
+        deniedEvoker.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+
+        Mob deniedGuard = guard(h);
+        deniedGuard.discard();
+        EntityType<?> guardType = BuiltInRegistries.ENTITY_TYPE.getOptional(McaMobCompat.location("guardvillagers", "guard")).orElseThrow();
+        Mob secondDeniedGuard = (Mob) guardType.create(level);
+        secondDeniedGuard.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(7, 1, 5))));
+        secondDeniedGuard.setNoAi(true);
+        secondDeniedGuard.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+
+        Mob replacedEvoker = EntityType.EVOKER.create(level);
+        replacedEvoker.moveTo(Vec3.atBottomCenterOf(pos));
+        replacedEvoker.setNoAi(true);
+        replacedEvoker.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+
+        Mob[] replacementRef = {null};
+        Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> denyAndReplace = listen(EventPriority.LOWEST,
+                net.minecraftforge.event.entity.EntityJoinLevelEvent.class, event -> {
+            Entity entity = event.getEntity();
+            if (entity == deniedEvoker || entity == secondDeniedGuard) {
+                event.setCanceled(true);
+            } else if (entity == replacedEvoker) {
+                event.setCanceled(true);
+                Mob replacement = EntityType.VINDICATOR.create(level);
+                replacement.moveTo(entity.position());
+                replacement.setNoAi(true);
+                replacement.setCustomName(Component.literal("ReplacedVindicator"));
+                replacement.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_AXE));
+                replacement.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+                replacementRef[0] = replacement;
+                level.addFreshEntity(replacement);
+            }
+        });
+
+        try {
+            level.addFreshEntity(deniedEvoker);
+            level.addFreshEntity(secondDeniedGuard);
+            level.addFreshEntity(replacedEvoker);
+            h.runAtTickTime(10, () -> {
+                try {
+                    GuardIdentityData data = GuardIdentityStore.get(server);
+                    h.assertTrue(data.find(deniedEvoker.getUUID()) == null,
+                            "Denied evoker left a GuardIdentityData entry");
+                    h.assertTrue(GuardProxy.proxyOf(deniedEvoker) == null,
+                            "Denied evoker left a live proxy villager");
+                    h.assertTrue(data.find(secondDeniedGuard.getUUID()) == null,
+                            "Denied guard left a GuardIdentityData entry");
+                    h.assertTrue(GuardProxy.proxyOf(secondDeniedGuard) == null,
+                            "Denied guard left a live proxy villager");
+
+                    Mob replacement = replacementRef[0];
+                    h.assertTrue(replacement != null && replacement.isAlive(), "Replacement mob missing");
+                    h.assertTrue("ReplacedVindicator".equals(replacement.getCustomName() != null
+                                    ? replacement.getCustomName().getString() : null),
+                            "Replacement custom name lost");
+                    h.assertTrue(replacement.getMainHandItem().is(Items.DIAMOND_AXE),
+                            "Replacement equipment lost");
+                    Villager replacementProxy = GuardProxy.proxyOf(replacement);
+                    h.assertTrue(replacementProxy != null && replacementProxy.isAlive(),
+                            "Replacement mob did not get a linked proxy");
+                    h.assertTrue(GuardProxy.guardOf(replacementProxy) == replacement,
+                            "Replacement proxy reverse link broken");
+                    GuardIdentityData.Entry rec = data.find(replacement.getUUID());
+                    h.assertTrue(rec != null && replacementProxy.getUUID().equals(rec.proxyUuid()),
+                            "Store record inconsistent for replacement");
+                    h.assertTrue(replacementProxy.getBbWidth() <= GuardProxy.PROXY_WIDTH + 0.05F,
+                            "Replacement proxy hitbox remained full size: " + replacementProxy.getBbWidth());
+
+                    List<Villager> areaVillagers = level.getEntitiesOfClass(Villager.class,
+                            new AABB(pos).inflate(10), Villager::isAlive);
+                    h.assertTrue(areaVillagers.size() == 1 && areaVillagers.get(0) == replacementProxy,
+                            "Expected exactly 1 proxy villager in arena, found " + areaVillagers.size());
+                    replacement.discard();
+                    h.succeed();
+                } finally {
+                    stop(denyAndReplace);
+                }
+            });
+        } catch (RuntimeException e) {
+            stop(denyAndReplace);
+            throw e;
+        }
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 80)
+    public static void nearSimultaneousReplacementsAtSamePositionKeepDistinctIdentities(GameTestHelper h) {
+        for (int x = 0; x < 12; x++) {
+            for (int z = 0; z < 12; z++) {
+                h.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        ServerLevel level = h.getLevel();
+        BlockPos pos = h.absolutePos(new BlockPos(5, 1, 5));
+
+        Mob sourceA = EntityType.EVOKER.create(level);
+        sourceA.moveTo(Vec3.atBottomCenterOf(pos));
+        sourceA.setNoAi(true);
+        Mob sourceB = EntityType.EVOKER.create(level);
+        sourceB.moveTo(Vec3.atBottomCenterOf(pos));
+        sourceB.setNoAi(true);
+
+        Mob[] replacements = new Mob[2];
+        Consumer<net.minecraftforge.event.entity.EntityJoinLevelEvent> listener = listen(EventPriority.LOWEST,
+                net.minecraftforge.event.entity.EntityJoinLevelEvent.class, event -> {
+            Entity entity = event.getEntity();
+            if (entity == sourceA || entity == sourceB) {
+                event.setCanceled(true);
+                int slot = entity == sourceA ? 0 : 1;
+                Mob rep = (slot == 0 ? EntityType.PILLAGER : EntityType.VINDICATOR).create(level);
+                rep.moveTo(Vec3.atBottomCenterOf(pos));
+                rep.setNoAi(true);
+                rep.setCustomName(Component.literal(slot == 0 ? "Alpha" : "Beta"));
+                rep.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+                replacements[slot] = rep;
+                level.addFreshEntity(rep);
+            }
+        });
+
+        try {
+            level.addFreshEntity(sourceA);
+            level.addFreshEntity(sourceB);
+            h.runAtTickTime(10, () -> {
+                try {
+                    Mob alpha = replacements[0];
+                    Mob beta = replacements[1];
+                    h.assertTrue(alpha != null && beta != null && !alpha.getUUID().equals(beta.getUUID()),
+                            "Distinct replacement actors required");
+                    Villager proxyA = GuardProxy.proxyOf(alpha);
+                    Villager proxyB = GuardProxy.proxyOf(beta);
+                    h.assertTrue(proxyA != null && proxyB != null && !proxyA.getUUID().equals(proxyB.getUUID()),
+                            "Near-simultaneous replacements shared or dropped a proxy");
+                    h.assertTrue(GuardProxy.guardOf(proxyA) == alpha && GuardProxy.guardOf(proxyB) == beta,
+                            "Reverse ownership crossed between same-position replacements");
+                    alpha.discard();
+                    beta.discard();
+                    h.succeed();
+                } finally {
+                    stop(listener);
+                }
+            });
+        } catch (RuntimeException e) {
+            stop(listener);
+            throw e;
+        }
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 80)
+    public static void confirmedOrphanRepairPreservesInvisibleMcaVillagerValidBridgedAndUnloadedOwner(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var server = level.getServer();
+        var player = FakePlayerFactory.getMinecraft(level);
+
+        for (int x = 0; x < 12; x++) {
+            for (int z = 0; z < 12; z++) {
+                h.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        Villager invisibleMca = mcaVillager(h, new BlockPos(3, 1, 5));
+        invisibleMca.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                MobEffects.INVISIBILITY, 600, 0, false, false));
+        invisibleMca.setInvisible(true);
+
+        Mob validGuard = guard(h);
+        Villager validProxy = proxy(h, validGuard);
+
+        // Unloaded-owner proxy inside this arena whose stored partner coordinates lie in an unloaded distant chunk.
+        Mob unloadedGuard = guard(h);
+        Villager unloadedOwnerProxy = proxy(h, unloadedGuard);
+        UUID unloadedActorId = unloadedGuard.getUUID();
+        GuardIdentityData data = GuardIdentityStore.get(server);
+        GuardIdentityData.Entry unloadedEntry = data.find(unloadedActorId);
+        data.noteLocation(unloadedEntry, level.dimension().location().toString(),
+                new BlockPos(4800, 64, 4800).asLong());
+        unloadedGuard.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+
+        // Confirmed orphan proxy whose owner was removed in this loaded arena chunk while the proxy stayed alive.
+        Mob missingOwner = EntityType.EVOKER.create(level);
+        missingOwner.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 1, 5))));
+        missingOwner.setNoAi(true);
+        missingOwner.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+        level.addFreshEntity(missingOwner);
+        Villager confirmedOrphan = GuardProxy.create(level, missingOwner);
+        h.assertTrue(confirmedOrphan != null, "Expected proxy for orphan setup");
+        GuardIdentityData.Entry orphanEntry = data.find(missingOwner.getUUID());
+        data.noteLocation(orphanEntry, level.dimension().location().toString(),
+                confirmedOrphan.blockPosition().asLong());
+        missingOwner.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        // Simulate a server restarted on an older save containing a persisted phantom (no in-memory unload marker),
+        // with all 3x3 neighbor chunks around the phantom entity-loaded.
+        dev.otectus.mcamobcompat.event.GuardProxyHandler.forgetUnloadedActor(missingOwner.getUUID());
+        var orphanChunk = confirmedOrphan.chunkPosition();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                level.setChunkForced(orphanChunk.x + dx, orphanChunk.z + dz, true);
+                level.getChunk(orphanChunk.x + dx, orphanChunk.z + dz);
+            }
+        }
+
+        h.runAtTickTime(5, () -> {
+            try {
+                h.assertFalse(dev.otectus.mcamobcompat.event.GuardProxyHandler.tryRepairConfirmedOrphan(level, invisibleMca),
+                        "Legitimate invisible MCA villager must never be flagged as orphan");
+                h.assertFalse(dev.otectus.mcamobcompat.event.GuardProxyHandler.tryRepairConfirmedOrphan(level, validProxy),
+                        "Valid bridged proxy must never be retired");
+                h.assertFalse(dev.otectus.mcamobcompat.event.GuardProxyHandler.tryRepairConfirmedOrphan(level, unloadedOwnerProxy),
+                        "Unloaded-owner proxy must never be deleted");
+
+                var clickOrphan = new PlayerInteractEvent.EntityInteractSpecific(player, InteractionHand.MAIN_HAND,
+                        confirmedOrphan, Vec3.ZERO);
+                MinecraftForge.EVENT_BUS.post(clickOrphan);
+                h.assertTrue(clickOrphan.isCanceled(), "Actorless orphan proxy click was not intercepted");
+                if (confirmedOrphan.isAlive()) {
+                    h.assertTrue(dev.otectus.mcamobcompat.event.GuardProxyHandler.tryRepairConfirmedOrphan(level, confirmedOrphan),
+                            "Confirmed orphan repair returned false with all 3x3 chunks loaded");
+                }
+
+                h.assertTrue(invisibleMca.isAlive(), "Legitimate invisible MCA villager was removed");
+                h.assertTrue(invisibleMca.isInvisible(), "Legitimate invisible MCA villager lost invisibility");
+                h.assertTrue(validGuard.isAlive() && validProxy.isAlive() && GuardProxy.proxyOf(validGuard) == validProxy,
+                        "Valid bridged guard/proxy pair was disrupted");
+                h.assertTrue(unloadedOwnerProxy.isAlive()
+                                && data.findByProxy(unloadedOwnerProxy.getUUID()) != null,
+                        "Unloaded-owner proxy or record was deleted");
+                h.assertTrue(confirmedOrphan.isRemoved() || !confirmedOrphan.isAlive(),
+                        "Confirmed orphan proxy survived repair");
+                h.assertTrue(data.findByProxy(confirmedOrphan.getUUID()) == null,
+                        "Confirmed orphan store entry remained after repair");
+            } finally {
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        level.setChunkForced(orphanChunk.x + dx, orphanChunk.z + dz, false);
+                    }
+                }
+                invisibleMca.discard();
+                validGuard.discard();
+                unloadedOwnerProxy.discard();
+                data.remove(data.find(unloadedActorId));
+            }
+            h.succeed();
+        });
+    }
+
     /** MCA's whole family tree, serialised, so a test can prove a rejected spawn left no trace. */
     private static CompoundTag familySnapshot(GameTestHelper h) {
         String root = McaBinding.packageRoot().orElseThrow();

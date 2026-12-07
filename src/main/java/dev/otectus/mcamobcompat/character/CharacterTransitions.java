@@ -11,6 +11,7 @@ import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsBinding;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
+import dev.otectus.mcamobcompat.mca.McaMemories;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -24,6 +25,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.Villager;
@@ -242,8 +244,8 @@ public final class CharacterTransitions {
                 person.stopSleeping();
             }
             person.stopRiding();
-            person.setTarget(null);
-            person.getNavigation().stop();
+            clearEnlistedBrainState(person);
+            McaBinding.setMoveState(person, "MOVE");
             // The job the person held is free for somebody else; home and meeting point stay theirs.
             person.releasePoi(MemoryModuleType.JOB_SITE);
             person.releasePoi(MemoryModuleType.POTENTIAL_JOB_SITE);
@@ -251,6 +253,8 @@ public final class CharacterTransitions {
             GuardProxySync.pin(actor, person);
             person.refreshDimensions();
             reprofession(person, actor, civilianProfession);
+            clearEnlistedBrainState(person);
+            McaBinding.setMoveState(person, "MOVE");
             if (person.hasCustomName()) {
                 actor.setCustomName(person.getCustomName());
             }
@@ -346,6 +350,21 @@ public final class CharacterTransitions {
             // MCA builds behaviours from the profession when the brain is made; a bare data change does
             // not rebuild it, and MCA's override of this keeps every memory.
             person.refreshBrain(level);
+        }
+    }
+
+    private static void clearEnlistedBrainState(Villager person) {
+        person.setTarget(null);
+        person.getNavigation().stop();
+        if (McaMemories.registers(person, MemoryModuleType.WALK_TARGET)) {
+            person.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+        }
+        if (McaMemories.registers(person, MemoryModuleType.ATTACK_TARGET)) {
+            person.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+        }
+        MemoryModuleType<LivingEntity> guardEnemy = McaMemories.type(McaMemories.NEAREST_GUARD_ENEMY);
+        if (McaMemories.registers(person, guardEnemy)) {
+            person.getBrain().eraseMemory(guardEnemy);
         }
     }
 
@@ -634,6 +653,8 @@ public final class CharacterTransitions {
         private final Vec3 position;
         private final UUID owner;
         private final UUID group;
+        /** Whether this bracket belongs to a Recruits promotion rather than a generic native role replacement. */
+        private final boolean recruits;
         /** What Recruits' own event says it will replace the source with: the type and the name. */
         private final EntityType<?> expectedType;
         private final String expectedName;
@@ -642,19 +663,22 @@ public final class CharacterTransitions {
         private CompoundTag snapshot;
         private boolean discarded;
         private UUID joined;
+        private Mob joinedActor;
         private boolean joinCancelled;
         private boolean rekeyed;
         private boolean committed;
         private String failure = "";
 
         private Replacement(UUID source, UUID tx, ServerLevel level, Vec3 position, UUID owner, UUID group,
-                            EntityType<?> expectedType, String expectedName, GuardIdentityData.Entry entry) {
+                            boolean recruits, EntityType<?> expectedType, String expectedName,
+                            GuardIdentityData.Entry entry) {
             this.source = source;
             this.tx = tx;
             this.level = level;
             this.position = position;
             this.owner = owner;
             this.group = group;
+            this.recruits = recruits;
             this.expectedType = expectedType;
             this.expectedName = expectedName == null ? "" : expectedName;
             this.entry = entry;
@@ -670,7 +694,7 @@ public final class CharacterTransitions {
     private static Replacement window;
 
     /** How far a replacement may stand from its source and still corroborate the match, in blocks. */
-    private static final double REPLACEMENT_SLACK = 1.0D;
+    private static final double REPLACEMENT_SLACK = 1.5D;
 
     /**
      * Recruits is about to promote a recruit (its {@code Promoted} event, at its last priority): opens
@@ -690,7 +714,30 @@ public final class CharacterTransitions {
                 player == null ? null : player.getUUID(), level.getGameTime(), new CompoundTag());
         REPLACEMENTS.put(source.getUUID(), new Replacement(source.getUUID(), tx, level, source.position(),
                 RecruitsBinding.owner(source).orElse(null), RecruitsBinding.group(source).orElse(null),
-                expectedType, expectedName, entry));
+                true, expectedType, expectedName, entry));
+    }
+
+    /**
+     * A native item or interaction is about to replace a bridged actor with a new entity of {@code expectedType}
+     * (for example Sea Dwellers' 1.20.1 Seashell role change, which spawns the replacement before discarding
+     * the source): opens a replacement bracket carrying the same identity across either spawn/discard order.
+     */
+    public static void onNativeReplacement(Mob source, Player player, EntityType<?> expectedType) {
+        if (source == null || expectedType == null || !(source.level() instanceof ServerLevel level)
+                || source.getServer() == null || REPLACEMENTS.containsKey(source.getUUID())) {
+            return;
+        }
+        GuardIdentityData data = GuardIdentityStore.get(source.getServer());
+        GuardIdentityData.Entry entry = data.find(source.getUUID());
+        if (entry == null || entry.proxyUuid() == null || entry.openTransition() != null || data.isReadOnly()) {
+            return;
+        }
+        UUID tx = data.beginTransition(entry, TransitionKind.HOST_REPLACEMENT, source.getUUID(),
+                player == null ? null : player.getUUID(), level.getGameTime(), new CompoundTag());
+        Replacement replacement = new Replacement(source.getUUID(), tx, level, source.position(),
+                null, null, false, expectedType, "", entry);
+        REPLACEMENTS.put(source.getUUID(), replacement);
+        window = replacement;
     }
 
     private static boolean onReplacementSourceDiscarded(Mob source) {
@@ -699,7 +746,6 @@ public final class CharacterTransitions {
             return false;
         }
         replacement.discarded = true;
-        window = replacement;
         // Entity.save refuses an entity that is being discarded, so the snapshot is its full save plus
         // its type id, taken directly: everything needed to put the very same actor back.
         try {
@@ -710,28 +756,47 @@ public final class CharacterTransitions {
             McaMobCompat.LOGGER.warn("Could not snapshot actor {} as it was replaced: {}", source.getUUID(),
                     unreadable.toString());
         }
+        if (replacement.joined != null && !replacement.joinCancelled && replacement.joinedActor != null) {
+            window = null;
+            commitReplacement(replacement, replacement.joinedActor);
+        } else if (replacement.joined == null) {
+            window = replacement;
+        }
         return true;
     }
 
     /**
-     * An entity joined a level. Inside the promotion running right now, the Recruits recruit that matches
-     * what Recruits' own event announced -- its type, its name, the source's owner and group, in the same
+     * An entity joined a level. Inside the promotion or role replacement running right now, the entity that
+     * matches what the native mod announced -- its type, its name, and (for Recruits) owner/group, in the same
      * level, at the source's spot -- is the replacement: the record moves to it. Anything else that joins
-     * meanwhile, a recruit of the same owner included, is not. {@code cancelled} joins are remembered only
-     * to repair Recruits' groups.
+     * meanwhile is not. {@code cancelled} joins are remembered only to repair Recruits' groups.
      */
     public static void onActorJoined(Entity joined, boolean cancelled) {
         Replacement replacement = window;
         if (replacement == null || replacement.joined != null || !(joined instanceof Mob mob)
-                || !RecruitsBinding.isRecruit(mob) || !isReplacement(replacement, mob)) {
+                || !matchesReplacementKind(replacement, mob) || !isReplacement(replacement, mob)) {
             return;
         }
         window = null;
         replacement.joined = mob.getUUID();
         replacement.joinCancelled = cancelled;
         if (!cancelled) {
-            commitReplacement(replacement, mob);
+            if (replacement.discarded) {
+                commitReplacement(replacement, mob);
+            } else {
+                // Spawn-before-discard: pre-stamp the proxy link so same-tick immediate creation never
+                // creates a second identity before the source is discarded lines later.
+                replacement.joinedActor = mob;
+                if (replacement.entry.proxyUuid() != null) {
+                    mob.getPersistentData().putUUID(GuardProxy.KEY_PROXY, replacement.entry.proxyUuid());
+                }
+            }
         }
+    }
+
+    private static boolean matchesReplacementKind(Replacement replacement, Mob mob) {
+        return replacement.recruits ? RecruitsBinding.isRecruit(mob)
+                : (replacement.expectedType == null || mob.getType() == replacement.expectedType);
     }
 
     private static boolean isReplacement(Replacement replacement, Mob mob) {
@@ -745,11 +810,13 @@ public final class CharacterTransitions {
                 && !(mob.hasCustomName() && replacement.expectedName.equals(mob.getCustomName().getString()))) {
             return false;
         }
-        if (!java.util.Objects.equals(replacement.owner, RecruitsBinding.owner(mob).orElse(null))) {
-            return false;
-        }
-        if (replacement.group != null && !replacement.group.equals(RecruitsBinding.group(mob).orElse(null))) {
-            return false;
+        if (replacement.recruits) {
+            if (!java.util.Objects.equals(replacement.owner, RecruitsBinding.owner(mob).orElse(null))) {
+                return false;
+            }
+            if (replacement.group != null && !replacement.group.equals(RecruitsBinding.group(mob).orElse(null))) {
+                return false;
+            }
         }
         // Position corroborates; it is never the key, and never compared for exact equality.
         return mob.position().distanceToSqr(replacement.position) <= REPLACEMENT_SLACK * REPLACEMENT_SLACK;
@@ -843,6 +910,13 @@ public final class CharacterTransitions {
     private static void settleReplacement(MinecraftServer server, GuardIdentityData data, Replacement replacement, long now) {
         GuardIdentityData.Entry entry = replacement.entry;
         if (!replacement.discarded) {
+            if (!replacement.recruits && replacement.joinedActor != null && !replacement.rekeyed
+                    && replacement.entry.proxyUuid() != null
+                    && replacement.joinedActor.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
+                    && replacement.entry.proxyUuid().equals(
+                            replacement.joinedActor.getPersistentData().getUUID(GuardProxy.KEY_PROXY))) {
+                replacement.joinedActor.getPersistentData().remove(GuardProxy.KEY_PROXY);
+            }
             data.advanceTransition(entry, replacement.tx, TransitionStage.ROLLED_BACK, null, now,
                     "promotion did not happen", null);
             return;

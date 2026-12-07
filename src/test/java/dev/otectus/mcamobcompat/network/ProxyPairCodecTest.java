@@ -99,4 +99,17 @@ class ProxyPairCodecTest {
         assertEquals("3", ProxyPairs.PROTOCOL, "The policy message changed the channel: protocol 3.");
     }
 
+    @Test
+    void vineryWinemakerPolicyFlagIsDistinctAndSurvivesRoundTrip() {
+        int traderFlags = ProxyPairs.Policy.BRIDGES | ProxyPairs.Policy.ROUTES
+                | ProxyPairs.Policy.CARRY_ON | ProxyPairs.Policy.MCA_APPEARANCE
+                | ProxyPairs.Policy.VINERY_WINEMAKERS;
+        assertEquals(64, ProxyPairs.Policy.VINERY_WINEMAKERS);
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        new ProxyPairs.Policy(java.util.Map.of("mcamobcompat:wandering_traders", traderFlags)).encode(buffer);
+        ProxyPairs.Policy decoded = ProxyPairs.Policy.decode(buffer);
+        assertEquals(traderFlags, decoded.flags("mcamobcompat:wandering_traders"));
+        assertFalse((decoded.flags("mcamobcompat:wandering_traders") & ProxyPairs.Policy.ROLE_OUTFITS) != 0);
+    }
+
 }

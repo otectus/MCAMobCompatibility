@@ -1,2 +1,0 @@
-In step: 220 files, 153 neutral and 67 loader-specific pairs as recorded.
-exit 0
