@@ -2,12 +2,19 @@ package dev.otectus.mcamobcompat.character;
 
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsAdapter;
+import dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersAdapter;
+import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
+import dev.otectus.mcamobcompat.integration.vanilla.IronsWizardAdapter;
+import dev.otectus.mcamobcompat.integration.vanilla.PillagerAdapter;
+import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
+import dev.otectus.mcamobcompat.integration.vanilla.WitchAdapter;
 import dev.otectus.mcamobcompat.integration.workers.WorkersAdapter;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,8 +24,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * The adapter registry: exactly one adapter per actor, the most specific first.
  *
  * <p>The order is the whole rule. Villager Workers' workers are Villager Recruits recruits by
- * inheritance, so Workers is asked before Recruits; Guard Villagers is last, because its claim is a
- * datapack tag that a pack could, in principle, put on a recruit. An actor is never given to two.
+ * inheritance, so Workers is asked before Recruits. Vanilla Pillagers and Wandering Traders come next:
+ * their claims are exact entity types, and they are <em>exclusive</em> -- such an actor belongs to its
+ * vanilla adapter whether that integration is switched on or not, so switching it off never hands the actor
+ * to another adapter. Guard Villagers is last, because its claim is a datapack tag that a pack could, in
+ * principle, put on anything. An actor is never given to two.
  *
  * <p>Which adapter structurally claims an entity type is cached per type -- it depends only on the
  * type's class, its namespace and its tags -- and dropped whenever tags or the config reload. Whether
@@ -26,8 +36,21 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class NativeCharacterAdapters {
 
-    private static final List<NativeCharacterAdapter> ORDER =
-            List.of(WorkersAdapter.INSTANCE, RecruitsAdapter.INSTANCE, GuardVillagersAdapter.INSTANCE);
+    private static final List<NativeCharacterAdapter> ORDER = buildOrder();
+
+    private static List<NativeCharacterAdapter> buildOrder() {
+        List<NativeCharacterAdapter> order = new ArrayList<>();
+        order.add(WorkersAdapter.INSTANCE);
+        order.add(RecruitsAdapter.INSTANCE);
+        order.add(SeaDwellersAdapter.INSTANCE);
+        order.add(PillagerAdapter.INSTANCE);
+        order.add(WitchAdapter.INSTANCE);
+        order.add(WanderingTraderAdapter.INSTANCE);
+        order.add(IronsWizardAdapter.INSTANCE);
+        order.addAll(IllagerAdapter.all());
+        order.add(GuardVillagersAdapter.INSTANCE);
+        return List.copyOf(order);
+    }
 
     /** A sentinel for "no adapter claims this type", since the map cannot hold null. */
     private static final Object NONE = new Object();
@@ -67,6 +90,11 @@ public final class NativeCharacterAdapters {
         if (cached == null) {
             cached = NONE;
             for (NativeCharacterAdapter adapter : ORDER) {
+                if (adapter.claimsExclusively() && adapter.module().isPresent() && adapter.supports(mob)) {
+                    // Structural ownership, on or off: never offered to a later adapter.
+                    cached = adapter;
+                    break;
+                }
                 if (adapter.isActive() && adapter.bindingProblem().isEmpty() && adapter.supports(mob)) {
                     cached = adapter;
                     break;
@@ -77,10 +105,14 @@ public final class NativeCharacterAdapters {
         return cached instanceof NativeCharacterAdapter adapter ? adapter : null;
     }
 
-    /** The adapter bridging this actor right now: it claims it and its bridge is switched on. */
+    /** The adapter bridging this actor right now: it claims it, its bindings hold and its bridge is switched on. */
     public static NativeCharacterAdapter bridging(Entity entity) {
-        NativeCharacterAdapter adapter = claimant(entity);
-        return adapter != null && adapter.isActive() && adapter.bridgesActors() ? adapter : null;
+        if (!(entity instanceof Mob mob)) {
+            return null;
+        }
+        NativeCharacterAdapter adapter = claimant(mob);
+        return adapter != null && adapter.isActive() && adapter.bindingProblem().isEmpty() && adapter.bridgesActor(mob)
+                ? adapter : null;
     }
 
     /** Forgets which adapter claims which type. Called when tags or the config reload. */

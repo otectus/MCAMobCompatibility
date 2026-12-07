@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.otectus.mcamobcompat.api.MobCompatibilityAPI;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.character.RoleDialogue;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
 import dev.otectus.mcamobcompat.classification.OwnedAnimalProvider;
 import dev.otectus.mcamobcompat.classification.TamedMountProvider;
@@ -117,6 +118,19 @@ public final class McaMobCompat {
             ClassificationCache.invalidate();
             NativeCharacterAdapters.invalidate();
             ChoreSafetyHandler.invalidateConfig();
+            // A module switched on while a world runs is activated for real -- its bindings resolved and its
+            // listeners registered -- on the server thread, never on the config watcher's; clients learn the
+            // server's new routing policy. Nothing is discarded for a module switched off.
+            net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (server != null) {
+                server.execute(() -> {
+                    if (ModIntegrations.activatePending() > 0) {
+                        ClassificationCache.invalidate();
+                        NativeCharacterAdapters.invalidate();
+                    }
+                    ProxyPairs.broadcastPolicy(server);
+                });
+            }
         }
     }
 
@@ -127,30 +141,32 @@ public final class McaMobCompat {
 
             // Reflective, string-only, and optional: nothing else in this mod depends on it binding.
             McaBinding.resolve();
-            LOGGER.info("MCA binding: root {}, MCA {}, members {}.",
+            boolean roleDialogueRegistered = RoleDialogue.register();
+            LOGGER.info("MCA binding: root {}, MCA {}, members {}, role dialogue {}.",
                     McaBinding.packageRoot().orElse("not found"),
                     ModList.get().getModContainerById(ModIds.MCA)
                             .map(container -> container.getModInfo().getVersion().toString())
                             .orElse("absent"),
-                    McaBinding.describeBindings());
+                    McaBinding.describeBindings(),
+                    roleDialogueRegistered ? "registered" : "unavailable");
 
             // The native-character adapters, and the hooks the riskier transitions depend on. A hook
-            // that did not land on an installed mod is said out loud: its protection is missing.
-            if (ModIntegrations.recruits().isActive() || ModIntegrations.workers().isActive()) {
-                RecruitsEvents.register();
-            }
+            // that did not land on an installed mod is said out loud: its protection is missing. (Recruits'
+            // own events are registered by the Recruits and Workers modules' activation.)
             for (NativeCharacterAdapter adapter : NativeCharacterAdapters.all()) {
                 if (adapter.platformProblem().isPresent()) {
                     // Said whether or not the mod is installed: this platform has no build of it to support.
                     LOGGER.info("Character adapter {}: {}", adapter.id(), adapter.platformProblem().get());
                 } else if (adapter.module().isPresent()) {
-                    LOGGER.info("Character adapter {}: {}{}", adapter.id(), adapter.isActive() ? "active" : "switched off",
+                    LOGGER.info("Character adapter {}: {}{}{}", adapter.id(), adapter.isActive() ? "active" : "switched off",
+                            adapter.module().activationProblem().map(problem -> " -- activation failed: " + problem).orElse(""),
                             adapter.bindingProblem().map(problem -> " -- binding incomplete: " + problem).orElse(""));
                 }
             }
             // A hook lands as its target class loads; load MCA's editor request now, so the report below
             // is the truth rather than "not yet".
             McaBinding.loadEditorRequestClass();
+            McaBinding.loadDialogueRequestClasses();
             LOGGER.info("Hooks: {}", Hooks.describe());
             if (ModIntegrations.recruits().isActive()) {
                 for (String hook : new String[]{Hooks.RECRUITS_CREATE_RECRUIT, Hooks.RECRUITS_CREATE_NOBLE}) {

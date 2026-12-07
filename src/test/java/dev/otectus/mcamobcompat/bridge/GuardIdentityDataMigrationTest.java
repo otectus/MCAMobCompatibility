@@ -91,9 +91,10 @@ class GuardIdentityDataMigrationTest {
 
         CompoundTag saved = data.save(new CompoundTag());
         assertEquals(GuardIdentityData.SCHEMA_VERSION, saved.getInt("Version"));
-        assertEquals(4, GuardIdentityData.SCHEMA_VERSION,
-                "Version 4 makes each record a character (CharacterSchemaMigrationTest); bumping it again "
-                        + "needs its own migration test.");
+        assertEquals(5, GuardIdentityData.SCHEMA_VERSION,
+                "Version 4 makes each record a character (CharacterSchemaMigrationTest) and version 5 adds recovery "
+                        + "operations, departures and archives (DepartureSchemaTest); bumping it again needs its own "
+                        + "migration test.");
 
         GuardIdentityData.Entry reloaded = GuardIdentityData.load(saved).find(GUARD);
         assertNotNull(reloaded);

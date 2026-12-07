@@ -114,3 +114,26 @@ build for it, and why. [PORTING.md](PORTING.md#030-native-characters-on-neoforge
 | `src/gameTest/.../CharacterGameTests.java` | Data-component item names, registry-provider item saves, MCA's `handleServer`, and the platform-availability check that expects Recruits and Workers unavailable. |
 | `src/gameTest/.../RecruitsGameTests.java`, `WorkersGameTests.java` | NeoForge imports; never enabled here. |
 | `build.gradle` | Five-class dotted-name allowlist, hook-config checks in `verifyProductionJar`, `-PwithRecruits`/`-PwithWorkers` refused, GeckoLib for `-PwithCrime`. |
+
+## 0.3.1: loader-specific files
+
+The Pillager and Wandering Trader characters, and the rest of 0.3.1, are loader-neutral; these are the
+files whose NeoForge version differs from the Forge build for them, and why. Every other pair file
+(`ClientProxyPairs`, `GuardBridgeHandler`, `GuardDamageRelayHandler`, `ChoreSafetyHandler`,
+`GuardIdentityStore`, `HookPlugin`, `RecruitsEvents`, `mcamobcompat.mixins.json`, the probe's
+`ClientProbe` and the core, character and Workers GameTests) carries the same 0.3.1 changes as Forge
+on top of its existing loader delta.
+
+| File | Meaningful change |
+|---|---|
+| `network/ProxyPairs.java` | Protocol 3: the server's per-adapter policy is a second `CustomPacketPayload`, `mcamobcompat:proxy_policy`, registered beside `proxy_pair` under registrar version `"3"` and sent with `PacketDistributor.sendToAllPlayers`/`sendToPlayer`. |
+| `event/GuardProxyHandler.java` | A Pillager's despawn check is read from `MobDespawnEvent` (result not `DENY`), which NeoForge fires at the very start of `checkDespawn`, before the Peaceful check and for every mob; Forge fires `MobSpawnEvent.AllowDespawn` only on the non-persistent path. The departure policy ranks Peaceful first, so the cause read is the same. A cancelled target choice and the actor redirect use `setNewAboutToBeSetTarget`. |
+| `event/ServerLifecycleHandler.java` | `ServerTickEvent.Post` also runs the pending-operation recovery and clears the despawn mark. |
+| `event/CombatPolicyHandler.java` | `LivingIncomingDamageEvent` for a protected hit; a projectile's impact on a protected body is cancelled, NeoForge's pass-through, where Forge uses `SKIP_ENTITY`. |
+| `util/ItemStacks.java` | Stacks saved and loaded through `saveOptional`/`parseOptional` with the server's registries (the running server's when the caller has none, the built-in registries with no server at all), and compared with `isSameItemSameComponents`. |
+| `McaMobCompatConfig.java`, `integration/IntegrationModule.java` | `ModConfigSpec` and NeoForge's `ModList`; the `[pillagers]` and `[wandering_traders]` sections are the same keys and defaults as Forge. |
+| `McaMobCompat.java` | NeoForge's `ServerLifecycleHooks` for activating a module switched on while a world runs; loads MCA's dialogue request classes before reporting hooks. |
+| `bridge/GuardIdentityData.java` | Schema 5, with the registry-aware `save`. |
+| `src/runtimeProbe/.../RuntimeProbe.java` | The probe Pillager's crossbow is charged through the `CHARGED_PROJECTILES` data component. |
+| `src/gameTest/.../VanillaCharacterGameTests.java` | NeoForge's bus, fake players and GameTest annotations; its template lives under `data/mcamobcompat_vanilla/structure/`. |
+| `build.gradle` | Seven-class dotted-name allowlist (`McaCommandHook`, `McaDialogueHook`), both checked in `verifyProductionJar`; the `mcamobcompat_vanilla` GameTest namespace, and `-PmcaOnly`, which runs it with Guard Villagers left off. |

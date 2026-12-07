@@ -57,11 +57,10 @@ final class GuardIdentityView implements GuardIdentity {
     @Override
     public String name() {
         Mob proxy = loadedProxy();
-        if (proxy != null && proxy.hasCustomName()) {
-            String live = proxy.getCustomName().getString();
-            if (!live.isBlank()) {
-                return live;
-            }
+        // MCA answers a name it rolled from getCustomName without vanilla's custom-name flag.
+        net.minecraft.network.chat.Component live = proxy == null ? null : proxy.getCustomName();
+        if (live != null && !live.getString().isBlank()) {
+            return live.getString();
         }
         return entry.name();
     }
@@ -183,8 +182,9 @@ final class GuardIdentityView implements GuardIdentity {
         for (UUID player : players) {
             flush(player);
         }
-        if (proxy.hasCustomName()) {
-            data.rename(entry, proxy.getCustomName().getString());
+        net.minecraft.network.chat.Component name = proxy.getCustomName();
+        if (name != null && !name.getString().isBlank()) {
+            data.rename(entry, name.getString());
         }
         McaBinding.personality(proxy).ifPresent(value -> data.snapshotPersonality(entry, value));
     }

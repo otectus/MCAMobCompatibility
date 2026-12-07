@@ -31,7 +31,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * could not be bound this way at all. Each member is bound by its whole signature -- name,
  * parameter types and return type -- so a same-named method that means something else is refused.
  * The variant getter is {@code getGuardVariant()} on Guard Villagers for 1.20.1 and
- * {@code getVariant()} on 1.21.1; both are tried.
+ * {@code getVariant()} on 1.21.1; both are tried. One field is read the same way, by its own name: the
+ * synced follow flag ({@code FOLLOWING}), which Guard Villagers for 1.20.1 exposes only behind its Hero
+ * of the Village rule.
  *
  * <p>Nothing here holds a Guard Villagers type: the guard arrives as a vanilla {@link Mob} and
  * every handle is a {@link Method}. Every member is best-effort and warns exactly once, so a Guard
@@ -106,6 +108,25 @@ public final class GuardReflection {
         return read(guard, resolved == null ? null : resolved.isFollowing, "isFollowing", Boolean.class);
     }
 
+    /**
+     * Whether the guard's own follow flag is set -- what Guard Villagers' screen and {@code setFollowing} write --
+     * whether or not Guard Villagers' follow goal would act on it. On Guard Villagers for 1.20.1,
+     * {@code isFollowing()} also asks for an owner its Hero of the Village rule accepts, so it reads false for a
+     * guard told to follow a player without the effect; the flag is read from its own synced value then, found by
+     * its field name ({@code FOLLOWING}). Falls back to {@link #following}. Empty when unreadable.
+     */
+    public static Optional<Boolean> followingFlag(Mob guard) {
+        Handles resolved = handles(guard);
+        if (resolved != null && resolved.followingFlag != null) {
+            try {
+                return Optional.of(Boolean.TRUE.equals(guard.getEntityData().get(resolved.followingFlag)));
+            } catch (Throwable t) {
+                warnOnce("FOLLOWING", t);
+            }
+        }
+        return following(guard);
+    }
+
     /** Whether Guard Villagers has the guard patrolling. Empty when unreadable. */
     public static Optional<Boolean> patrolling(Mob guard) {
         Handles resolved = handles(guard);
@@ -142,7 +163,11 @@ public final class GuardReflection {
 
     /** Whether this mob is one of Guard Villagers' own guards, whose members this class can bind. */
     public static boolean isGuardVillagersGuard(Mob guard) {
-        return handles(guard) != null;
+        if (guard == null || !ModIds.GUARD_VILLAGERS.equals(EntityType.getKey(guard.getType()).getNamespace())) {
+            return false;
+        }
+        Handles resolved = handles(guard);
+        return resolved != null && (resolved.isFollowing != null || resolved.setFollowing != null);
     }
 
     private static <T> Optional<T> read(Mob guard, Method method, String name, Class<T> type) {
@@ -237,6 +262,7 @@ public final class GuardReflection {
         private final Method isPatrolling;
         private final Method getOwnerId;
         private final Method getGossips;
+        private final net.minecraft.network.syncher.EntityDataAccessor<Boolean> followingFlag;
 
         private Handles(Class<?> owner) {
             setFollowing = find(owner, "setFollowing", void.class, boolean.class);
@@ -255,6 +281,34 @@ public final class GuardReflection {
             isPatrolling = lookup(owner, "isPatrolling", boolean.class);
             getOwnerId = lookup(owner, "getOwnerId", UUID.class);
             getGossips = lookup(owner, "getGossips", GossipContainer.class);
+            followingFlag = booleanData(owner, "FOLLOWING");
+        }
+
+        /**
+         * A static synced-data field of the guard's class by Guard Villagers' own field name, never SRG-mangled,
+         * walking up from the runtime class; read as a boolean, so a value of any other kind reads false. Null when
+         * absent; never warns.
+         */
+        @SuppressWarnings("unchecked")
+        private static net.minecraft.network.syncher.EntityDataAccessor<Boolean> booleanData(Class<?> owner, String name) {
+            for (Class<?> type = owner; type != null && type != Mob.class; type = type.getSuperclass()) {
+                try {
+                    java.lang.reflect.Field field = type.getDeclaredField(name);
+                    if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())
+                            || !net.minecraft.network.syncher.EntityDataAccessor.class.isAssignableFrom(field.getType())) {
+                        return null;
+                    }
+                    field.setAccessible(true);
+                    Object value = field.get(null);
+                    return value instanceof net.minecraft.network.syncher.EntityDataAccessor<?> accessor
+                            ? (net.minecraft.network.syncher.EntityDataAccessor<Boolean>) accessor : null;
+                } catch (NoSuchFieldException next) {
+                    // a superclass may declare it
+                } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+                    return null;
+                }
+            }
+            return null;
         }
 
         static Handles resolve(Class<?> owner) {

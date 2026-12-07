@@ -20,8 +20,8 @@ import net.neoforged.neoforge.common.NeoForge;
  * need nothing: a hired recruit is the same entity and keeps its character, and Recruits' own
  * dismissal keeps the entity too -- it is not a return to civilian life.
  *
- * <p>On NeoForge 1.21.1 Villager Recruits has no build, its module never activates, and this is never
- * registered; it is kept in step with the Forge build for the day one is verified.
+ * <p>On NeoForge 1.21.1 Recruits' events extend NeoForge's own {@code Event}, and {@code Promoted} is
+ * cancellable through {@code ICancellableEvent}.
  */
 public final class RecruitsEvents {
 
@@ -54,7 +54,8 @@ public final class RecruitsEvents {
         }
         Entity recruit = RecruitsBinding.eventRecruit(event);
         if (recruit instanceof Mob mob && !mob.level().isClientSide) {
-            CharacterTransitions.onPromotion(mob, RecruitsBinding.promotingPlayer(event));
+            CharacterTransitions.onPromotion(mob, RecruitsBinding.promotingPlayer(event),
+                    RecruitsBinding.promotionTarget(event), RecruitsBinding.promotionName(event));
         }
     }
 }

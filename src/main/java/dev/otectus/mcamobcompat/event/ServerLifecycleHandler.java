@@ -3,8 +3,10 @@ package dev.otectus.mcamobcompat.event;
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.bridge.GuardProxySync;
 import dev.otectus.mcamobcompat.character.CharacterTransitions;
+import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.McaEditorBridge;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.character.RoleDialogue;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -32,12 +34,16 @@ public final class ServerLifecycleHandler {
     public static void onServerStarted(ServerStartedEvent event) {
         GuardProxySync.logMirroredEffects();
         CharacterTransitions.recover(event.getServer());
+        RoleDialogue.extend();
     }
 
     /** Host replacements settle once the tick that opened them is over. */
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         CharacterTransitions.onServerTickEnd(event.getServer());
+        CharacterTransport.onServerTick(event.getServer());
+        dev.otectus.mcamobcompat.character.RecoveryOperations.tick(event.getServer());
+        dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.onServerTickEnd();
     }
 
     @SubscribeEvent
@@ -48,11 +54,15 @@ public final class ServerLifecycleHandler {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         GuardDamageRelayHandler.clear();
+        GuardProxyHandler.clearPending();
         GuardProxySync.clear();
         GuardBridgeHandler.clear();
         MountPolicyHandler.clear();
         McaEditorBridge.clear();
         CharacterTransitions.clear();
+        CharacterTransport.clear(event.getServer());
+        RoleDialogue.clear();
+        dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.clear();
         dev.otectus.mcamobcompat.threat.ThreatHandler.clear();
         ClassificationCache.invalidate();
         NativeCharacterAdapters.invalidate();

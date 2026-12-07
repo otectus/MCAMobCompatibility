@@ -84,8 +84,9 @@ public final class MobCompatibilityAPI {
 
     /**
      * Whether this entity is a native NPC -- a Guard Villagers guard, a Villager Recruits recruit, a
-     * Villager Workers worker -- that this mod gives a persistent MCA person. Wider than
-     * {@link #isBridgedGuard}, which stays true for guards only. Side-agnostic.
+     * Villager Workers worker, a vanilla Pillager or Wandering Trader -- that this mod gives a persistent MCA
+     * person. Wider than {@link #isBridgedGuard}, which stays true for guards only. Side-agnostic. Being a
+     * character says nothing about standing: see {@link #characterInfo}.
      */
     public static boolean isCharacterActor(Entity entity) {
         return CharacterBridge.isBridgedActor(entity);
@@ -129,6 +130,55 @@ public final class MobCompatibilityAPI {
             entry = data.findByProxy(actorOrIdentity.getUUID());
         }
         return entry == null ? Optional.empty() : Optional.of(entry.characterUuid());
+    }
+
+    /**
+     * Everything an add-on needs to know about the character an actor or a hidden identity belongs to --
+     * its standing (in service, hostile, visiting, resident), its lifecycle (active, waiting, suspended,
+     * departed, deceased, released), whether it is law enforcement and whether trading means the body's own
+     * merchant screen. Also answers for a released person by their own UUID. Server side; empty for anything
+     * that is not a character. A hostile role is never reported as a guard or a peaceful villager.
+     */
+    public static Optional<CharacterInfo> characterInfo(Entity actorOrIdentity) {
+        if (actorOrIdentity == null || actorOrIdentity.level().isClientSide || actorOrIdentity.getServer() == null) {
+            return Optional.empty();
+        }
+        try {
+            return dev.otectus.mcamobcompat.character.CharacterInfos.of(actorOrIdentity);
+        } catch (RuntimeException failure) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Whether this player may talk to this character's person through MCA right now, as the server decides
+     * it for that player at that moment (a hostile Pillager: no; a trader busy trading: no). Server side;
+     * true for an ordinary villager, false for anything else that is not a character.
+     */
+    public static boolean maySocialize(Entity actorOrIdentity, net.minecraft.world.entity.player.Player player) {
+        if (actorOrIdentity == null || player == null || actorOrIdentity.level().isClientSide) {
+            return false;
+        }
+        try {
+            return dev.otectus.mcamobcompat.character.CharacterInfos.maySocialize(actorOrIdentity, player);
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether this is a hostile character's body or person (a bridged Pillager, Witch or Illager). Server side.
+     * A hostile character's hidden person also carries the scoreboard tag {@code mcamobcompat_hostile}, which an
+     * add-on that does not depend on this mod can read from the entity itself: an MCA villager with that tag is
+     * a raider's person, never a villager to greet or chat with.
+     */
+    public static boolean isHostileCharacter(Entity actorOrIdentity) {
+        return characterInfo(actorOrIdentity).map(info -> info.standing() == CharacterInfo.Standing.HOSTILE).orElse(false);
+    }
+
+    /** Whether this is a visiting character's body or person (a bridged Wandering Trader). Server side. */
+    public static boolean isVisitorCharacter(Entity actorOrIdentity) {
+        return characterInfo(actorOrIdentity).map(info -> info.standing() == CharacterInfo.Standing.VISITOR).orElse(false);
     }
 
     /** Every role this entity holds: its type's tags plus anything the providers add. */

@@ -36,7 +36,12 @@ public enum Capability {
     /** A target an MCA add-on sets on the identity is carried out by the actor. */
     ADDON_TARGETS,
     /** The identity is recognised as law enforcement by MCA's guard profession. */
-    LAW_ENFORCEMENT;
+    LAW_ENFORCEMENT,
+    /**
+     * A visiting actor's person can settle down as an ordinary MCA resident through a journaled
+     * transition. Appended in 0.3.1: the ordinals are the wire bit mask and are never reordered.
+     */
+    SETTLE;
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);

@@ -35,6 +35,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -129,9 +130,12 @@ public final class GuardVillagersAdapter extends NativeCharacterAdapter {
     }
 
     /**
-     * MCA's Follow, Stay and Move on Guard Villagers' own flags. Guard Villagers' follow goal still
-     * decides whether it actually follows -- its Hero of the Village rule included -- so nothing here
-     * lets hearts buy what Guard Villagers would refuse.
+     * MCA's Follow, Stay and Move on Guard Villagers' own flags: follow its owner, patrol (hold) a spot, or
+     * neither. Guard Villagers follows only a player with Hero of the Village while its own {@code followHero}
+     * option is on (its default), and only once that player is ten blocks away; so where
+     * {@code guardFollowWithoutHero} is on, this mod walks a following guard to its player itself
+     * ({@link #tickOrders}), and where it is off, a Follow that rule would not carry out is refused with the
+     * reason rather than shown on MCA's screen as an order nobody keeps.
      */
     @Override
     public CharacterCommand.Result applyCommand(CharacterCommand.Context context, Mob actor, CharacterCommand command) {
@@ -143,6 +147,9 @@ public final class GuardVillagersAdapter extends NativeCharacterAdapter {
                 if (context.initiator() == null) {
                     GuardReflection.setFollowing(actor, false);
                     return CharacterCommand.Result.refused("message.mcamobcompat.command.no_player");
+                }
+                if (!followsWithoutHero() && !heroRuleAdmits(actor, context.initiator())) {
+                    return CharacterCommand.Result.refused("message.mcamobcompat.command.guard_needs_hero");
                 }
                 GuardReflection.setOwnerId(actor, context.initiator());
                 GuardReflection.setPatrolling(actor, false);
@@ -161,6 +168,112 @@ public final class GuardVillagersAdapter extends NativeCharacterAdapter {
         return CharacterCommand.Result.APPLIED;
     }
 
+    /**
+     * Guard Villagers' own order, read from its own flags: following its owner (its follow flag, whether or not its
+     * Hero of the Village rule lets its own goal act on it), patrolling a spot (held), or neither.
+     */
+    @Override
+    public Optional<CharacterCommand.Movement> nativeMovement(Mob actor) {
+        if (!nativeGuard(actor)) {
+            return Optional.empty();
+        }
+        Optional<Boolean> following = GuardReflection.followingFlag(actor);
+        Optional<Boolean> patrolling = GuardReflection.patrolling(actor);
+        if (following.isEmpty() || patrolling.isEmpty()) {
+            return Optional.empty();
+        }
+        UUID owner = following.get() ? GuardReflection.ownerId(actor).orElse(null) : null;
+        if (owner != null) {
+            return Optional.of(new CharacterCommand.Movement(CharacterCommand.FOLLOW, owner));
+        }
+        return Optional.of(CharacterCommand.Movement.of(patrolling.get() ? CharacterCommand.STAY : CharacterCommand.MOVE));
+    }
+
+    /** How often a following guard is walked to its player, in ticks: Guard Villagers' own repath interval. */
+    private static final int FOLLOW_INTERVAL = 10;
+
+    /** Within this distance of its player, squared, a following guard is left to its own business. */
+    private static final double FOLLOW_NEAR_SQR = 4.0D * 4.0D;
+
+    /** Beyond this distance, squared, a following guard teleports to its player where Guard Villagers allows it. */
+    private static final double FOLLOW_TELEPORT_SQR = 16.0D * 16.0D;
+
+    /**
+     * A following guard is walked to the player it follows, with its own navigation, every half second it is more
+     * than four blocks away -- teleported beside them past sixteen where Guard Villagers' {@code guardTeleport}
+     * allows -- under {@code guardFollowWithoutHero}. Guard Villagers' own follow goal acts only for a Hero of the
+     * Village and only past ten blocks, so without this MCA's Follow left a guard where it stood. A guard with an
+     * enemy, a rider, a leashed guard or one whose player is elsewhere is left alone: combat comes first.
+     */
+    @Override
+    public void tickOrders(Mob actor) {
+        if ((actor.tickCount + actor.getId()) % FOLLOW_INTERVAL != 0 || !followsWithoutHero() || !nativeGuard(actor)
+                || actor.getTarget() != null || actor.isPassenger() || actor.isLeashed()
+                || !GuardReflection.followingFlag(actor).orElse(false)) {
+            return;
+        }
+        UUID owner = GuardReflection.ownerId(actor).orElse(null);
+        net.minecraft.world.entity.player.Player leader = owner == null ? null : actor.level().getPlayerByUUID(owner);
+        if (leader == null || !leader.isAlive() || leader.isSpectator()) {
+            return;
+        }
+        double distance = actor.distanceToSqr(leader);
+        if (distance <= FOLLOW_NEAR_SQR) {
+            return;
+        }
+        if (distance >= FOLLOW_TELEPORT_SQR && GuardVillagersConfig.guardTeleport() && teleportNear(actor, leader)) {
+            return;
+        }
+        actor.getNavigation().moveTo(leader, 1.0D);
+    }
+
+    /**
+     * Teleports a guard to a free spot two or three blocks from its player, on solid ground and out of liquid, as
+     * vanilla's tame animals and Guard Villagers' own follow goal do. False when no such spot was found.
+     */
+    private static boolean teleportNear(Mob guard, net.minecraft.world.entity.player.Player leader) {
+        net.minecraft.core.BlockPos centre = leader.blockPosition();
+        for (int attempt = 0; attempt < 10; attempt++) {
+            int dx = guard.getRandom().nextInt(7) - 3;
+            int dz = guard.getRandom().nextInt(7) - 3;
+            if (Math.abs(dx) < 2 && Math.abs(dz) < 2) {
+                continue;
+            }
+            net.minecraft.core.BlockPos at = centre.offset(dx, guard.getRandom().nextInt(3) - 1, dz);
+            if (canStandAt(guard, at)) {
+                guard.moveTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D, guard.getYRot(), guard.getXRot());
+                guard.getNavigation().stop();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean canStandAt(Mob guard, net.minecraft.core.BlockPos at) {
+        net.minecraft.world.level.Level level = guard.level();
+        net.minecraft.core.BlockPos below = at.below();
+        if (!level.getBlockState(below).isFaceSturdy(level, below, net.minecraft.core.Direction.UP)
+                || !level.getFluidState(at).isEmpty()) {
+            return false;
+        }
+        return level.noCollision(guard, guard.getBoundingBox().move(at.getX() + 0.5D - guard.getX(),
+                at.getY() - guard.getY(), at.getZ() + 0.5D - guard.getZ()));
+    }
+
+    /** {@code [guard_villagers] guardFollowWithoutHero}. */
+    private static boolean followsWithoutHero() {
+        return ConfigAccess.bool(McaMobCompatConfig.SERVER.guardFollowWithoutHero, true);
+    }
+
+    /** Whether Guard Villagers' own follow rule accepts this player: no Hero of the Village needed, or they have it. */
+    private static boolean heroRuleAdmits(Mob actor, UUID player) {
+        if (!GuardVillagersConfig.followHero()) {
+            return true;
+        }
+        net.minecraft.world.entity.player.Player leader = actor.level().getPlayerByUUID(player);
+        return leader != null && leader.hasEffect(net.minecraft.world.effect.MobEffects.HERO_OF_THE_VILLAGE);
+    }
+
     /** Guard Villagers opens its inventory on a standing click, so the crouch is cleared for one call. */
     @Override
     public InteractionResult openNativeInterface(ServerPlayer player, Mob actor, InteractionHand hand) {
@@ -168,7 +281,7 @@ public final class GuardVillagersAdapter extends NativeCharacterAdapter {
     }
 
     @Override
-    public ResourceLocation identityProfession(Mob actor, CharacterOrigin origin) {
+    public ResourceLocation identityProfession(Mob actor, CharacterOrigin origin, String civilianProfession) {
         return GuardProxy.GUARD_PROFESSION;
     }
 
@@ -295,5 +408,68 @@ public final class GuardVillagersAdapter extends NativeCharacterAdapter {
         // A guard has no hiring contract; whoever enlisted it, or an operator, may send it home. The
         // transition service checks the enlisting player against the journal before asking here.
         return player.hasPermissions(2);
+    }
+
+    /** A guard is never held still for a conversation: it may be needed on the instant. */
+    @Override
+    public int socialPauseTicks(Mob actor) {
+        return 0;
+    }
+
+    // ------------------------------------------------------------------------------ village life
+
+    private static final dev.otectus.mcamobcompat.combat.VillageDefender DEFENDER =
+            new dev.otectus.mcamobcompat.combat.VillageDefender() {
+                @Override
+                public boolean enabled() {
+                    return ModIntegrations.guardVillagers().protectsVillagers();
+                }
+
+                @Override
+                public boolean againstPlayers() {
+                    return ConfigAccess.bool(McaMobCompatConfig.SERVER.retaliateAgainstPlayers, false);
+                }
+
+                @Override
+                public int range() {
+                    return ConfigAccess.integer(McaMobCompatConfig.SERVER.guardHelpRange, 32);
+                }
+
+                @Override
+                public int maxAlerted() {
+                    return ConfigAccess.integer(McaMobCompatConfig.SERVER.maxGuardsAlerted, 8);
+                }
+
+                /** Guard Villagers keeps its own do-not-attack list, which its {@code canAttack} honours. */
+                @Override
+                public boolean answers(Mob guard, LivingEntity threat) {
+                    return guard.canAttack(threat);
+                }
+            };
+
+    /** A guard defends the village's people under {@code [guard_villagers]}, as since 0.2. */
+    @Override
+    public dev.otectus.mcamobcompat.combat.VillageDefender villageDefender() {
+        return DEFENDER;
+    }
+
+    /** A guard never chooses an MCA villager as its target while {@code preventGuardFriendlyFire} is on. */
+    @Override
+    public boolean vetoesVillagerTarget(Mob actor, LivingEntity villager) {
+        return ModIntegrations.guardVillagers().preventsFriendlyFire();
+    }
+
+    /** A restrained person's guard stops following and patrolling, through Guard Villagers' own flags. */
+    @Override
+    public void holdForRestraint(Mob actor, boolean held) {
+        if (held && ModIntegrations.guardVillagers().isActive()) {
+            GuardReflection.setFollowing(actor, false);
+            GuardReflection.setPatrolling(actor, false);
+        }
+    }
+
+    @Override
+    public boolean showsNameTag() {
+        return ModIntegrations.guardVillagers().showsNameTag();
     }
 }

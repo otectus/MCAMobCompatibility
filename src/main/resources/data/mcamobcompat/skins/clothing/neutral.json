@@ -1,0 +1,152 @@
+{
+  "mcamobcompat:skins/clothing/pillager/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:pillager",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/witch/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:witch",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/wandering_trader/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:wandering_trader",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/wandering_winemaker/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:wandering_winemaker",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/recruit/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:recruit",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/noble/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:noble",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/worker/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:worker",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/cook/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:cook",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/illager_brute/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:illager_brute",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/illager_heavy/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:illager_heavy",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/illager_conjurer/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:illager_conjurer",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/illager_illusionist/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:illager_illusionist",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/illager_necromancer/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:illager_necromancer",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/illager_alchemist/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:illager_alchemist",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/illager_pyromancer/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:illager_pyromancer",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/illager_cryomancer/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:illager_cryomancer",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/illager_scholar/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:illager_scholar",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/illager_engineer/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:illager_engineer",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_worker/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_worker",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_farmer/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_farmer",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_blacksmith/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_blacksmith",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_architect/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_architect",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_hunter/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_hunter",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_collector/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_collector",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_coral_orange/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_coral_orange",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_coral_yellow/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_coral_yellow",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_polar/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_polar",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_river/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_river",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_cavern/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_cavern",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/sea_axolotl_farmer/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:sea_axolotl_farmer",
+    "exclude": true
+  }
+}

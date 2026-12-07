@@ -94,3 +94,50 @@ non-player rider gets the three answers above.
 horse refuses an MCA villager and the player who ordered the ride is told why. `ALLOW_INERT` seats the
 villager anyway, which is the behaviour before 0.2.1. If SWEM ships the change, removing the entry from
 that tag is the only change needed here.
+
+## MCA Reborn: a villager's first memory of a player is written into a shared default
+
+**Mod:** MCA Reborn. Seen in `7.6.20+1.20.1` (`forge.net.mca`) and `7.7.36-beta.3+1.21.1`
+(`net.conczin.mca`); the code is the same in both.
+
+**Symptom.** A villager that has never met a player can report a memory of them, with zero hearts,
+after some other villager first met that player. MCA's hearts are unaffected (the leaked entry is
+empty), but anything that asks "does this villager know anybody?" gets the wrong answer.
+
+**Why, from the bytecode.** `VillagerBrain.MEMORIES` is created once, with a single default value,
+`CParameter.create("memories", new CompoundTag())`, so every villager that has stored no memories yet
+holds that same `CompoundTag` instance as its tracked value. `VillagerBrain.getMemoriesForPlayer(Player)`
+reads the tracked value and, when the player has no entry, builds a fresh `Memories` and calls
+`CompoundTag.put(uuid, memories.toCNBT())` on the tracked value itself, in place, before
+`setTrackedValue`. For a villager still holding the shared default, that `put` writes the entry into
+the default every such villager shares. (`updateMemories` copies the tag first and is not affected.)
+
+**Smallest change.** Copy before writing in `getMemoriesForPlayer`, as `updateMemories` already does:
+
+```java
+CompoundTag nbt = entity.getTrackedValue(MEMORIES);
+nbt = nbt == null ? new CompoundTag() : nbt.copy();
+```
+
+**Until then.** MCA: Mob Compatibility decides whether a departing visitor or raider was known to
+anybody from non-zero hearts only, so a leaked zero-hearts entry never makes a stranger look known.
+
+## MCA Reborn: check who sends a villager request
+
+**Mod:** MCA Reborn, the same builds.
+
+**Symptom.** MCA's interaction, dialogue and editor requests name a villager by UUID and are applied to
+it for whichever player sent them: `InteractionVillagerMessage` (a command from MCA's screen),
+`InteractionDialogueInitMessage` and `InteractionDialogueMessage` (a conversation and its answers) and
+`VillagerEditorSyncRequest` (an editor save). None checks that the sender is near the villager or is
+the player it is talking to, so a client can send one for a villager it is nowhere near.
+
+**Smallest change.** In each handler, after resolving the villager: refuse unless the sender is in the
+same level and within interaction range, and, for commands and dialogue, is the villager's current
+interacting player.
+
+**Until then.** For the people of Pillagers and Wandering Traders, this mod checks every such request on
+the server itself, through its optional `mca.villager_command` and `mca.dialogue` hooks (see
+[NATIVE_CHARACTER_COMPATIBILITY.md](NATIVE_CHARACTER_COMPATIBILITY.md#hook-contracts)); editor saves on
+any bridged character are checked through `mca.editor_save`. Ordinary MCA villagers are MCA's own
+business and are not checked.

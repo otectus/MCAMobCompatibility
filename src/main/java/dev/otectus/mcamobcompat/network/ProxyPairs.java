@@ -1,19 +1,27 @@
 package dev.otectus.mcamobcompat.network;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
+import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.character.AppearanceMode;
 import dev.otectus.mcamobcompat.character.Capability;
 import dev.otectus.mcamobcompat.character.CharacterBridge;
+import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.integration.ModIntegrations;
+import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
+import dev.otectus.mcamobcompat.integration.vanilla.WitchAdapter;
+import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
+import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -59,12 +67,24 @@ import java.util.WeakHashMap;
  * when the identity is discarded and when the character goes back to civilian life. The client keeps a
  * small bounded cache per level and drops it on logout. The receiving side is
  * {@code client.ClientProxyPairs}, reached only on a physical client.
+ *
+ * <p><b>Protocol 3</b> (0.3.1) adds a second message, {@link Policy}: the server's own decision, per
+ * adapter, on whether its actors are bridged, whether a plain click routes to MCA and whether they are
+ * drawn as MCA persons. It covers actors the client has no pair for yet, and it is authoritative: a
+ * client's own module settings never override a server that switched an integration off. It is sent at
+ * login and again whenever the server's configuration changes. The pair message is unchanged.
  */
 @EventBusSubscriber(modid = McaMobCompat.MOD_ID)
 public final class ProxyPairs {
 
     /** Bumped whenever the message shape changes; mismatched sides refuse to connect. */
-    public static final String PROTOCOL = "2";
+    public static final String PROTOCOL = "3";
+
+    /** Upper bound on the adapters one policy message may carry, whatever a server sends. */
+    static final int POLICY_LIMIT = 64;
+
+    /** Client side: the server's policy, adapter id to flags; null until the server sent one. */
+    private static volatile Map<String, Integer> clientPolicy;
 
     /** Upper bound on the client cache per level, so a pathological server cannot grow it forever. */
     private static final int CLIENT_CACHE_LIMIT = 4096;
@@ -140,14 +160,78 @@ public final class ProxyPairs {
         }
     }
 
-    /** Registers the message, on the mod bus. Handled on the main thread, NeoForge's default. */
+    /**
+     * The server's policy per adapter, by adapter id: whether it bridges its actors at all
+     * ({@link #BRIDGES}), whether a plain click routes to MCA ({@link #ROUTES}) and whether the actors
+     * are drawn as their MCA persons ({@link #MCA_APPEARANCE}). Bounded on decode; an unknown adapter id
+     * from a newer server is simply never asked about.
+     */
+    public record Policy(Map<String, Integer> adapters) implements CustomPacketPayload {
+
+        public static final int BRIDGES = 1;
+        public static final int ROUTES = 2;
+        public static final int MCA_APPEARANCE = 4;
+        public static final int ROLE_OUTFITS = 8;
+        public static final int CARRY_ON = 16;
+        public static final int SPECIAL_MOBS_WITCHES = 32;
+        public static final int VINERY_WINEMAKERS = 64;
+
+        public static final Type<Policy> TYPE = new Type<>(McaMobCompat.id("proxy_policy"));
+
+        public static final StreamCodec<FriendlyByteBuf, Policy> CODEC =
+                StreamCodec.of((buffer, policy) -> policy.encode(buffer), Policy::decode);
+
+        public Policy {
+            adapters = Map.copyOf(adapters);
+        }
+
+        @Override
+        public Type<Policy> type() {
+            return TYPE;
+        }
+
+        public void encode(FriendlyByteBuf buffer) {
+            buffer.writeVarInt(adapters.size());
+            for (Map.Entry<String, Integer> entry : adapters.entrySet()) {
+                buffer.writeUtf(entry.getKey(), 256);
+                buffer.writeByte(entry.getValue());
+            }
+        }
+
+        public static Policy decode(FriendlyByteBuf buffer) {
+            int size = buffer.readVarInt();
+            if (size < 0 || size > POLICY_LIMIT) {
+                throw new IllegalArgumentException("A policy of " + size + " adapters is out of bounds");
+            }
+            Map<String, Integer> adapters = new LinkedHashMap<>();
+            for (int i = 0; i < size; i++) {
+                adapters.put(buffer.readUtf(256), buffer.readByte() & 0xFF);
+            }
+            return new Policy(adapters);
+        }
+
+        /** The flags for one adapter, or null when the server named no such adapter. */
+        public Integer flags(String adapter) {
+            return adapters.get(adapter);
+        }
+    }
+
+    /** Registers the messages, on the mod bus. Handled on the main thread, NeoForge's default. */
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar(PROTOCOL).playToClient(Pair.TYPE, Pair.CODEC, ProxyPairs::receive);
+        event.registrar(PROTOCOL)
+                .playToClient(Pair.TYPE, Pair.CODEC, ProxyPairs::receive)
+                .playToClient(Policy.TYPE, Policy.CODEC, ProxyPairs::receivePolicy);
     }
 
     private static void receive(Pair pair, IPayloadContext context) {
         if (FMLEnvironment.dist.isClient()) {
             dev.otectus.mcamobcompat.client.ClientProxyPairs.accept(pair);
+        }
+    }
+
+    private static void receivePolicy(Policy policy, IPayloadContext context) {
+        if (FMLEnvironment.dist.isClient()) {
+            dev.otectus.mcamobcompat.client.ClientProxyPairs.acceptPolicy(policy);
         }
     }
 
@@ -190,10 +274,99 @@ public final class ProxyPairs {
         }
     }
 
-    /** Drops every client association. Called on logout. */
+    /** Drops every client association and the server's policy. Called on logout. */
     public static void clearClient() {
         CLIENT.clear();
         CLIENT_ACTORS.clear();
+        clientPolicy = null;
+    }
+
+    /** Stores the server's policy. Called by the client receiver only. */
+    public static void storePolicy(Policy policy) {
+        clientPolicy = policy == null ? null : policy.adapters();
+    }
+
+    /**
+     * Client side: the server's policy flags for the adapter claiming this actor, or null while the server
+     * has sent none (the moments after login) or when no adapter claims it.
+     */
+    public static Integer clientPolicyFlags(Entity actor) {
+        Map<String, Integer> policy = clientPolicy;
+        NativeCharacterAdapter adapter = policy == null ? null : NativeCharacterAdapters.claimant(actor);
+        return adapter == null ? null : policy.get(adapter.id().toString());
+    }
+
+    /**
+     * Client side: whether Carry On may pick up this actor, as the server decided.
+     */
+    public static boolean clientAllowsCarryOn(Entity actor) {
+        if (clientPolicy != null) {
+            Integer flags = clientPolicyFlags(actor);
+            if (flags == null || (flags & Policy.CARRY_ON) == 0) {
+                return false;
+            }
+            if (WitchAdapter.isSpecialMobsWitch(actor) && (flags & Policy.SPECIAL_MOBS_WITCHES) == 0) {
+                return false;
+            }
+            if (WanderingTraderAdapter.isVineryWinemaker(actor) && (flags & Policy.VINERY_WINEMAKERS) == 0) {
+                return false;
+            }
+            return true;
+        }
+        return ModIntegrations.carryOn().allowsCarrying();
+    }
+
+    /**
+     * Client side: whether this freshly spawned or unlinked world actor is expected to receive an MCA
+     * appearance from the server, so the client can briefly hold off drawing its native body until the pair arrives.
+     */
+    public static boolean clientExpectsMcaAppearance(Mob actor) {
+        if (actor == null) {
+            return false;
+        }
+        if (clientPolicy != null) {
+            Integer flags = clientPolicyFlags(actor);
+            if (flags == null || (flags & Policy.BRIDGES) == 0 || (flags & Policy.MCA_APPEARANCE) == 0) {
+                return false;
+            }
+            if (WitchAdapter.isSpecialMobsWitch(actor) && (flags & Policy.SPECIAL_MOBS_WITCHES) == 0) {
+                return false;
+            }
+            if (WanderingTraderAdapter.isVineryWinemaker(actor) && (flags & Policy.VINERY_WINEMAKERS) == 0) {
+                return false;
+            }
+            return true;
+        }
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
+        return adapter != null && adapter.appearanceMode() == AppearanceMode.MCA
+                && adapter.capabilities(actor).contains(Capability.MCA_APPEARANCE);
+    }
+
+    /**
+     * Client side: whether a plain click on this actor belongs to MCA, as the server decided. The pair
+     * answers for a paired actor; otherwise the server's policy for its adapter does, so a client's own
+     * module settings never override a server that switched an integration off. Only while no policy has
+     * arrived yet is the client's own reading of the (server-synced) options used.
+     */
+    public static boolean clientRoutes(Entity actor) {
+        Pair pair = clientPairOfActor(actor);
+        if (pair != null) {
+            return pair.enabled();
+        }
+        if (clientPolicy != null) {
+            Integer flags = clientPolicyFlags(actor);
+            if (flags == null || (flags & Policy.ROUTES) == 0) {
+                return false;
+            }
+            if (WitchAdapter.isSpecialMobsWitch(actor) && (flags & Policy.SPECIAL_MOBS_WITCHES) == 0) {
+                return false;
+            }
+            if (WanderingTraderAdapter.isVineryWinemaker(actor) && (flags & Policy.VINERY_WINEMAKERS) == 0) {
+                return false;
+            }
+            return true;
+        }
+        return CharacterBridge.routesToMca(actor);
     }
 
     /** Drops one client level's associations. Called when the client unloads that level. */
@@ -211,6 +384,15 @@ public final class ProxyPairs {
     /** Client side: whether the server has paired this exact MCA villager as an identity. */
     public static boolean isClientProxy(Entity entity) {
         return entity != null && McaEntities.isMcaVillager(entity) && clientPair(entity) != null;
+    }
+
+    /** Client side: whether this MCA villager is a hidden identity whose actor is currently being carried. */
+    public static boolean isClientCarriedProxy(Entity entity) {
+        if (entity == null || !McaEntities.isMcaVillager(entity)) {
+            return false;
+        }
+        Pair pair = clientPair(entity);
+        return pair != null && pair.guardId() < 0;
     }
 
     /** Client side: the actor the server paired with this identity, matched by UUID and runtime id. */
@@ -236,14 +418,39 @@ public final class ProxyPairs {
         return pair != null && pair.guardId() == actor.getId() ? pair : null;
     }
 
-    /** Client side: the identity villager behind this actor, when the client has it, or null. */
-    public static Villager clientIdentityOf(Entity actor) {
-        Pair pair = clientPairOfActor(actor);
-        if (pair == null) {
+    /**
+     * Client side: the association for a carried copy of an actor (Carry On), matched by UUID when this
+     * entity is not a live entity of the level. Null for live entities or when no association is known.
+     */
+    public static Pair clientPairOfCarried(Entity actor) {
+        if (actor == null || actor.level() == null || actor.level().getEntity(actor.getId()) == actor) {
             return null;
         }
-        Entity identity = actor.level().getEntity(pair.proxyId());
+        Map<UUID, UUID> actors = CLIENT_ACTORS.get(actor.level());
+        UUID proxy = actors == null ? null : actors.get(actor.getUUID());
+        Map<UUID, Pair> pairs = proxy == null ? null : CLIENT.get(actor.level());
+        return pairs == null ? null : pairs.get(proxy);
+    }
+
+    /** Client side: the identity villager for this association in this level, or null. */
+    public static Villager clientIdentityOf(Level level, Pair pair) {
+        if (level == null || pair == null) {
+            return null;
+        }
+        Entity identity = level.getEntity(pair.proxyId());
         return identity instanceof Villager villager && villager.getUUID().equals(pair.proxy()) ? villager : null;
+    }
+
+    /** Client side: the identity villager behind this actor, when the client has it, or null. */
+    public static Villager clientIdentityOf(Entity actor) {
+        if (actor == null) {
+            return null;
+        }
+        Pair pair = clientPairOfActor(actor);
+        if (pair == null) {
+            pair = clientPairOfCarried(actor);
+        }
+        return clientIdentityOf(actor.level(), pair);
     }
 
     /** Client side: whether the server says a plain click on this actor is routed to its identity. */
@@ -287,6 +494,77 @@ public final class ProxyPairs {
                 + "/" + pair.capabilities() + "/" + pair.enabled() + "/" + pair.mcaAppearance() + "/" + pair.dimension();
     }
 
+    /** The server's current policy for every adapter, as clients receive it. */
+    public static Policy describePolicy() {
+        Map<String, Integer> adapters = new LinkedHashMap<>();
+        for (NativeCharacterAdapter adapter : NativeCharacterAdapters.all()) {
+            int flags = 0;
+            if (adapter.isActive() && adapter.bindingProblem().isEmpty() && adapter.bridgesActors()) {
+                flags |= Policy.BRIDGES;
+                if (adapter.opensMcaInteraction()) {
+                    flags |= Policy.ROUTES;
+                }
+                if (adapter.appearanceMode() == AppearanceMode.MCA) {
+                    flags |= Policy.MCA_APPEARANCE;
+                }
+                if (ConfigAccess.bool(McaMobCompatConfig.SERVER.roleOutfits, true) && McaBinding.canDress()) {
+                    flags |= Policy.ROLE_OUTFITS;
+                }
+                if (ModIntegrations.carryOn().allowsCarrying()) {
+                    flags |= Policy.CARRY_ON;
+                }
+                if (adapter == WitchAdapter.INSTANCE && WitchAdapter.includeSpecialMobs()) {
+                    flags |= Policy.SPECIAL_MOBS_WITCHES;
+                }
+                if (adapter == WanderingTraderAdapter.INSTANCE && WanderingTraderAdapter.includeVinery()) {
+                    flags |= Policy.VINERY_WINEMAKERS;
+                }
+            }
+            adapters.put(adapter.id().toString(), flags);
+        }
+        return new Policy(adapters);
+    }
+
+    private static Pair describeCarried(GuardIdentityData.Entry entry, Villager proxy, boolean remove) {
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.byId(entry.adapter()).orElse(null);
+        boolean valid = adapter != null && adapter.isActive() && adapter.bindingProblem().isEmpty()
+                && adapter.bridgesActorType(entry.actorType());
+        boolean enabled = valid && adapter.opensMcaInteraction();
+        Set<Capability> capabilities = valid
+                ? Set.of(Capability.IDENTITY, Capability.EDITOR, Capability.MCA_APPEARANCE) : Set.of();
+        boolean appearance = valid && adapter.appearanceMode() == AppearanceMode.MCA;
+        return new Pair(entry.characterUuid(), proxy.getUUID(), proxy.getId(),
+                entry.uuid(), -1, proxy.level().dimension().location(),
+                entry.generation(), entry.appearanceRevision(),
+                Capability.mask(capabilities), enabled, appearance, remove);
+    }
+
+    /** Sends a carried character's association to every player tracking its hidden person. */
+    public static void broadcastCarried(GuardIdentityData.Entry entry, Villager proxy) {
+        if (entry == null || proxy == null || proxy.level().isClientSide) {
+            return;
+        }
+        PacketDistributor.sendToPlayersTrackingEntity(proxy, describeCarried(entry, proxy, false));
+    }
+
+    /**
+     * Sends the server's policy to every connected player: after a configuration change, scheduled on the
+     * server thread, never from the config watcher's. Each loaded pair's own heartbeat re-sends its
+     * association within a second when anything in it changed, so nothing is scanned here.
+     */
+    public static void broadcastPolicy(MinecraftServer server) {
+        if (server != null && !server.getPlayerList().getPlayers().isEmpty()) {
+            PacketDistributor.sendToAllPlayers(describePolicy());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            PacketDistributor.sendToPlayer(player, describePolicy());
+        }
+    }
+
     /** Sends this pair to every player tracking either half of it. Server side; no-op otherwise. */
     public static void broadcast(Mob guard, Villager proxy) {
         if (guard == null || proxy == null || guard.level().isClientSide || guard.level() != proxy.level()) {
@@ -309,6 +587,14 @@ public final class ProxyPairs {
         }
     }
 
+    /** Retracts an actorless/unloaded pair from every player tracking its hidden identity. */
+    public static void broadcastRemoval(Villager proxy, GuardIdentityData.Entry entry) {
+        if (entry == null || proxy == null || proxy.level().isClientSide) {
+            return;
+        }
+        PacketDistributor.sendToPlayersTrackingEntity(proxy, describeCarried(entry, proxy, true));
+    }
+
     @SubscribeEvent
     public static void onStartTracking(PlayerEvent.StartTracking event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getTarget() instanceof Mob target)) {
@@ -319,6 +605,16 @@ public final class ProxyPairs {
         if (GuardProxy.isProxy(target)) {
             proxy = (Villager) target;
             guard = GuardProxy.guardOf(target);
+            if (guard == null) {
+                GuardIdentityData.Entry partner = CharacterTransport.carriedEntry(proxy);
+                if (partner == null) {
+                    partner = unloadedPartnerEntry(proxy);
+                }
+                if (partner != null) {
+                    PacketDistributor.sendToPlayer(player, describeCarried(partner, proxy, false));
+                }
+                return;
+            }
         } else {
             guard = target;
             proxy = CharacterBridge.isBridgedActor(target) || target.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
@@ -338,6 +634,27 @@ public final class ProxyPairs {
         Mob guard = GuardProxy.guardOf(target);
         if (guard != null) {
             PacketDistributor.sendToPlayer(player, describe(guard, target, true));
+        } else {
+            GuardIdentityData.Entry partner = CharacterTransport.carriedEntry(target);
+            if (partner == null) {
+                partner = unloadedPartnerEntry(target);
+            }
+            if (partner != null) {
+                PacketDistributor.sendToPlayer(player, describeCarried(partner, target, true));
+            }
         }
+    }
+
+    private static GuardIdentityData.Entry unloadedPartnerEntry(Villager proxy) {
+        MinecraftServer server = proxy == null ? null : proxy.getServer();
+        if (server == null) {
+            return null;
+        }
+        GuardIdentityData data = GuardIdentityStore.get(server);
+        GuardIdentityData.Entry entry = data.findByProxy(proxy.getUUID());
+        if (entry == null || entry.state().isTerminal() || !proxy.getUUID().equals(entry.proxyUuid())) {
+            return null;
+        }
+        return entry;
     }
 }

@@ -11,6 +11,7 @@ import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsBinding;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
+import dev.otectus.mcamobcompat.mca.McaMemories;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -24,6 +25,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.Villager;
@@ -242,15 +244,17 @@ public final class CharacterTransitions {
                 person.stopSleeping();
             }
             person.stopRiding();
-            person.setTarget(null);
-            person.getNavigation().stop();
+            clearEnlistedBrainState(person);
+            McaBinding.setMoveState(person, "MOVE");
             // The job the person held is free for somebody else; home and meeting point stay theirs.
             person.releasePoi(MemoryModuleType.JOB_SITE);
             person.releasePoi(MemoryModuleType.POTENTIAL_JOB_SITE);
             person.setPersistenceRequired();
             GuardProxySync.pin(actor, person);
             person.refreshDimensions();
-            reprofession(person, actor);
+            reprofession(person, actor, civilianProfession);
+            clearEnlistedBrainState(person);
+            McaBinding.setMoveState(person, "MOVE");
             if (person.hasCustomName()) {
                 actor.setCustomName(person.getCustomName());
             }
@@ -301,7 +305,7 @@ public final class CharacterTransitions {
         person.addTag(GuardProxy.TAG_PROXY);
         stamp(actor, generation, tx);
         stamp(person, generation, tx);
-        CharacterCommandRouter.resetOrders(person);
+        CharacterCommandRouter.rebind(person);
         GuardProxy.hide(person);
     }
 
@@ -312,7 +316,7 @@ public final class CharacterTransitions {
         }
     }
 
-    private static void unlinkPerson(Villager person) {
+    static void unlinkPerson(Villager person) {
         person.getPersistentData().remove(GuardProxy.KEY_GUARD);
         person.getPersistentData().remove(KEY_TX);
         person.getPersistentData().remove(KEY_GENERATION);
@@ -321,12 +325,18 @@ public final class CharacterTransitions {
     }
 
     /** The profession the adapter gives the person while employed, if it names one. */
-    private static void reprofession(Villager person, Mob actor) {
+    private static void reprofession(Villager person, Mob actor, String civilianProfession) {
         NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(actor);
-        ResourceLocation wanted = adapter == null ? null : adapter.identityProfession(actor, CharacterOrigin.ENLISTED_PERSON);
+        ResourceLocation wanted = adapter == null ? null
+                : adapter.identityProfession(actor, CharacterOrigin.ENLISTED_PERSON, civilianProfession);
         if (wanted != null) {
             setProfession(person, wanted);
         }
+    }
+
+    /** Puts a person's profession back by id, rebuilding MCA's behaviours as the profession change does. */
+    static void restoreProfession(Villager person, ResourceLocation id) {
+        setProfession(person, id);
     }
 
     private static void setProfession(Villager person, ResourceLocation id) {
@@ -334,11 +344,35 @@ public final class CharacterTransitions {
         if (profession == null || person.getVillagerData().getProfession() == profession) {
             return;
         }
-        person.setVillagerData(person.getVillagerData().setProfession(profession));
+        // Serving, or coming home, is no change of job: MCA would re-dress the person for this one.
+        McaBinding.keepingClothes(person, () -> person.setVillagerData(person.getVillagerData().setProfession(profession)));
         if (person.level() instanceof ServerLevel level) {
             // MCA builds behaviours from the profession when the brain is made; a bare data change does
             // not rebuild it, and MCA's override of this keeps every memory.
             person.refreshBrain(level);
+        }
+    }
+
+    private static void clearEnlistedBrainState(Villager person) {
+        person.setTarget(null);
+        person.getNavigation().stop();
+        if (McaMemories.registers(person, MemoryModuleType.WALK_TARGET)) {
+            person.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+        }
+        if (McaMemories.registers(person, MemoryModuleType.ATTACK_TARGET)) {
+            person.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+        }
+        MemoryModuleType<LivingEntity> guardEnemy = McaMemories.type(McaMemories.NEAREST_GUARD_ENEMY);
+        if (McaMemories.registers(person, guardEnemy)) {
+            person.getBrain().eraseMemory(guardEnemy);
+        }
+    }
+
+    /** Takes an actor out of the world as a role change, for recovery: no death, no loot, no experience. */
+    public static void removeAsRoleChange(Mob actor) {
+        if (actor != null && !actor.isRemoved()) {
+            GuardProxySync.forget(actor);
+            remove(actor);
         }
     }
 
@@ -389,7 +423,13 @@ public final class CharacterTransitions {
         if (person == null || person.level() != actor.level()) {
             return Outcome.refused("message.mcamobcompat.release.identity_unloaded");
         }
-        List<ItemStack> possessions = adapter.possessions(actor);
+        // Everything the return needs is checked before anything changes: the native release's bindings, and
+        // a complete, exact read of what the actor carries. A refusal here changes nothing at all.
+        NativeCharacterAdapter.ReleasePlan plan = adapter.planRelease(actor);
+        if (!plan.ready()) {
+            return Outcome.refused(plan.refusalKey());
+        }
+        List<ItemStack> possessions = plan.possessions();
         int leftOver = overflow(person.getInventory(), possessions);
         if (leftOver > 0) {
             return new Outcome(false, "message.mcamobcompat.release.no_room", actor);
@@ -400,14 +440,38 @@ public final class CharacterTransitions {
         receipt.putInt("Possessions", possessions.size());
         UUID tx = data.beginTransition(entry, TransitionKind.RETURN_TO_CIVILIAN, actor.getUUID(), player.getUUID(), now,
                 receipt);
-        // Release the native side first, then move the possessions exactly once: added, then cleared.
-        adapter.releaseNativeState(actor, player);
+        // The native side first. A release the native mod refused or cancelled changed nothing and is
+        // undone in the journal; one that changed something and could not finish keeps the actor, its
+        // possessions and the open transition for an operator, with the evidence, rather than a guess.
+        NativeCharacterAdapter.ReleaseResult released = adapter.releaseNativeState(actor, player);
+        switch (released.status()) {
+            case REFUSED_UNCHANGED -> {
+                data.advanceTransition(entry, tx, TransitionStage.ROLLED_BACK, null, now,
+                        "the native release changed nothing: " + released.evidence(), null);
+                return Outcome.refused(released.reasonKey());
+            }
+            case PARTIAL -> {
+                holdForRepair(data, entry, tx, now, released.evidence(), possessions.size());
+                return new Outcome(false, released.reasonKey(), actor);
+            }
+            case RELEASED -> {
+            }
+        }
+        // The native release ran the native mod's own listeners, which may have changed what the actor
+        // carries: read it again, exactly, and check it still fits, before anything moves.
+        NativeCharacterAdapter.ReleasePlan after = adapter.planRelease(actor);
+        if (!after.ready() || overflow(person.getInventory(), after.possessions()) > 0) {
+            holdForRepair(data, entry, tx, now, "released natively, but the possessions could not be read again or "
+                    + "no longer fit", possessions.size());
+            return new Outcome(false, "message.mcamobcompat.release.repair_required", actor);
+        }
+        // Then move the possessions exactly once: added, then cleared.
         SimpleContainer inventory = person.getInventory();
-        for (ItemStack stack : possessions) {
+        for (ItemStack stack : after.possessions()) {
             ItemStack rest = inventory.addItem(stack.copy());
             if (!rest.isEmpty()) {
                 // Cannot happen after the simulation above; never delete an item if it does.
-                actor.spawnAtLocation(rest);
+                person.spawnAtLocation(rest);
             }
         }
         adapter.clearPossessions(actor);
@@ -417,6 +481,25 @@ public final class CharacterTransitions {
         McaMobCompat.LOGGER.info("{} returned {} ({}) to civilian life from {} {}", player.getName().getString(),
                 person.getName().getString(), person.getUUID(), EntityType.getKey(actor.getType()), actor.getUUID());
         return new Outcome(true, "message.mcamobcompat.release.done", null);
+    }
+
+    /**
+     * Keeps a civilian return open in {@link TransitionStage#REPAIR_REQUIRED}: the native mod changed
+     * something and could not finish. The actor and everything it carries stay; the evidence goes into the
+     * journal and a repair operation; {@code characters repair} reports it and closes it on an operator's
+     * word. Nothing is reverted by guesswork.
+     */
+    private static void holdForRepair(GuardIdentityData data, GuardIdentityData.Entry entry, UUID tx, long now,
+                                      String evidence, int possessions) {
+        CompoundTag detail = new CompoundTag();
+        detail.putString("Evidence", evidence == null ? "" : evidence);
+        detail.putInt("Possessions", possessions);
+        data.recordRepairEvidence(entry, tx, detail);
+        data.advanceTransition(entry, tx, TransitionStage.REPAIR_REQUIRED, null, now, evidence, null);
+        data.addOperation(OperationKind.REPAIR, entry.uuid(), entry.characterUuid(), tx, entry.generation(), now,
+                "civilian return stopped part-way: " + evidence, detail);
+        McaMobCompat.LOGGER.warn("The civilian return of character {} stopped part-way and is kept for an operator: {}",
+                entry.characterUuid(), evidence);
     }
 
     /** Who enlisted this person, from the record's journal, or null. */
@@ -476,7 +559,7 @@ public final class CharacterTransitions {
             // A despawn is already removing the actor; a second discard would remove it twice.
             remove(actor);
         }
-        data.advanceTransition(entry, tx, TransitionStage.CLEANED, null, now, "", CharacterState.SUSPENDED);
+        data.advanceTransition(entry, tx, TransitionStage.CLEANED, null, now, "", CharacterState.RELEASED);
         warnUnapplied(entry);
     }
 
@@ -546,7 +629,7 @@ public final class CharacterTransitions {
                     : entry.openTransition().id();
             GuardIdentityStore.unlink(server, entry.uuid());
             data.advanceTransition(entry, tx, TransitionStage.CLEANED, null, now, "restored by an operator",
-                    CharacterState.SUSPENDED);
+                    CharacterState.RELEASED);
         }
         unlinkPerson(person);
         GuardProxy.reveal(person, flags);
@@ -570,26 +653,55 @@ public final class CharacterTransitions {
         private final Vec3 position;
         private final UUID owner;
         private final UUID group;
+        /** Whether this bracket belongs to a Recruits promotion rather than a generic native role replacement. */
+        private final boolean recruits;
+        /** What Recruits' own event says it will replace the source with: the type and the name. */
+        private final EntityType<?> expectedType;
+        private final String expectedName;
+        /** The record itself, so every step and every cleanup finds it whatever key it is under now. */
+        private final GuardIdentityData.Entry entry;
         private CompoundTag snapshot;
         private boolean discarded;
         private UUID joined;
+        private Mob joinedActor;
+        private boolean joinCancelled;
+        private boolean rekeyed;
         private boolean committed;
+        private String failure = "";
 
-        private Replacement(UUID source, UUID tx, ServerLevel level, Vec3 position, UUID owner, UUID group) {
+        private Replacement(UUID source, UUID tx, ServerLevel level, Vec3 position, UUID owner, UUID group,
+                            boolean recruits, EntityType<?> expectedType, String expectedName,
+                            GuardIdentityData.Entry entry) {
             this.source = source;
             this.tx = tx;
             this.level = level;
             this.position = position;
             this.owner = owner;
             this.group = group;
+            this.recruits = recruits;
+            this.expectedType = expectedType;
+            this.expectedName = expectedName == null ? "" : expectedName;
+            this.entry = entry;
         }
     }
 
     /**
-     * Recruits is about to promote a recruit (its {@code Promoted} event, at its last priority): opens
-     * the bracket the discard and the join inside the same call are read against.
+     * The bracket whose source Recruits has just discarded and whose replacement has not joined yet: the
+     * promotion running right now, inside Recruits' own call. Recruits discards the old recruit and adds the
+     * new one back to back, so a join is read against this one bracket only -- never against every open
+     * one, and never by position alone.
      */
-    public static void onPromotion(Mob source, Player player) {
+    private static Replacement window;
+
+    /** How far a replacement may stand from its source and still corroborate the match, in blocks. */
+    private static final double REPLACEMENT_SLACK = 1.5D;
+
+    /**
+     * Recruits is about to promote a recruit (its {@code Promoted} event, at its last priority): opens
+     * the bracket the discard and the join inside the same call are read against. The event names the
+     * type and the name the new companion will have, which is what the join is matched on.
+     */
+    public static void onPromotion(Mob source, Player player, EntityType<?> expectedType, String expectedName) {
         if (source == null || !(source.level() instanceof ServerLevel level) || source.getServer() == null) {
             return;
         }
@@ -601,7 +713,31 @@ public final class CharacterTransitions {
         UUID tx = data.beginTransition(entry, TransitionKind.HOST_REPLACEMENT, source.getUUID(),
                 player == null ? null : player.getUUID(), level.getGameTime(), new CompoundTag());
         REPLACEMENTS.put(source.getUUID(), new Replacement(source.getUUID(), tx, level, source.position(),
-                RecruitsBinding.owner(source).orElse(null), RecruitsBinding.group(source).orElse(null)));
+                RecruitsBinding.owner(source).orElse(null), RecruitsBinding.group(source).orElse(null),
+                true, expectedType, expectedName, entry));
+    }
+
+    /**
+     * A native item or interaction is about to replace a bridged actor with a new entity of {@code expectedType}
+     * (for example Sea Dwellers' 1.20.1 Seashell role change, which spawns the replacement before discarding
+     * the source): opens a replacement bracket carrying the same identity across either spawn/discard order.
+     */
+    public static void onNativeReplacement(Mob source, Player player, EntityType<?> expectedType) {
+        if (source == null || expectedType == null || !(source.level() instanceof ServerLevel level)
+                || source.getServer() == null || REPLACEMENTS.containsKey(source.getUUID())) {
+            return;
+        }
+        GuardIdentityData data = GuardIdentityStore.get(source.getServer());
+        GuardIdentityData.Entry entry = data.find(source.getUUID());
+        if (entry == null || entry.proxyUuid() == null || entry.openTransition() != null || data.isReadOnly()) {
+            return;
+        }
+        UUID tx = data.beginTransition(entry, TransitionKind.HOST_REPLACEMENT, source.getUUID(),
+                player == null ? null : player.getUUID(), level.getGameTime(), new CompoundTag());
+        Replacement replacement = new Replacement(source.getUUID(), tx, level, source.position(),
+                null, null, false, expectedType, "", entry);
+        REPLACEMENTS.put(source.getUUID(), replacement);
+        window = replacement;
     }
 
     private static boolean onReplacementSourceDiscarded(Mob source) {
@@ -620,138 +756,236 @@ public final class CharacterTransitions {
             McaMobCompat.LOGGER.warn("Could not snapshot actor {} as it was replaced: {}", source.getUUID(),
                     unreadable.toString());
         }
+        if (replacement.joined != null && !replacement.joinCancelled && replacement.joinedActor != null) {
+            window = null;
+            commitReplacement(replacement, replacement.joinedActor);
+        } else if (replacement.joined == null) {
+            window = replacement;
+        }
         return true;
     }
 
     /**
-     * An entity joined a level. Inside an open bracket whose actor was just discarded, the first Recruits
-     * recruit to join at the same spot, owned by the same player, is the replacement Recruits made: the
-     * record moves to it. {@code cancelled} joins are remembered only to repair Recruits' groups.
+     * An entity joined a level. Inside the promotion or role replacement running right now, the entity that
+     * matches what the native mod announced -- its type, its name, and (for Recruits) owner/group, in the same
+     * level, at the source's spot -- is the replacement: the record moves to it. Anything else that joins
+     * meanwhile is not. {@code cancelled} joins are remembered only to repair Recruits' groups.
      */
     public static void onActorJoined(Entity joined, boolean cancelled) {
-        if (REPLACEMENTS.isEmpty() || !(joined instanceof Mob mob) || !RecruitsBinding.isRecruit(mob)) {
+        Replacement replacement = window;
+        if (replacement == null || replacement.joined != null || !(joined instanceof Mob mob)
+                || !matchesReplacementKind(replacement, mob) || !isReplacement(replacement, mob)) {
             return;
         }
-        for (Replacement replacement : REPLACEMENTS.values()) {
-            if (!replacement.discarded || replacement.joined != null || replacement.level != mob.level()
-                    || mob.getUUID().equals(replacement.source) || !mob.position().equals(replacement.position)
-                    || !java.util.Objects.equals(replacement.owner, RecruitsBinding.owner(mob).orElse(null))) {
-                continue;
-            }
-            replacement.joined = mob.getUUID();
-            if (!cancelled) {
+        window = null;
+        replacement.joined = mob.getUUID();
+        replacement.joinCancelled = cancelled;
+        if (!cancelled) {
+            if (replacement.discarded) {
                 commitReplacement(replacement, mob);
+            } else {
+                // Spawn-before-discard: pre-stamp the proxy link so same-tick immediate creation never
+                // creates a second identity before the source is discarded lines later.
+                replacement.joinedActor = mob;
+                if (replacement.entry.proxyUuid() != null) {
+                    mob.getPersistentData().putUUID(GuardProxy.KEY_PROXY, replacement.entry.proxyUuid());
+                }
             }
-            return;
         }
     }
 
+    private static boolean matchesReplacementKind(Replacement replacement, Mob mob) {
+        return replacement.recruits ? RecruitsBinding.isRecruit(mob)
+                : (replacement.expectedType == null || mob.getType() == replacement.expectedType);
+    }
+
+    private static boolean isReplacement(Replacement replacement, Mob mob) {
+        if (replacement.level != mob.level() || mob.getUUID().equals(replacement.source)) {
+            return false;
+        }
+        if (replacement.expectedType != null && mob.getType() != replacement.expectedType) {
+            return false;
+        }
+        if (!replacement.expectedName.isEmpty()
+                && !(mob.hasCustomName() && replacement.expectedName.equals(mob.getCustomName().getString()))) {
+            return false;
+        }
+        if (replacement.recruits) {
+            if (!java.util.Objects.equals(replacement.owner, RecruitsBinding.owner(mob).orElse(null))) {
+                return false;
+            }
+            if (replacement.group != null && !replacement.group.equals(RecruitsBinding.group(mob).orElse(null))) {
+                return false;
+            }
+        }
+        // Position corroborates; it is never the key, and never compared for exact equality.
+        return mob.position().distanceToSqr(replacement.position) <= REPLACEMENT_SLACK * REPLACEMENT_SLACK;
+    }
+
     private static void commitReplacement(Replacement replacement, Mob actor) {
-        MinecraftServer server = actor.getServer();
-        GuardIdentityData data = GuardIdentityStore.get(server);
-        GuardIdentityData.Entry entry = data.find(replacement.source);
-        if (entry == null) {
+        GuardIdentityData data = GuardIdentityStore.get(actor.getServer());
+        GuardIdentityData.Entry entry = replacement.entry;
+        if (data.find(entry.uuid()) != entry) {
             return;
         }
-        long now = actor.level().getGameTime();
         try {
-            GuardIdentityData.Entry stray = data.find(actor.getUUID());
-            if (stray != null && stray != entry && stray.proxyUuid() == null && stray.journal().isEmpty()) {
-                // A record something made for the newcomer before the bracket saw it: empty, and the
-                // character moving in is the real one.
-                data.remove(stray);
-            }
-            data.advanceTransition(entry, replacement.tx, TransitionStage.ACTOR_READY, actor.getUUID(), now, "", null);
-            data.rekeyActor(entry, actor.getUUID());
-            NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(actor);
-            data.assignActor(entry, adapter == null ? entry.adapter() : adapter.id().toString(),
-                    EntityType.getKey(actor.getType()).toString());
-            UUID identity = entry.proxyUuid();
-            actor.getPersistentData().putUUID(GuardProxy.KEY_PROXY, identity);
-            stamp(actor, entry.generation(), replacement.tx);
-            Entity person = replacement.level.getEntity(identity);
-            if (person instanceof Villager villager) {
-                villager.getPersistentData().putUUID(GuardProxy.KEY_GUARD, actor.getUUID());
-                stamp(villager, entry.generation(), replacement.tx);
-                GuardProxySync.pin(actor, villager);
-                ProxyPairs.broadcast(actor, villager);
-            }
-            data.advanceTransition(entry, replacement.tx, TransitionStage.ASSOCIATION_COMMITTED, null, now, "", null);
-            data.advanceTransition(entry, replacement.tx, TransitionStage.CLEANED, null, now, "", CharacterState.ACTIVE);
-            replacement.committed = true;
-            McaMobCompat.debug("Character {} moved from actor {} to {} (generation {})", entry.characterUuid(),
-                    replacement.source, actor.getUUID(), entry.generation());
+            finishReplacement(data, replacement, actor);
         } catch (RuntimeException failure) {
+            replacement.failure = failure.toString();
             McaMobCompat.LOGGER.warn("Could not move character {} to its replacement actor {}: {}",
                     entry.characterUuid(), actor.getUUID(), failure.toString());
         }
     }
 
     /**
-     * The end of the tick: every bracket settles. A replacement whose new actor never joined is undone
-     * by restoring the old actor, with its own UUID and state, from the snapshot taken as it left, and
-     * Recruits' group is pointed back at it.
+     * Every step of moving the record to its replacement, each one idempotent, so the end of the tick can
+     * run it again on the record's current key after a failure part-way.
+     */
+    private static void finishReplacement(GuardIdentityData data, Replacement replacement, Mob actor) {
+        GuardIdentityData.Entry entry = replacement.entry;
+        long now = actor.level().getGameTime();
+        GuardIdentityData.Entry stray = data.find(actor.getUUID());
+        if (stray != null && stray != entry && stray.proxyUuid() == null && stray.journal().isEmpty()) {
+            // A record something made for the newcomer before the bracket saw it: empty, and the
+            // character moving in is the real one.
+            data.remove(stray);
+        }
+        GuardIdentityData.Transition open = entry.openTransition();
+        if (open != null && open.id().equals(replacement.tx) && open.stage() == TransitionStage.PREPARED) {
+            data.advanceTransition(entry, replacement.tx, TransitionStage.ACTOR_READY, actor.getUUID(), now, "", null);
+        }
+        if (!entry.uuid().equals(actor.getUUID())) {
+            data.rekeyActor(entry, actor.getUUID());
+        }
+        replacement.rekeyed = true;
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(actor);
+        data.assignActor(entry, adapter == null ? entry.adapter() : adapter.id().toString(),
+                EntityType.getKey(actor.getType()).toString());
+        UUID identity = entry.proxyUuid();
+        actor.getPersistentData().putUUID(GuardProxy.KEY_PROXY, identity);
+        stamp(actor, entry.generation(), replacement.tx);
+        Entity person = replacement.level.getEntity(identity);
+        if (person instanceof Villager villager) {
+            villager.getPersistentData().putUUID(GuardProxy.KEY_GUARD, actor.getUUID());
+            stamp(villager, entry.generation(), replacement.tx);
+            CharacterCommandRouter.rebind(villager);
+            GuardProxySync.pin(actor, villager);
+            ProxyPairs.broadcast(actor, villager);
+        }
+        data.advanceTransition(entry, replacement.tx, TransitionStage.ASSOCIATION_COMMITTED, null, now, "", null);
+        data.advanceTransition(entry, replacement.tx, TransitionStage.CLEANED, null, now, "", CharacterState.ACTIVE);
+        replacement.committed = true;
+        McaMobCompat.debug("Character {} moved from actor {} to {} (generation {})", entry.characterUuid(),
+                replacement.source, actor.getUUID(), entry.generation());
+    }
+
+    /**
+     * The end of the tick: every bracket settles, each by the record it holds, under whatever key that
+     * record has now. A replacement the world accepted is rolled forward, again if a step failed the first
+     * time; one that never joined is undone by restoring the old actor, with its own UUID and state, from
+     * the snapshot taken as it left, and Recruits' group is pointed back at it. Whatever cannot be settled
+     * either way is kept open for an operator with the evidence.
      */
     public static void onServerTickEnd(MinecraftServer server) {
+        window = null;
         if (REPLACEMENTS.isEmpty()) {
             return;
         }
         GuardIdentityData data = GuardIdentityStore.get(server);
         for (Replacement replacement : new ArrayList<>(REPLACEMENTS.values())) {
-            if (replacement.committed) {
-                continue;
-            }
-            GuardIdentityData.Entry entry = data.find(replacement.source);
-            if (entry == null) {
+            GuardIdentityData.Entry entry = replacement.entry;
+            if (replacement.committed || data.find(entry.uuid()) != entry) {
                 continue;
             }
             long now = replacement.level.getGameTime();
-            if (!replacement.discarded) {
-                data.advanceTransition(entry, replacement.tx, TransitionStage.ROLLED_BACK, null, now,
-                        "promotion did not happen", null);
-                continue;
+            try {
+                settleReplacement(server, data, replacement, now);
+            } catch (RuntimeException failure) {
+                holdReplacementForRepair(data, replacement, now, "settling failed: " + failure);
             }
-            String note = "replacement never joined";
-            if (replacement.snapshot != null) {
-                Optional<Entity> restored = EntityType.create(replacement.snapshot, replacement.level);
-                if (restored.isPresent() && replacement.level.addFreshEntity(restored.get())) {
-                    note = "replacement never joined; previous actor restored";
-                    if (replacement.group != null) {
-                        RecruitsBinding.moveGroupMember(replacement.group, replacement.joined, replacement.source,
-                                replacement.level);
-                    }
-                } else {
-                    note = "replacement never joined; previous actor could not be restored";
-                    data.setState(entry, CharacterState.AWAITING_ACTOR);
-                }
-            }
-            data.advanceTransition(entry, replacement.tx, TransitionStage.ROLLED_BACK, null, now, note,
-                    note.endsWith("restored") ? CharacterState.ACTIVE : CharacterState.AWAITING_ACTOR);
-            McaMobCompat.LOGGER.warn("Host replacement of character {}: {}", entry.characterUuid(), note);
         }
         REPLACEMENTS.clear();
+    }
+
+    private static void settleReplacement(MinecraftServer server, GuardIdentityData data, Replacement replacement, long now) {
+        GuardIdentityData.Entry entry = replacement.entry;
+        if (!replacement.discarded) {
+            if (!replacement.recruits && replacement.joinedActor != null && !replacement.rekeyed
+                    && replacement.entry.proxyUuid() != null
+                    && replacement.joinedActor.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
+                    && replacement.entry.proxyUuid().equals(
+                            replacement.joinedActor.getPersistentData().getUUID(GuardProxy.KEY_PROXY))) {
+                replacement.joinedActor.getPersistentData().remove(GuardProxy.KEY_PROXY);
+            }
+            data.advanceTransition(entry, replacement.tx, TransitionStage.ROLLED_BACK, null, now,
+                    "promotion did not happen", null);
+            return;
+        }
+        Mob joined = replacement.joined == null || replacement.joinCancelled ? null
+                : GuardIdentityStore.resolveLoaded(server, replacement.joined);
+        if (joined != null && joined.isAlive()) {
+            // Recruits' replacement is in the world: the promotion is a fact. Roll forward.
+            try {
+                finishReplacement(data, replacement, joined);
+                McaMobCompat.LOGGER.warn("Host replacement of character {} completed at the end of the tick after: {}",
+                        entry.characterUuid(), replacement.failure);
+            } catch (RuntimeException again) {
+                holdReplacementForRepair(data, replacement, now, replacement.failure + "; again: " + again);
+            }
+            return;
+        }
+        if (replacement.rekeyed) {
+            holdReplacementForRepair(data, replacement, now, "the record moved to replacement " + replacement.joined
+                    + ", which is no longer in the world");
+            return;
+        }
+        String note = "replacement never joined";
+        if (replacement.snapshot != null) {
+            Optional<Entity> restored = EntityType.create(replacement.snapshot, replacement.level);
+            if (restored.isPresent() && replacement.level.addFreshEntity(restored.get())) {
+                note = "replacement never joined; previous actor restored";
+                if (replacement.group != null) {
+                    RecruitsBinding.moveGroupMember(replacement.group, replacement.joined, replacement.source,
+                            replacement.level);
+                }
+            } else {
+                note = "replacement never joined; previous actor could not be restored";
+                data.setState(entry, CharacterState.AWAITING_ACTOR);
+            }
+        }
+        data.advanceTransition(entry, replacement.tx, TransitionStage.ROLLED_BACK, null, now, note,
+                note.endsWith("restored") ? CharacterState.ACTIVE : CharacterState.AWAITING_ACTOR);
+        McaMobCompat.LOGGER.warn("Host replacement of character {}: {}", entry.characterUuid(), note);
+    }
+
+    private static void holdReplacementForRepair(GuardIdentityData data, Replacement replacement, long now, String evidence) {
+        GuardIdentityData.Entry entry = replacement.entry;
+        CompoundTag detail = new CompoundTag();
+        detail.putUUID("Source", replacement.source);
+        if (replacement.joined != null) {
+            detail.putUUID("Target", replacement.joined);
+        }
+        detail.putString("Evidence", evidence);
+        GuardIdentityData.Transition open = entry.openTransition();
+        if (open != null && open.id().equals(replacement.tx)) {
+            data.recordRepairEvidence(entry, replacement.tx, detail);
+            data.advanceTransition(entry, replacement.tx, TransitionStage.REPAIR_REQUIRED, null, now, evidence, null);
+        }
+        data.addOperation(OperationKind.REPAIR, entry.uuid(), entry.characterUuid(), replacement.tx, entry.generation(),
+                now, "host replacement could not settle: " + evidence, detail);
+        McaMobCompat.LOGGER.warn("Host replacement of character {} is kept for an operator: {}", entry.characterUuid(),
+                evidence);
     }
 
     // ------------------------------------------------------------------------------------- recovery
 
     /**
-     * Server start: every transition the store still has open settles -- forward if its association
-     * was committed, back otherwise. Nothing in the world is touched here; entities reconcile as they
-     * load, through {@link #repairLink}.
+     * Server start: every transition the store still has open is examined by {@link RecoveryOperations}.
+     * A committed one completes; an enlistment that did not commit is resolved from its entities' own
+     * stamps as they load; nothing in the world is touched here.
      */
     public static void recover(MinecraftServer server) {
-        GuardIdentityData data = GuardIdentityStore.get(server);
-        if (data.isReadOnly()) {
-            return;
-        }
-        for (GuardIdentityData.Entry entry : data.withOpenTransitions()) {
-            GuardIdentityData.Transition open = entry.openTransition();
-            TransitionStage settled = TransitionRecovery.settle(open.stage());
-            data.advanceTransition(entry, open.id(), settled, null, open.updated(),
-                    "settled at server start from " + open.stage().id(), null);
-            McaMobCompat.LOGGER.warn("Character {}: {} transition {} was still {} at start; settled as {}.",
-                    entry.characterUuid(), open.kind().id(), open.id(), open.stage().id(), settled.id());
-        }
+        RecoveryOperations.atStart(server);
     }
 
     /**
@@ -766,7 +1000,7 @@ public final class CharacterTransitions {
             return;
         }
         GuardIdentityData data = GuardIdentityStore.get(server);
-        if (data.isReadOnly() || data.isQuarantined(actor.getUUID())) {
+        if (data.isReadOnly() || data.blocksPairing(actor.getUUID()) || data.blocksPairing(identity.getUUID())) {
             return;
         }
         GuardIdentityData.Entry own = data.find(actor.getUUID());
@@ -780,8 +1014,18 @@ public final class CharacterTransitions {
         switch (action) {
             case NONE, IGNORE_STALE -> {
             }
-            case QUARANTINE -> McaMobCompat.LOGGER.warn("Actor {} and the record of actor {} both claim identity {}; "
-                    + "left for an operator.", actor.getUUID(), other == null ? "?" : other.uuid(), identity.getUUID());
+            case QUARANTINE -> {
+                // Durable: recorded with its evidence, both actors out of every lookup, the person out of the
+                // canonical index, until an operator decides with 'characters repair ... unquarantine'.
+                UUID tx = actor.getPersistentData().hasUUID(KEY_TX) ? actor.getPersistentData().getUUID(KEY_TX) : null;
+                if (data.quarantine(actor.getUUID(), other == null ? null : other.uuid(), identity.getUUID(), stamp,
+                        other == null ? 0 : other.generation(), tx, "two actors claim one person",
+                        actor.level().getGameTime())) {
+                    McaMobCompat.LOGGER.warn("Actor {} and the record of actor {} both claim identity {}; both are "
+                            + "quarantined for an operator (see /mcamobcompat characters status).", actor.getUUID(),
+                            other == null ? "?" : other.uuid(), identity.getUUID());
+                }
+            }
             case ROLL_FORWARD -> {
                 GuardIdentityData.Entry entry = own;
                 if (otherRecord && own == null) {
@@ -815,5 +1059,6 @@ public final class CharacterTransitions {
     public static void clear() {
         REPLACEMENTS.clear();
         LEAVING.clear();
+        window = null;
     }
 }

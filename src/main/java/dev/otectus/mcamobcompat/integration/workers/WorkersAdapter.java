@@ -11,6 +11,8 @@ import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.util.ModIds;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -99,9 +101,10 @@ public final class WorkersAdapter extends RecruitsAdapter {
         return WORKING;
     }
 
+    /** A worker is never law enforcement: its person keeps a non-policing profession while it works. */
     @Override
-    public ResourceLocation identityProfession(Mob actor, CharacterOrigin origin) {
-        return origin == CharacterOrigin.ADOPTED_ACTOR ? dev.otectus.mcamobcompat.bridge.GuardProxy.NO_PROFESSION : null;
+    public ResourceLocation identityProfession(Mob actor, CharacterOrigin origin, String civilianProfession) {
+        return project(dev.otectus.mcamobcompat.character.ServiceProfession.Role.WORKER, origin, civilianProfession, false);
     }
 
     @Override
@@ -114,16 +117,141 @@ public final class WorkersAdapter extends RecruitsAdapter {
         return true;
     }
 
+    // ------------------------------------------------------------------------------ village life
+
+    /** A worker is a civilian: never alerted to defend anybody. */
+    @Override
+    public dev.otectus.mcamobcompat.combat.VillageDefender villageDefender() {
+        return null;
+    }
+
+    /** A worker is defended as an MCA villager is: a hostile that targets or hurts it alerts guards and recruits. */
+    @Override
+    public boolean defendedAsCivilian(Mob actor) {
+        return true;
+    }
+
+    /** Workers inherit recruits' "attack what the owner attacks", under their own option. */
+    @Override
+    protected boolean preventsFriendlyFire() {
+        return ModIntegrations.workers().preventsFriendlyFire();
+    }
+
+    @Override
+    public boolean showsNameTag() {
+        return ModIntegrations.workers().showsNameTag();
+    }
+
+    /** Workers' merchant: its stall opens on a click that does not crouch. */
+    private static final String MERCHANT = "merchant";
+
+    private static boolean merchant(Mob actor) {
+        ResourceLocation id = EntityType.getKey(actor.getType());
+        return ModIds.WORKERS.equals(id.getNamespace()) && MERCHANT.equals(id.getPath());
+    }
+
+    /** A merchant's customers are told where its stall is: the plain click that opens it natively is MCA's. */
+    @Override
+    public String hintKey(Mob actor) {
+        return merchant(actor) ? "message.mcamobcompat.workers.merchant_hint" : hintKey();
+    }
+
+    /** A merchant keeps a stall for its customers. */
+    @Override
+    public boolean tradesNatively(Mob actor) {
+        return merchant(actor);
+    }
+
+    /**
+     * A merchant's stall, through the merchant's own interaction: Workers opens it on a click that does not
+     * crouch and keeps one customer at a time, so the click is replayed without the crouch.
+     */
+    @Override
+    public InteractionResult openNativeTrade(ServerPlayer player, Mob actor) {
+        return dev.otectus.mcamobcompat.bridge.GuardInteractions.withCrouch(player, false,
+                () -> dev.otectus.mcamobcompat.bridge.GuardInteractions.interactAfterHook(player, actor,
+                        net.minecraft.world.InteractionHand.MAIN_HAND));
+    }
+
+    /**
+     * A crouching click opens Workers' own management for the worker's owner, as Recruits does. On a merchant,
+     * anybody else's crouching click -- which Recruits would answer with nothing -- opens the merchant's stall
+     * instead: the plain click that opens it natively is MCA's, so this is where a customer finds the shop.
+     */
+    @Override
+    public InteractionResult openNativeInterface(ServerPlayer player, Mob actor, net.minecraft.world.InteractionHand hand) {
+        if (merchant(actor) && !RecruitsBinding.owner(actor).map(player.getUUID()::equals).orElse(false)) {
+            return openNativeTrade(player, actor);
+        }
+        return super.openNativeInterface(player, actor, hand);
+    }
+
+    /** A worker is a recruit by inheritance: Recruits' own items are its controls as well as Workers'. */
+    @Override
+    public boolean isNativeTool(net.minecraft.world.item.ItemStack stack) {
+        if (super.isNativeTool(stack)) {
+            return true;
+        }
+        return !stack.isEmpty() && ModIds.RECRUITS.equals(
+                net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace());
+    }
+
     @Override
     protected List<String> genericNames() {
         return GENERIC;
     }
 
-    /** Frees the worker's work and home areas through Workers, then ends its service through Recruits. */
+    /** A worker needs its work and home areas releasable too, besides everything a recruit needs. */
     @Override
-    public void releaseNativeState(Mob actor, ServerPlayer player) {
-        WorkersBinding.releaseAssignments(actor);
-        super.releaseNativeState(actor, player);
-        WorkersChunkTickets.release(actor);
+    public ReleasePlan planRelease(Mob actor) {
+        if (!WorkersBinding.canReleaseAssignments()) {
+            return ReleasePlan.refuse("message.mcamobcompat.release.unavailable_build");
+        }
+        return super.planRelease(actor);
     }
+
+    /**
+     * Frees the worker's work and home areas through Workers, then ends its service through Recruits, and
+     * gives back the chunks it kept loaded only once both succeeded: a ticket released is part of a
+     * completed departure, never a substitute for one.
+     */
+    @Override
+    public ReleaseResult releaseNativeState(Mob actor, ServerPlayer player) {
+        WorkersBinding.Release assignments = WorkersBinding.releaseAssignments(actor);
+        if (!assignments.complete()) {
+            String evidence = "work area " + assignments.workArea().name().toLowerCase(java.util.Locale.ROOT)
+                    + ", home " + assignments.home().name().toLowerCase(java.util.Locale.ROOT) + ": " + assignments.failure();
+            return assignments.mutated() ? ReleaseResult.partial(evidence)
+                    : ReleaseResult.refused("message.mcamobcompat.release.unavailable_build", evidence);
+        }
+        ReleaseResult dismissal = super.releaseNativeState(actor, player);
+        if (dismissal.status() != ReleaseResult.Status.RELEASED) {
+            if (assignments.mutated()) {
+                // The work and home areas are already free; the dismissal is not done. Neither can be undone
+                // without guessing, so the transition waits for an operator with both facts.
+                return ReleaseResult.partial("work and home areas released, then: " + dismissal.evidence());
+            }
+            return dismissal;
+        }
+        WorkersChunkTickets.release(actor);
+        return dismissal;
+    }
+
+    /** A worker's return needs Workers' assignment release as well as Recruits' dismissal. */
+    @Override
+    public TransitionSupport transitions() {
+        TransitionSupport base = super.transitions();
+        boolean release = base.returnToCivilian() && WorkersBinding.canReleaseAssignments()
+                && RecruitsBinding.canReadInventory();
+        return new TransitionSupport(base.enlist(), base.enlistReason(), release,
+                release ? "" : "message.mcamobcompat.release.unavailable_build", false,
+                "message.mcamobcompat.transition.unavailable");
+    }
+
+    /** A worker does not fight: in a crossfire it is a civilian. */
+    @Override
+    public dev.otectus.mcamobcompat.combat.CombatPolicy.Kind combatKind(Mob actor) {
+        return dev.otectus.mcamobcompat.combat.CombatPolicy.Kind.NATIVE_CIVILIAN;
+    }
+
 }

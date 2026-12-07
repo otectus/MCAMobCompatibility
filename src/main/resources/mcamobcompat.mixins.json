@@ -5,8 +5,17 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "dev.otectus.mcamobcompat.hook.HookPlugin",
   "mixins": [
+    "McaCombatTaskHook",
+    "McaCommandHook",
+    "McaDialogueHook",
     "McaEditorSaveHook",
+    "McaProxyHurtHook",
+    "McaTraderConstraintHook",
     "RecruitsConversionHook"
+  ],
+  "client": [
+    "EntityRenderHook",
+    "McaModelAnimationHook"
   ],
   "injectors": {
     "defaultRequire": 0

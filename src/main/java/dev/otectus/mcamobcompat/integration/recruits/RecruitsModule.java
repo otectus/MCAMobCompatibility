@@ -31,6 +31,7 @@ public final class RecruitsModule extends IntegrationModule {
     @Override
     protected void onActivated() {
         RecruitsBinding.resolve();
+        RecruitsEvents.register();
     }
 
     public boolean bridgesRecruits() {
@@ -51,5 +52,38 @@ public final class RecruitsModule extends IntegrationModule {
 
     public boolean lawEnforcement() {
         return isActive() && safeBoolean(McaMobCompatConfig.SERVER.recruitsLawEnforcement, false);
+    }
+
+    /** With {@link #lawEnforcement} on, whether a player target an add-on set on the person reaches the recruit. */
+    public boolean followsAddonTargets() {
+        return isActive() && safeBoolean(McaMobCompatConfig.SERVER.recruitsFollowAddonTargets, true);
+    }
+
+    /** Whether recruits are alerted to a threat to an MCA villager or a worker. */
+    public boolean protectsVillagers() {
+        return isActive() && safeBoolean(McaMobCompatConfig.SERVER.recruitsProtectMcaVillagers, true);
+    }
+
+    /** Whether that alert may name a player. */
+    public boolean retaliatesAgainstPlayers() {
+        return safeBoolean(McaMobCompatConfig.SERVER.recruitsRetaliateAgainstPlayers, false);
+    }
+
+    public int helpRange() {
+        return ConfigAccess.integer(McaMobCompatConfig.SERVER.recruitsHelpRange, 32);
+    }
+
+    public int maxAlerted() {
+        return ConfigAccess.integer(McaMobCompatConfig.SERVER.recruitsMaxAlerted, 8);
+    }
+
+    /** Whether a recruit's own choice of an MCA villager as its target is cancelled (see {@code RecruitsPolicy}). */
+    public boolean preventsFriendlyFire() {
+        return isActive() && safeBoolean(McaMobCompatConfig.SERVER.recruitsPreventFriendlyFire, false);
+    }
+
+    /** Whether a recruit's MCA name is shown above it for good. */
+    public boolean showsNameTag() {
+        return isActive() && safeBoolean(McaMobCompatConfig.SERVER.recruitsShowNameTag, false);
     }
 }

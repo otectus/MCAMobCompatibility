@@ -157,6 +157,22 @@ public final class McaEditorBridge {
             refuse(player, "message.mcamobcompat.editor.no_session", actor);
             return false;
         }
+        // An open editor is not continuing authority. Ownership, the server's policy and this player's
+        // permission level are all read again, now, from the live actor: an editor opened on an unowned
+        // recruit is useless once somebody hires it, and one opened under ANYONE once the policy is
+        // OPERATORS. A denied session is dropped and never reopened.
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
+        if (adapter == null || entry.deceased() || data.blocksPairing(actor.getUUID())
+                || !identity.getUUID().equals(entry.proxyUuid())) {
+            SESSIONS.remove(player.getUUID());
+            refuse(player, "message.mcamobcompat.editor.unavailable", actor);
+            return false;
+        }
+        if (!mayOpen(player, actor, adapter)) {
+            SESSIONS.remove(player.getUUID());
+            refuse(player, "message.mcamobcompat.editor.denied", actor);
+            return false;
+        }
         if (actor.level() != player.level() || player.distanceToSqr(actor) > SAVE_RANGE * SAVE_RANGE) {
             refuse(player, "message.mcamobcompat.editor.too_far", actor);
             return false;
@@ -184,6 +200,7 @@ public final class McaEditorBridge {
             refuse(player, decision.reasonKey(), actor);
             return false;
         }
+        McaBinding.narrowEditorPatch(editor.data());
         PENDING.set(new Pending(actor.getUUID(), identity.getUUID()));
         return true;
     }

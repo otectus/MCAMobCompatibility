@@ -8,10 +8,11 @@ mappings as unknown). Read that instead of crawling `src/`.
 
 This mod registers **no** blocks, items, or entities. It is a classification/compat layer that
 teaches MCA Reborn to recognise modded animals, mounts, livestock and guards, and makes Guard
-Villagers' guards MCA characters: the native NPC is the body (the *actor*), a real hidden MCA
-villager is the person (the *identity*). The Villager Recruits and Villager Workers adapters exist
-here in parity with the Forge build but report themselves unavailable: neither mod has a NeoForge
-1.21.1 build. Design and contracts: `docs/NATIVE_CHARACTER_COMPATIBILITY.md`.
+Villagers' guards, Villager Recruits' recruits (0.3.1), vanilla Pillagers, Witches and Wandering Traders
+(0.3.1, built in) and Illagers (0.3.2, built in) MCA characters: the native NPC is the body (the *actor*), a real hidden MCA
+villager is the person (the *identity*). The Villager Workers adapter exists here in parity with the
+Forge build but reports itself unavailable: Workers has no NeoForge 1.21.1 build. Design and contracts:
+`docs/NATIVE_CHARACTER_COMPATIBILITY.md`.
 
 ## Quick Reference
 - **Mod ID**: `mcamobcompat`
@@ -34,7 +35,11 @@ Version numbers live only in `gradle.properties`; `processResources` expands the
   `-PwithAlexContinued` / `-PwithIcy116` swap in Alex's Mobs Continued / Icy's Better Horses 1.1.6.
   `-PwithCrime -PcrimeJar=<path>` loads a built NeoForge MCA: Crime jar and runs the
   `mcamobcompat_crime` suite (MCA: Crime needs GeckoLib, which `-PwithCrime` adds). `-PwithRecruits`
-  and `-PwithWorkers` are refused: those suites run on the Forge build only. Fails unless
+  (0.3.1) runs `mcamobcompat_recruits` with Villager Recruits' NeoForge 1.21.1 build, and with `-PwithCrime`
+  also `mcamobcompat_crime_recruits`; `-PwithWorkers` is refused: that suite runs on the Forge build
+  only. `-PwithSeaDwellers` (0.3.5) runs `mcamobcompat_seadwellers` against Realm RPG: Sea Dwellers Remastered (`seadwellers`, plus GeckoLib). `-PwithVinery` (0.3.5) runs `mcamobcompat_vinery` against [Let's Do] Vinery (`vinery`, plus Architectury), and `-PvineryRestartPhase=save|verify|stageLegacy|verifyLegacy` runs `mcamobcompat_vinery_restart` across JVM restarts. The Pillager and trader
+  suite, `mcamobcompat_vanilla`, runs every time; `-PmcaOnly` runs it alone, without Guard Villagers.
+  Fails unless
   `run-gametest/logs/latest.log` reports every required test passed, because the server exits
   cleanly even when mod loading fails.
 - `./gradlew runtimeProbeJar` - the opt-in production validation driver, never shipped
@@ -43,48 +48,69 @@ Version numbers live only in `gradle.properties`; `processResources` expands the
 ## Structure
 ```
 .api            public extension surface: MobCompatibilityAPI, ClassificationProvider, MobRole, GuardIdentity
-.api.event      NeoForge-bus events for the bridge: GuardInteractEvent, GuardIdentityCreatedEvent, GuardHeartsChangedEvent
-.bridge         character store and identity lifecycle: GuardIdentityData (schema 4 records, journal), GuardIdentityStore,
+.api.event      NeoForge-bus events: CharacterInteractEvent (a plain click on any character's actor; GuardInteractEvent
+                extends it), CharacterIdentityCreatedEvent (any new person), GuardIdentityCreatedEvent, GuardHeartsChangedEvent
+.bridge         character store and identity lifecycle: GuardIdentityData (schema 5 records, journal), GuardIdentityStore,
                 GuardIdentityView, GuardNames, GuardInteractions (the crouch gesture), GuardProxy (hidden MCA villager
                 lifecycle, hide/reveal), GuardProxySync (per-tick mirroring), ProxyEffects
 .character      the adapter layer, loader-neutral: NativeCharacterAdapter(s) (selection order Workers, Recruits,
-                Guard Villagers), CharacterTransitions (enlist, civilian return, promotion bracket, recovery),
+                Pillager, Witch, Wandering Trader, the Illager adapters, Guard Villagers), CharacterTransitions (enlist, civilian return, promotion bracket, recovery),
                 TransitionRecovery (pure), CharacterCommandRouter (MCA orders to native orders), CharacterSync,
                 McaEditorBridge + EditorPatchPolicy (editor sessions and payload rebuild), RecruitsConversions,
                 the state/origin/stage/capability enums and the config enums
 .classification caches, provider registry, tag-driven classifier, TamedMountProvider, OwnedAnimalProvider
 .client         Dist.CLIENT only: ClientProxyPairs (the client's exact associations), CharacterRenderHandler
                 (draws an actor as its MCA person; cancels a hidden identity's render; portraits),
-                CharacterRenderViews (detached MCA render views, bounded cache), NativePoseAdapter (actor pose onto a view)
+                CharacterRenderViews (detached MCA render views, bounded cache), NativePoseAdapter (actor pose onto a view,
+                a rider facing with its mount), AnimationBridge (Better Mob Combat - Reimagined: state lease and
+                MCA model alignment), CharacterSoundHandler and CharacterVoices (MCA voices, `[voices]`),
+                TownsteadRenderBridge, NativeRenderTypes (the client's `nativeRenderTypes`),
+                AquaticRenderLayer and AquaticRenderSetup (0.3.5: original aquatic gill/scale/fin/glow layers)
+.combat         loader-neutral NPC-versus-NPC rules: CombatPolicy (pure crossfire decision, `[combat]`), CombatRelations
+                (who is whose ally or enemy), VillageDefender (an adapter's village-defence contract)
 .command        /mcamobcompat command; CharacterCommands (`characters` for operators, `character` for players)
+
 .hook           Hooks (contracts, armed state), HookPlugin (skips absent targets, counts injected call sites)
-.hook.mixin     the optional hooks: McaEditorSaveHook, RecruitsConversionHook
-.event          NeoForge-bus handlers: reload, conversion guard and recruit, guard defense and GuardAlerts, chore safety,
+.hook.mixin     the optional hooks: McaEditorSaveHook, McaCommandHook, McaDialogueHook (dialogue requests, and MCA's
+                answer list: mca.dialogue_answers), RecruitsConversionHook, McaModelAnimationHook (client only:
+                MCA's villager models under combat animations), McaCombatTaskHook (MCA's melee task to
+                Better Mob Combat, in parity: the unaudited NeoForge fork, Better Mob Combat Neo 1.3.4, lacks
+                `setDelayedUpswing`, so the bridge switches itself off there with one warning), McaProxyHurtHook
+                (0.3.4: MCA's villager hurt, so a hidden person takes only this mod's relay before MCA reacts),
+                McaTraderConstraintHook (0.3.5: MCA's constraint matching, so the person of an actor with a shop
+                shows MCA's Trade button: mca.trader_constraint)
+.event          NeoForge-bus handlers: reload, conversion guard and recruit, village defence (GuardDefenseHandler) and
+                GuardAlerts (each adapter's defenders, by its own VillageDefender), chore safety,
                 GuardBridgeHandler (the interaction router), GuardProxyHandler (proxy lifecycle and redirects),
                 GuardDamageRelayHandler (hurt/death relay), ProxySpawnHandler, ProxyShapeHandler, MountPolicyHandler,
                 ServerLifecycleHandler (clears static state on server stop)
 .integration    one IntegrationModule subclass per optional mod, in a per-mod subpackage; guardvillagers also holds
                 GuardReflection, GuardVariants and GuardVillagersAdapter, icysbetterhorses holds IcyReflection,
-                recruits holds RecruitsBinding, RecruitsAdapter and RecruitsEvents, workers holds WorkersBinding,
-                WorkersAdapter and WorkersChunkTickets (a no-op here); PlatformArtifacts says which native mods this
-                loader verifies (here: Guard Villagers only)
+                recruits holds RecruitsBinding, RecruitsAdapter, RecruitsPolicy (pure: stance, defence, add-on targets,
+                departures) and RecruitsEvents, workers holds WorkersBinding,
+                WorkersAdapter and WorkersChunkTickets (a no-op here); seadwellers holds SeaDwellerRole, SeaDwellersReflection
+                (`DATA_variant`/`DATA_barter`), SeaDwellersModule, SeaDwellersAdapter and SeaDwellersEventHandler (0.3.5); vinery holds VineryModule; vanilla holds the built-in Pillager,
+                Witch, Wandering Trader and Illager adapters (VanillaCharacterAdapter, PillagerAdapter, WitchAdapter,
+                WanderingTraderAdapter, IllagerAdapter, VanillaPolicy, VanillaDepartures); PlatformArtifacts says which native mods this loader verifies
+                (here: Guard Villagers and, from 0.3.1, Villager Recruits)
 .mca            McaEntities (knows MCA entity ids), McaBinding (reflective layer), McaMemories (MCA memories by registry id)
 .mount          MountPolicy and its decision, refusal and policy types
-.network        ProxyPairs: the mcamobcompat:proxy_pair payload (registrar version "2") and its one message
+.network        ProxyPairs: the mcamobcompat:proxy_pair and proxy_policy payloads (registrar version "3")
 .threat         ThreatPolicy (pure decision), ThreatAssessor, ThreatHandler (creeper awareness)
 .util           ConfigAccess, ModIds
 ```
 The `client` package controls rendering only: hidden identities, and actors drawn as their MCA
 persons. Its one option is the CLIENT spec's `[rendering] mcaAppearance`. GameTests live in a separate
 `gameTest` source set and test mod, `mcamobcompat_tests`, one `@GameTestHolder` namespace per optional
-mod (`CharacterGameTests` is in the core namespace; the `mcamobcompat_recruits` and
-`mcamobcompat_workers` suites exist here for parity and are never enabled).
+mod (`CharacterGameTests` is in the core namespace; the `mcamobcompat_workers` suite exists here for
+parity and is never enabled).
 
 ## Key Dependencies
 - MCA Reborn and every optional mod - **runtime only**, for dev runs and GameTests. Never compile
   deps. Pinned in `gradle.properties` (Modrinth version ids; CurseForge file ids for SWEM and Player
   Animator) and fetched on demand; no local `libs/` is needed and nothing is remapped, since NeoForge
-  1.21.1 runs on official names.
+  1.21.1 runs on official names. Villager Recruits' audited jar also reaches the unit tests as a raw file
+  (`nativeModProbe`) for `RecruitsBindingProbeTest`; `WorkersBindingProbeTest` skips here, having no build to probe.
 
 ## Conventions
 - No `DeferredRegister`. Mod bus is used only for `FMLCommonSetupEvent`, the three `ModConfigEvent`s
@@ -93,7 +119,7 @@ mod (`CharacterGameTests` is in the core namespace; the `mcamobcompat_recruits` 
 - NeoForge-bus handlers are `@EventBusSubscriber` classes with static `@SubscribeEvent` methods.
 - Config is `ModConfigSpec` with three specs in `McaMobCompatConfig`: COMMON (module toggles, now
   including `recruits` and `workers`), SERVER (all gameplay tuning, so it is world-owned) and CLIENT
-  (`[rendering] mcaAppearance` only; it may only ever fall back to a native renderer). Add gameplay
+  (`[rendering] mcaAppearance` and `nativeRenderTypes`; it may only ever fall back to a native renderer). Add gameplay
   options to SERVER. Current `[guard_villagers]` options: `blockGuardConversion`, `protectMcaVillagers`,
   `preventGuardFriendlyFire`, `retaliateAgainstPlayers`, `guardHelpRange`, `maxGuardsAlerted`,
   `treatGuardsAsMcaGuards` (bridges a guard to an MCA identity at all), `guardMcaInteraction`
@@ -102,17 +128,37 @@ mod (`CharacterGameTests` is in the core namespace; the `mcamobcompat_recruits` 
   with a weapon recruits an MCA villager instead of blocking the conversion), `guardRecruitmentMode`
   (`NATIVE_GUARD`: enlist as a real guard, the default; `MCA_PROFESSION`: the 0.2 profession in place),
   `guardAppearance`, `guardShowNameTag`, `followAddonTargets` (an attack target an addon set on the
-  hidden proxy is pushed up to the guard; how MCA: Crime's pursuit reaches a bridged guard).
+  hidden proxy is pushed up to the guard; how MCA: Crime's pursuit reaches a bridged guard), and from 0.3.4
+  `guardFollowWithoutHero` (a following guard is walked to its player even without Hero of the Village).
   `[recruits]`: `mcaCharacters`, `mcaInteraction`, `appearance`, `villagerConversion`,
-  `lawEnforcement`. `[workers]`: `mcaCharacters`, `mcaInteraction`, `appearance` (both sections exist
-  for parity and do nothing here). `[characters]`: `editorPermission`, `editorAdminPermissionLevel`,
+  `lawEnforcement`, and from 0.3.1 `followAddonTargets`, `protectMcaVillagers`, `retaliateAgainstPlayers`,
+  `[workers]`: `mcaCharacters`, `mcaInteraction`, `appearance`, `preventFriendlyFire`, `showNameTag` (the section exists for parity and
+  does nothing here). `[pillagers]`: `enabled`, `appearance`. `[witches]`: `enabled`, `appearance`, `includeSpecialMobs`.
+  `[illagers]` (0.3.2): `enabled`, `appearance`, `vindicators`, `evokers`, `illusioners`, `illagerInvasion`,
+  `savageAndRavage`, `itTakesAPillage`, `friendsAndFoes`, `enchantWithMob`, `illageAndSpillage`,
+  `otherModdedIllagers`, `autoDetectModdedIllagers`, and from 0.3.4 `archetypeOutfits` (each kind of Illager
+  dressed for its kind: `integration/vanilla/IllagerOutfit`). `[wandering_traders]`:
+  `enabled`, `appearance`, `allowSettlement`. `[sea_dwellers]` (0.3.5): `mcaCharacters`, `mcaInteraction`,
+  `useAquaticMcaAppearance` (default `false`), `blockVillagerConversion`, `showNameTag`. `[characters]`: `editorPermission`, `editorAdminPermissionLevel`,
   `editorSessionMinutes`, `playerEnlistment`, `playerCivilianReturn`, `forwardMcaCommands`,
-  `socialPause`. Other sections: `[chores]` (hunting restraint, five options), `[threats]` (creeper
-  awareness, five options), `[mounts] npcRidingPolicy`, and the per-mod recognitions `[swem]`,
-  `[genetic_animals]`, `[dragn_livestock]`, `[icys_better_horses]`, `[alexs_mobs]`.
+  `socialPause`, `roleOutfits`, `roleDialogue`. `[carry_on]`: `carryCharacters`. Other sections: `[chores]` (hunting restraint, five options), `[threats]` (creeper
+  awareness, five options), `[mounts] npcRidingPolicy`, `[combat]` (`protectAlliedFire`,
+  `protectNeutralCivilians`), and the per-mod recognitions `[swem]`, `[genetic_animals]`,
+  `[dragn_livestock]`, `[icys_better_horses]`, `[alexs_mobs]`. COMMON `[modules]` also includes `seaDwellers`, `carryOn`,
+  `townstead` and `betterMobCombat`; CLIENT `[rendering]` also includes `animationBridge`, `roleOutfits`,
+  `townsteadLayers`, `townsteadScale` and `townsteadLivery`, and CLIENT `[voices]` holds `mcaVoices` and one
+  switch per kind of character (including `seaDwellers`).
+- **A guard's behaviours go through the actor's adapter**, so each mod's characters follow their own rules
+  and options: village defence (`villageDefender()`, which `GuardAlerts` asks), being defended as a civilian
+  (`defendedAsCivilian`), the friendly-fire veto (`vetoesVillagerTarget`), MCA: Crime's restraint
+  (`holdForRestraint`), add-on targets (`acceptsAddonTarget`), the nameplate (`showsNameTag`) and a shop
+  (`tradesNatively`, `openNativeTrade`). A recruit or worker never reads a `[guard_villagers]` option. A
+  worker is a civilian: it has no defender and is defended.
 - GameTests never call `ModConfigSpec.ConfigValue.set()`: it writes the file, and the file
   watcher's reload races later reads. They use `ConfigAccess.override(value, replacement, body)`,
-  a thread-local override every `ConfigAccess` read honours.
+  a thread-local override every `ConfigAccess` read honours. A control batch that needs an option
+  changed across many ticks (an unbridged raid) pins it with `ConfigAccess.pin` in its `@BeforeBatch`
+  and `unpin`s it in its `@AfterBatch`; such a batch runs alone.
 - Classification data is datapack tags under `data/mcamobcompat/tags/entity_type/` (singular on
   1.21.1); see `DATAPACK.md`. The tag files are byte-identical to the Forge build's.
   Reload is vanilla `TagsUpdatedEvent`, consumed by `ClassificationReloadHandler` to invalidate caches.
@@ -120,8 +166,9 @@ mod (`CharacterGameTests` is in the core namespace; the `mcamobcompat_recruits` 
 - This mod is required on both sides: the `mcamobcompat:proxy_pair` payload is registered as
   required, so a client without it is refused at login.
 - Character records are stored in `SavedData` in the overworld's `DimensionDataStorage` under
-  the key `mcamobcompat_guard_identities` (schema version 4, migrated automatically from 1, 2 and 3 as
-  `MIGRATED_GUARD_BRIDGE` records, with each version-2 record kept under `LegacyV2`). Records are keyed
+  the key `mcamobcompat_guard_identities` (schema version 5, migrated automatically from 1, 2 and 3 as
+  `MIGRATED_GUARD_BRIDGE` records, with each version-2 record kept under `LegacyV2`; 5 only adds a
+  departed character's cause, time and archive, so a schema 4 file loads unchanged). Records are keyed
   by actor UUID and indexed by identity UUID; the identity's UUID is the canonical character UUID.
   Every change of body is a journaled transition (`PREPARED` → `ACTOR_READY` →
   `ASSOCIATION_COMMITTED` → `CLEANED`, or `ROLLED_BACK`), stamped on both entities
@@ -135,9 +182,14 @@ mod (`CharacterGameTests` is in the core namespace; the `mcamobcompat_recruits` 
   with a real, hidden `mca:*_villager` (profession `mca:guard` for a guard, adopted or enlisted):
   invisible, `NoAI`, silent, weightless, unable to pick up loot, and pinned to the actor's position
   every tick by `GuardProxySync`. The actor keeps its own combat AI, hitbox and inventory; the proxy carries MCA's name, personality,
-  memories/hearts, family tree and residency, and receives every MCA interaction. The link is
+  memories/hearts, family tree and residency, and receives every MCA interaction. MCA re-dresses a villager
+  whose profession changes, so a profession this mod sets on a person who already exists (a role's
+  projection, its reassertion, the way home) goes through `McaBinding.keepingClothes`; only a new person
+  is dressed by MCA for its role. The link is
   persistent-data on both sides — `mcamobcompat:proxy` on the guard, `mcamobcompat:guard` on the
-  proxy — plus a scoreboard tag `mcamobcompat_proxy` on every proxy for operator selectors. Proxies
+  proxy — plus a scoreboard tag `mcamobcompat_proxy` on every proxy for operator selectors, and
+  `mcamobcompat_hostile` on a hostile character's person (0.3.4), which MCA: Conversations reads (from 1.8.5)
+  to keep a raider's person out of its greetings and chat. Proxies
   are created only through `GuardProxy.create`, from the guard's own tick (with a grace period),
   never on `EntityJoinLevelEvent`, to avoid spawning a duplicate on chunk load. Creation goes
   through `EventHooks.finalizeMobSpawn` and is rolled back, family-tree node included, if
@@ -161,8 +213,10 @@ mod (`CharacterGameTests` is in the core namespace; the `mcamobcompat_recruits` 
   `mcamobcompat:proxy_pair` channel (`network/ProxyPairs`) on start tracking, on link and removal,
   and when runtime ids change. `ClientProxyPairs` keeps a bounded per-level map keyed by UUID and
   runtime id. On the client `GuardProxy.isProxy` and `nearbyGuardOf` answer from that map; there is
-  no flag heuristic. Protocol 2 also carries the character UUID, dimension, association generation
-  (an older message never replaces a newer one), appearance revision and capabilities.
+  no flag heuristic. The pair also carries the character UUID, dimension, association generation
+  (an older message never replaces a newer one), appearance revision and capabilities. Protocol 3
+  (0.3.1) adds a policy message: the server's per-adapter bridging, routing and appearance choices,
+  sent at login and on config change, authoritative over a client's own module settings.
   `CharacterRenderHandler` cancels a paired proxy's render always; between the level stages
   `AFTER_SKY` and `AFTER_ENTITIES` an actor drawn as MCA is drawn through MCA's own renderer on a
   detached render view in the actor's pose, and outside the world, with a screen open, a portrait of
@@ -188,10 +242,14 @@ mod (`CharacterGameTests` is in the core namespace; the `mcamobcompat_recruits` 
 - **Never import a class from MCA or an optional mod.** Detect with `ModList.get().isLoaded(...)`
   during `FMLCommonSetupEvent.enqueueWork`; refer to their content by registry-id string or `TagKey`.
   `checkJarContents` and `NoOptionalModStaticLinkTest` fail the build if this rule is broken.
-  **Exception:** five classes may name a foreign root as dot-form string literals, for reflection or as
-  a Mixin target, each for its own roots only: `mca/McaBinding` and `hook/mixin/McaEditorSaveHook`
-  (MCA's three roots), `integration/recruits/RecruitsBinding` and `hook/mixin/RecruitsConversionHook`
-  (`com.talhanation.recruits`), and `integration/workers/WorkersBinding` (`com.talhanation.workers`).
+  **Exception:** fourteen classes may name a foreign root as dot-form string literals, for reflection or as
+  a Mixin target, each for its own roots only: `mca/McaBinding` and `hook/mixin/` `McaEditorSaveHook`,
+  `McaCommandHook`, `McaDialogueHook`, `McaModelAnimationHook`, `McaCombatTaskHook`, `McaProxyHurtHook` and
+  `McaTraderConstraintHook` (MCA's three roots);
+  `integration/recruits/RecruitsBinding` and `hook/mixin/RecruitsConversionHook` (`com.talhanation.recruits`);
+  `integration/workers/WorkersBinding` (`com.talhanation.workers`); `client/TownsteadRenderBridge`
+  (`com.aetherianartificer.townstead`); `client/AnimationBridge` (`bmc_re.better_mob_combat`, `dev.kosmx.playerAnim`);
+  and `integration/bettermobcombat/BetterMobCombatBridge` (`me.Thelnfamous1.bettermobcombat`, `net.bettercombat`).
   Both build-time guards hold the same allowlist, matched exactly by class file name so it cannot
   widen silently, and fail on an allowlisted class that disappears. The no-static-import rule itself
   is unchanged.
@@ -216,11 +274,11 @@ where the loader or Minecraft version forces it.
 - `src/runtimeProbe` is an opt-in production validation driver (`runtimeProbeJar`), never in the
   release jar; `scripts/validation/launch_client.py` launches an installer-created client for it and
   `scripts/validation/run_scenario.py` runs one production scenario (two clients, Guard Villagers
-  only, single player, minimal, missing mod); both are the same scripts on both loaders.
+  only, single player, minimal, missing mod, the MCA family); both are the same scripts on both loaders.
 - `integration/PlatformArtifacts` is deliberately a pair: it lists the native mods each loader has an
-  audited build of. Villager Recruits and Villager Workers have no NeoForge 1.21.1 build, so there
-  their adapters report themselves unavailable; their code, config keys and tests still exist on both
-  sides, and `-PwithRecruits`/`-PwithWorkers` are refused on NeoForge.
+  audited build of. Villager Recruits has one on both (since 0.3.1 on NeoForge 1.21.1, its 1.15.2).
+  Villager Workers has no NeoForge 1.21.1 build, so there its adapter reports itself unavailable; its
+  code, config keys and tests still exist on both sides, and `-PwithWorkers` is refused on NeoForge.
 
 ## Terminology
 - `MobRole` is the semantic role enum; named to avoid colliding with vanilla `MobCategory`

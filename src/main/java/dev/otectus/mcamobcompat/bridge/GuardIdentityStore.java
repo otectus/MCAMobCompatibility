@@ -6,7 +6,6 @@ import dev.otectus.mcamobcompat.api.GuardIdentity;
 import dev.otectus.mcamobcompat.api.event.GuardIdentityCreatedEvent;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
-import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -80,6 +79,11 @@ public final class GuardIdentityStore {
         return server == null ? null : get(server).find(actor.getUUID());
     }
 
+    /** Whether the overworld identity store currently holds a record for {@code actorUuid}. */
+    public static boolean hasRecord(MinecraftServer server, UUID actorUuid) {
+        return server != null && actorUuid != null && get(server).find(actorUuid) != null;
+    }
+
     /**
      * This actor's record, creating it if it has none. Idempotent, and the only place a record for
      * an adopted actor is born.
@@ -96,7 +100,9 @@ public final class GuardIdentityStore {
     public static GuardIdentityData.Entry ensureRecord(Mob actor) {
         MinecraftServer server = serverFor(actor);
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
-        if (server == null || adapter == null) {
+        if (server == null || adapter == null
+                || !(actor.level() instanceof ServerLevel actorLevel)
+                || !GuardProxy.isPresentInLevel(actorLevel, actor)) {
             return null;
         }
         if (actor.getPersistentData().getBoolean(dev.otectus.mcamobcompat.character.EnlistContext.KEY_ENLISTING)) {
@@ -110,9 +116,20 @@ public final class GuardIdentityStore {
         if (data.isReadOnly() || data.isQuarantined(uuid)) {
             return null;
         }
+        if (data.find(uuid) == null && data.pendingOperationFor(uuid) != null) {
+            // Recovery owes this actor work and its record is gone (an enlistment rolled back): never
+            // adopt it as a new character with a new person.
+            return null;
+        }
         boolean guard = adapter == GuardVillagersAdapter.INSTANCE;
         String type = EntityType.getKey(actor.getType()).toString();
         GuardIdentityData.Entry existing = data.find(uuid);
+        if (existing != null && (existing.state() == dev.otectus.mcamobcompat.character.CharacterState.DEPARTED
+                || (existing.state().isTerminal() && adapter.claimsExclusively()))) {
+            // A departed character's actor -- a stale copy an unclean stop saved -- is never given a new life as
+            // somebody new, whatever its adapter; nor, for an exclusive adapter, a released or dead one's.
+            return null;
+        }
         if (existing != null) {
             Optional<String> custom = guard
                     ? (actor.hasCustomName() ? Optional.of(actor.getCustomName().getString()) : Optional.empty())
@@ -156,13 +173,15 @@ public final class GuardIdentityStore {
     }
 
     /**
-     * Makes the guard's name visible without a name tag, the way MCA shows a villager's.
+     * Makes the actor's name visible without a name tag, the way MCA shows a villager's, under its adapter's
+     * own option ({@code guardShowNameTag} for a guard).
      *
      * <p>Only ever turns visibility on. Clearing it would take away a nameplate a player set with a
      * name tag, and the option is documented as affecting new guards only for that reason.
      */
     private static void showNameTag(Mob guard) {
-        if (!guard.isCustomNameVisible() && ModIntegrations.guardVillagers().showsNameTag()) {
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(guard);
+        if (!guard.isCustomNameVisible() && adapter != null && adapter.showsNameTag()) {
             guard.setCustomNameVisible(true);
         }
     }
@@ -186,6 +205,29 @@ public final class GuardIdentityStore {
         try {
             data.linkProxy(entry, proxy);
             return true;
+        } catch (IllegalStateException conflict) {
+            McaMobCompat.LOGGER.warn("Not linking actor {} to identity {}: {}", guard, proxy, conflict.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Links an actor's record to a new identity only when the record has none yet (or has exactly this
+     * one): the commit gate of a new proxy, which must never overwrite a link another transaction made.
+     *
+     * @return whether the store now records exactly this link
+     */
+    public static boolean linkIfAbsent(MinecraftServer server, UUID guard, UUID proxy) {
+        if (server == null || guard == null || proxy == null) {
+            return false;
+        }
+        GuardIdentityData data = get(server);
+        GuardIdentityData.Entry entry = data.find(guard);
+        if (entry == null || data.isReadOnly()) {
+            return false;
+        }
+        try {
+            return data.linkProxyIfAbsent(entry, proxy);
         } catch (IllegalStateException conflict) {
             McaMobCompat.LOGGER.warn("Not linking actor {} to identity {}: {}", guard, proxy, conflict.getMessage());
             return false;
@@ -241,6 +283,13 @@ public final class GuardIdentityStore {
         GuardIdentityData data = get(server);
         GuardIdentityData.Entry entry = data.find(guard.getUUID());
         if (entry != null) {
+            if (!data.isReadOnly()) {
+                NativeCharacterAdapter claimant = NativeCharacterAdapters.claimant(guard);
+                if (claimant != null) {
+                    data.assignActor(entry, claimant.id().toString(),
+                            EntityType.getKey(guard.getType()).toString());
+                }
+            }
             new GuardIdentityView(server, data, entry).synchronize();
         }
     }

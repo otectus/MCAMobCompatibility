@@ -31,6 +31,7 @@ public final class WorkersModule extends IntegrationModule {
         // which may be switched off on its own; bind it here too so a worker is still recognised.
         RecruitsBinding.resolve();
         WorkersBinding.resolve();
+        dev.otectus.mcamobcompat.integration.recruits.RecruitsEvents.register();
     }
 
     public boolean bridgesWorkers() {
@@ -43,5 +44,15 @@ public final class WorkersModule extends IntegrationModule {
 
     public AppearanceMode appearance() {
         return ConfigAccess.enumValue(McaMobCompatConfig.SERVER.workersAppearance, AppearanceMode.MCA);
+    }
+
+    /** Whether a worker's own choice of an MCA villager as its target is cancelled (see {@code RecruitsPolicy}). */
+    public boolean preventsFriendlyFire() {
+        return isActive() && safeBoolean(McaMobCompatConfig.SERVER.workersPreventFriendlyFire, false);
+    }
+
+    /** Whether a worker's MCA name is shown above it for good. */
+    public boolean showsNameTag() {
+        return isActive() && safeBoolean(McaMobCompatConfig.SERVER.workersShowNameTag, false);
     }
 }

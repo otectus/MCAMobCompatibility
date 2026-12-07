@@ -30,6 +30,12 @@ public abstract class IntegrationModule {
 
     private volatile boolean present;
 
+    /** Whether {@link #onActivated} has run, successfully or not, this session. */
+    private volatile boolean activated;
+
+    /** Why activation failed, or null: a module that failed to activate is not active. */
+    private volatile String activationFailure;
+
     protected IntegrationModule(String modId, String namespace, String displayName) {
         this.modId = modId;
         this.namespace = namespace;
@@ -56,9 +62,58 @@ public abstract class IntegrationModule {
         return present;
     }
 
-    /** Installed, and the operator has not switched the integration off. */
+    /**
+     * Whether this module speaks for content that ships with Minecraft itself rather than an optional mod:
+     * always present, verified on every platform, and never a namespace that switching a module off
+     * suppresses -- turning one vanilla integration off must never make cows, horses or traders invisible to
+     * this addon. Such a module's own switches live in its adapters, each reading its own server option.
+     */
+    public boolean isBuiltIn() {
+        return false;
+    }
+
+    /**
+     * Installed, switched on, and activated without failing. A module switched on while a world runs is
+     * active only once its activation has run on the server thread; one whose activation threw stays off
+     * and says why ({@link #activationProblem}).
+     */
     public final boolean isActive() {
-        return present && isEnabled();
+        return present && isEnabled() && activated && activationFailure == null;
+    }
+
+    /** Whether the mod is installed and switched on but its activation has not run yet. */
+    public final boolean needsActivation() {
+        return present && isEnabled() && !activated;
+    }
+
+    /** Why this module's activation failed, or empty. */
+    public final Optional<String> activationProblem() {
+        return Optional.ofNullable(activationFailure);
+    }
+
+    /**
+     * Runs {@link #onActivated} once, if the mod is installed and the module switched on: from common
+     * setup, and again on the server thread when the module is switched on while a world runs. Idempotent.
+     *
+     * @return whether the module is active afterwards
+     */
+    public final synchronized boolean activate() {
+        if (!present || !isEnabled()) {
+            return false;
+        }
+        if (!activated) {
+            activated = true;
+            try {
+                onActivated();
+                activationFailure = null;
+            } catch (Throwable t) {
+                // One broken module must never take the rest of the mod down with it (spec section 25).
+                activationFailure = t.toString();
+                McaMobCompat.LOGGER.error("{} integration failed to activate; continuing without it",
+                        displayName, t);
+            }
+        }
+        return activationFailure == null;
     }
 
     /** Whether the config asks for this integration. Read defensively -- never throws. */
@@ -82,21 +137,18 @@ public abstract class IntegrationModule {
     }
 
     final void detect() {
+        if (isBuiltIn()) {
+            present = true;
+            activate();
+            return;
+        }
         try {
             present = ModList.get().isLoaded(modId);
         } catch (Throwable t) {
             McaMobCompat.LOGGER.warn("Could not check whether {} is loaded; assuming it is not", modId, t);
             present = false;
         }
-        if (present && isEnabled()) {
-            try {
-                onActivated();
-            } catch (Throwable t) {
-                // One broken module must never take the rest of the mod down with it (spec section 25).
-                McaMobCompat.LOGGER.error("{} integration failed to activate; continuing without it",
-                        displayName, t);
-            }
-        }
+        activate();
     }
 
     /**

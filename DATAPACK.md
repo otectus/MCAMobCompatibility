@@ -16,14 +16,26 @@ heard of takes one JSON file and no code.
 | `mount` | `mcamobcompat:mount` | Anything a villager could ride. Superset of `horse`. |
 | `pet` | `mcamobcompat:pet` | Owned companion animals. |
 | `guard` | `mcamobcompat:guard` | Village defenders that are NPCs. Any entity type in this tag is eligible for bridging to an MCA guard (given a name, gender, personality and per-player hearts) when Guard Villagers is installed and the bridge option is on. |
-| `humanoid_npc` | `mcamobcompat:humanoid_npc` | Humanoid village inhabitants. |
+| `humanoid_npc` | `mcamobcompat:humanoid_npc` | Humanoid village inhabitants. From 0.3.1 it ships with every Villager Recruits recruit (twelve types, the noble included) and every Villager Workers job (eleven), each entry `"required": false`, so a pack without those mods loads it unchanged. |
 
 **Tags classify; they do not make characters.** `guard` and `humanoid_npc` say what a mob *is*. Only
 an adapter, which knows its mod's orders, screens and lifecycle, gives a native NPC an MCA person:
 Guard Villagers (any entity in `guard`, `guardvillagers:guard` among them), Villager Recruits and
-Villager Workers (their own entities, recognised by class, whatever the tags say). Adding a mod's NPC
-to `guard` or `humanoid_npc` classifies it; it does not bridge it. See
+Villager Workers (their own entities, recognised by class, whatever the tags say), and the built-in
+Pillager and Wandering Trader adapters (`minecraft:pillager`, `minecraft:wandering_trader`, and
+optionally `[Let's Do] Vinery`'s `vinery:wandering_winemaker`, claimed ahead of the `guard` tag). Note
+`vinery:mule` is included optionally in `horse` (and therefore `mount`), never in `humanoid_npc` or
+`guard`. Adding a mod's NPC to `guard` or `humanoid_npc` classifies it; it does
+not bridge it. Putting a Pillager or a trader in `guard` does not make it a guard: it stays the vanilla
+character it is, or, with its integration switched off, plain vanilla. See
 [docs/NATIVE_CHARACTER_COMPATIBILITY.md](docs/NATIVE_CHARACTER_COMPATIBILITY.md).
+
+Recruits and workers are in `humanoid_npc` and deliberately **not** in `guard`. A recruit is claimed by its
+own adapter while that adapter's binding resolves; were it in `guard`, a Recruits build whose binding failed
+would hand every recruit to the Guard Villagers adapter, its options and its village defence, passive and
+hold-fire recruits included. `MobCompatibilityAPI.isGuard` therefore stays false for them; an add-on that
+needs to tell a recruit or a worker from a guard asks `MobCompatibilityAPI.characterInfo`, whose adapter is
+`CharacterInfo.RECRUITS` or `CharacterInfo.WORKERS`.
 
 `livestock` is composed from the four species tags rather than repeating their contents, so putting
 a mob in `cattle` automatically makes it livestock. Horses are deliberately **not** inside
@@ -32,7 +44,8 @@ add `#mcamobcompat:horse` to your own `livestock.json` — it is one line.
 
 ## Behaviour tags
 
-Two more tags are not roles: they change what MCA villagers do.
+Four more tags are not roles: two change what MCA villagers do, and two decide which Illagers become
+characters (0.3.2).
 
 | Tag | Ships with | Meaning |
 |---|---|---|
@@ -47,6 +60,24 @@ Add a mount to `player_only_mounts` when a villager put on it cannot steer it, s
 MCA's orders. Check
 first with `/mcamobcompat mounts inspect`, which reports who the mount lets steer it. This tag is a
 fact about the mob, so it applies even when that mod's module is switched off.
+
+| Tag | Ships with | Meaning |
+|---|---|---|
+| `mcamobcompat:illager` | the three vanilla Illagers and the curated humanoid Illagers of nine Illager mods, each modded entry `"required": false` | Illagers that get an MCA person under `[illagers]`, whatever their size or class. Add a humanoid Illager the automatic detection misses. |
+| `mcamobcompat:excluded_illagers` | minions, beasts and machines of those mods (Surrendered, Creepie, Clay Golem, Ragno and others) | Never an Illager character, even when tagged `illager` or detected automatically. |
+
+Without either tag, a modded `AbstractIllager` counts as humanoid when its box is at most 1.2 wide and
+1.5 to 2.6 tall. `[illagers] autoDetectModdedIllagers` switches that guess off for mods without a dedicated
+option; the tags still apply. The ids, and which option governs each mod, are in
+[docs/NATIVE_CHARACTER_COMPATIBILITY.md](docs/NATIVE_CHARACTER_COMPATIBILITY.md#adapters).
+
+**The outfit of an Illager's kind (0.3.4).** Under `[illagers] archetypeOutfits`, an Illager's person is dressed
+for its kind: `raider`, `brute`, `heavy`, `conjurer`, `illusionist`, `necromancer`, `alchemist`, `pyromancer`,
+`cryomancer`, `scholar` or `engineer`. The vanilla Illagers and the curated modded ones have a kind already;
+any other is judged by its type name, then whether it casts spells, holds a potion, wears body armour or
+carries a shield, and holds a bow or crossbow, or an axe, a sword or a trident. A pack names the kind outright with the entity type tag
+`mcamobcompat:illager_outfits/<kind>` -- for example `data/mcamobcompat/tags/entity_type/illager_outfits/heavy.json`
+-- which this mod does not ship and which is consulted before everything else.
 
 ## Adding a mod
 
@@ -131,6 +162,19 @@ pack that wants MCA villagers treated like vanilla ones adds
 A few Alex's Mobs creatures pick their prey by class rather than by that tag, and already reach MCA
 villagers without it. The audit lists them.
 
+## Character outfits
+
+The outfits a Pillager's, a Witch's or a Wandering Trader's person wears are MCA clothing, four per role:
+`assets/mcamobcompat/skins/clothing/pillager/0.png` to `3.png`, and the same under `witch/` and
+`wandering_trader/`. Illagers wear the Pillager's. Each person keeps the one its UUID picks. The role
+outfits, `recruit/`, `noble/`, `worker/` and `cook/`, are only drawn over a serving character's own clothes
+and never saved on anybody. They are registered with MCA in its own clothing data,
+`data/mcamobcompat/skins/clothing/`, once per format: `neutral.json` for MCA 7.6 and `roles.json` for
+MCA 7.7, so MCA's load-time check never swaps them for random clothes. Both files mark them `exclude`
+under a profession no villager has, so MCA never dresses anybody else in them. Each MCA line logs one
+warning for the file written in the other line's format; it is harmless. A resource pack can replace
+the textures; a datapack should not edit those two files.
+
 ## Turning a mod off instead
 
 If two mods are fighting over the same integration, `mcamobcompat-common.toml` has a per-mod switch
@@ -164,7 +208,8 @@ While `guardMcaInteraction` is on, every bridged guard is paired with a real, in
 /mcamobcompat guards rebuild
 ```
 
-`guards proxies` lists every loaded proxy with its guard. A proxy whose guard is not loaded is
+`guards proxies` lists every loaded guard proxy with its guard (from 0.3.1, guards only: every other
+character's person is in `characters status` and `characters inspect`). A proxy whose guard is not loaded is
 reported as such and kept: its guard may only be in a chunk that is not loaded, so nothing deletes a
 proxy automatically.
 

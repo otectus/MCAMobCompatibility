@@ -16,8 +16,8 @@ import java.util.List;
  * <p>Three specs. <b>COMMON</b> holds what has to be known before a world exists -- which integration
  * modules are live at all, and debug logging. <b>SERVER</b> holds gameplay, because all of it is
  * server-authoritative and it belongs to the world rather than to the installation: a server owner
- * decides whether guards defend MCA villagers, not each connecting client. <b>CLIENT</b> holds one
- * rendering preference, which can only ever fall back to a native renderer: it changes nothing about
+ * decides whether guards defend MCA villagers, not each connecting client. <b>CLIENT</b> holds rendering
+ * and voice preferences, which can only ever fall back to native behaviour: they change nothing about
  * identities, collision, permissions or who controls an NPC.
  *
  * <p>The option list is kept deliberately short. Classification itself is extended with datapack
@@ -62,6 +62,11 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue alexsMobsModule;
         public final ModConfigSpec.BooleanValue recruitsModule;
         public final ModConfigSpec.BooleanValue workersModule;
+        public final ModConfigSpec.BooleanValue seaDwellersModule;
+        public final ModConfigSpec.BooleanValue vineryModule;
+        public final ModConfigSpec.BooleanValue carryOnModule;
+        public final ModConfigSpec.BooleanValue townsteadModule;
+        public final ModConfigSpec.BooleanValue betterMobCombatModule;
 
         Common(ModConfigSpec.Builder builder) {
             builder.comment("General settings.").push("general");
@@ -77,7 +82,11 @@ public final class McaMobCompatConfig {
                             "they stop being classified, so nothing here treats them as livestock,",
                             "mounts or guards. Use it when another mod already handles the same",
                             "integration and the two are fighting.",
-                            "A module for a mod that is not installed is skipped regardless.")
+                            "A module for a mod that is not installed is skipped regardless.",
+                            "A switch changed while a world is running takes effect at once: a module switched",
+                            "on is activated on the server thread, and one switched off stops creating, routing",
+                            "and drawing new characters while existing pairs stay hidden and pinned. Nothing is",
+                            "discarded or replaced either way.")
                     .push("modules");
             guardVillagersModule = builder
                     .comment("Guard Villagers. NOTE: turning this off also disables the block on the",
@@ -106,14 +115,55 @@ public final class McaMobCompatConfig {
             workersModule = builder
                     .comment("Villager Workers (mod id 'workers'), which needs Villager Recruits.")
                     .define("workers", true);
+            seaDwellersModule = builder
+                    .comment("Realm RPG: Sea Dwellers (mod id 'seadwellers'). NOTE: turning this off also",
+                            "disables protection against Heart of the Sea villager conversion, which destroys",
+                            "an MCA villager's family tree, marriage and memories.")
+                    .define("seaDwellers", true);
+            vineryModule = builder
+                    .comment("[Let's Do] Vinery (mod id 'vinery'): Wandering Winemaker visiting MCA character",
+                            "support and Vinery caravan mule mount classification.")
+                    .define("vinery", true);
+            carryOnModule = builder
+                    .comment("Carry On (mod id 'carryon'): carrying a character's actor keeps its MCA person,",
+                            "who follows the actor to where it is put down. Off: a character cannot be picked up.")
+                    .define("carryOn", true);
+            townsteadModule = builder
+                    .comment("Townstead (mod id 'townstead'): mirror Townstead Roots appearance layers, species rigs,",
+                            "life-stage scale and livery onto characters drawn as MCA persons. Turning this off",
+                            "disables all Townstead visual layer mirroring for this mod.")
+                    .define("townstead", true);
+            betterMobCombatModule = builder
+                    .comment("Better Mob Combat (with Mob Player Animator) and Better Mob Combat - Reimagined:",
+                            "bridge mob weapon stances, multi-hit combos, ranged recoil, and MCA model/layer",
+                            "alignment onto MCA villagers and characters drawn as MCA persons. Turning this off",
+                            "disables all combat animation compatibility for both mods.")
+                    .define("betterMobCombat", true);
             builder.pop();
         }
     }
 
-    /** Client-side rendering preference: may only ever fall back to a native renderer. */
+    /** Client-side rendering and voice preferences: may only ever fall back to native behaviour. */
     public static final class Client {
 
         public final ModConfigSpec.BooleanValue mcaAppearance;
+        public final ModConfigSpec.ConfigValue<List<? extends String>> nativeRenderTypes;
+        public final ModConfigSpec.BooleanValue animationBridge;
+        public final ModConfigSpec.BooleanValue roleOutfits;
+        public final ModConfigSpec.BooleanValue townsteadLayers;
+        public final ModConfigSpec.BooleanValue townsteadScale;
+        public final ModConfigSpec.BooleanValue townsteadLivery;
+
+        public final ModConfigSpec.BooleanValue mcaVoices;
+        public final ModConfigSpec.BooleanValue guardVillagersVoices;
+        public final ModConfigSpec.BooleanValue recruitsVoices;
+        public final ModConfigSpec.BooleanValue workersVoices;
+        public final ModConfigSpec.BooleanValue wanderingTradersVoices;
+        public final ModConfigSpec.BooleanValue pillagersVoices;
+        public final ModConfigSpec.BooleanValue witchesVoices;
+        public final ModConfigSpec.BooleanValue illagersVoices;
+        public final ModConfigSpec.BooleanValue ironsWizardsVoices;
+        public final ModConfigSpec.BooleanValue seaDwellersVoices;
 
         Client(ModConfigSpec.Builder builder) {
             builder.comment("Rendering.").push("rendering");
@@ -121,6 +171,76 @@ public final class McaMobCompatConfig {
                     .comment("Draw guards, recruits and workers as their MCA persons where the server allows it.",
                             "Off: always use each mod's own renderer. Affects only what this client sees.")
                     .define("mcaAppearance", true);
+            nativeRenderTypes = builder
+                    .comment("Entity types always drawn with their own mod's renderer on this client, by id",
+                            "(for example 'recruits:nomad'), for a type whose animations or model another",
+                            "client mod handles in a way the MCA appearance cannot follow.")
+                    .defineList("nativeRenderTypes", List.of(), entry -> entry instanceof String);
+            animationBridge = builder
+                    .comment("Let Better Mob Combat (via Mob Player Animator) and Better Mob Combat - Reimagined",
+                            "animate MCA characters drawn as MCA persons with their weapon stances (one-handed,",
+                            "two-handed, dual-wield), multi-hit combo swings, and ranged aim/recoil, with",
+                            "MCA armor, clothing, and held-item alignment. Off, such actors use MCA's own",
+                            "poses; set 'nativeRenderTypes' to draw a type natively instead.")
+                    .define("animationBridge", true);
+            roleOutfits = builder
+                    .comment("Draw role outfits -- recruit, worker, noble, cook -- over a character's own MCA",
+                            "clothes where the server enables them. Off: each person's own clothes only.",
+                            "A visual preference for this client; nobody's clothes are ever changed.")
+                    .define("roleOutfits", true);
+            townsteadLayers = builder
+                    .comment("Mirror Townstead Roots appearance layers (skin tints, skin overlays, attachments,",
+                            "custom eyes, alternate species rigs, build proportions, senior hair, and state forms)",
+                            "onto characters drawn as MCA persons on this client.")
+                    .define("townsteadLayers", true);
+            townsteadScale = builder
+                    .comment("Mirror Townstead life-stage scale and (on 1.21.1) body-scale attribute onto",
+                            "characters drawn as MCA persons on this client. Note: on 1.20.1, gene-driven",
+                            "body scale follows the expressed genes mirrored by 'townsteadLayers'.")
+                    .define("townsteadScale", true);
+            townsteadLivery = builder
+                    .comment("Mirror Townstead armor livery onto characters drawn as MCA persons on this client.")
+                    .define("townsteadLivery", true);
+            builder.pop();
+
+            builder.comment("MCA villager voices for paired NPCs presented as MCA characters.",
+                            "Honours MCA's own voice configuration (useMCAVoices / useVanillaVoices) and only",
+                            "applies to bridged actors currently rendered as their MCA persons.")
+                    .push("voices");
+            mcaVoices = builder
+                    .comment("Use MCA's gendered and pitched villager voices instead of native mob/villager",
+                            "sounds for paired NPCs presented as MCA characters.")
+                    .define("mcaVoices", true);
+            guardVillagersVoices = builder
+                    .comment("Use MCA villager voices for Guard Villagers guards.")
+                    .define("guardVillagers", true);
+            recruitsVoices = builder
+                    .comment("Use MCA villager voices for Villager Recruits soldiers and nobles.")
+                    .define("recruits", true);
+            workersVoices = builder
+                    .comment("Use MCA villager voices for Villager Workers villagers.")
+                    .define("workers", true);
+            wanderingTradersVoices = builder
+                    .comment("Use MCA villager voices for Wandering Traders.")
+                    .define("wanderingTraders", true);
+            pillagersVoices = builder
+                    .comment("Use MCA villager voices for Pillagers.")
+                    .define("pillagers", true);
+            witchesVoices = builder
+                    .comment("Use MCA villager voices for Witches.")
+                    .define("witches", true);
+            illagersVoices = builder
+                    .comment("Use MCA villager voices for Vindicators, Evokers, Illusioners and modded Illagers.")
+                    .define("illagers", true);
+            ironsWizardsVoices = builder
+                    .comment("Use MCA villager voices for Iron's Spells 'n Spellbooks neutral wizard merchants",
+                            "(Priest, Apothecarist, Pyromancer, Cryomancer).")
+                    .define("ironsWizards", true);
+            seaDwellersVoices = builder
+                    .comment("Use MCA villager voices for Sea Dwellers Mermorphs while rendered with the",
+                            "optional aquatic MCA appearance ('[sea_dwellers] useAquaticMcaAppearance = true').",
+                            "With the default Sea Dwellers appearance, Mermorphs keep their native sounds.")
+                    .define("seaDwellers", true);
             builder.pop();
         }
     }
@@ -139,6 +259,7 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue recruitMcaVillagersAsGuards;
         public final ModConfigSpec.BooleanValue guardShowNameTag;
         public final ModConfigSpec.BooleanValue followAddonTargets;
+        public final ModConfigSpec.BooleanValue guardFollowWithoutHero;
         public final ModConfigSpec.EnumValue<GuardRecruitmentMode> guardRecruitmentMode;
         public final ModConfigSpec.EnumValue<AppearanceMode> guardAppearance;
 
@@ -147,10 +268,58 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.EnumValue<AppearanceMode> recruitsAppearance;
         public final ModConfigSpec.EnumValue<RecruitsConversionPolicy> recruitsVillagerConversion;
         public final ModConfigSpec.BooleanValue recruitsLawEnforcement;
+        public final ModConfigSpec.BooleanValue recruitsFollowAddonTargets;
+        public final ModConfigSpec.BooleanValue recruitsProtectMcaVillagers;
+        public final ModConfigSpec.BooleanValue recruitsRetaliateAgainstPlayers;
+        public final ModConfigSpec.IntValue recruitsHelpRange;
+        public final ModConfigSpec.IntValue recruitsMaxAlerted;
+        public final ModConfigSpec.BooleanValue recruitsPreventFriendlyFire;
+        public final ModConfigSpec.BooleanValue recruitsShowNameTag;
 
         public final ModConfigSpec.BooleanValue workersCharacters;
         public final ModConfigSpec.BooleanValue workersMcaInteraction;
         public final ModConfigSpec.EnumValue<AppearanceMode> workersAppearance;
+        public final ModConfigSpec.BooleanValue workersPreventFriendlyFire;
+        public final ModConfigSpec.BooleanValue workersShowNameTag;
+
+        public final ModConfigSpec.BooleanValue pillagersEnabled;
+        public final ModConfigSpec.EnumValue<AppearanceMode> pillagersAppearance;
+
+        public final ModConfigSpec.BooleanValue illagersEnabled;
+        public final ModConfigSpec.EnumValue<AppearanceMode> illagersAppearance;
+        public final ModConfigSpec.BooleanValue illagersVindicators;
+        public final ModConfigSpec.BooleanValue illagersEvokers;
+        public final ModConfigSpec.BooleanValue illagersIllusioners;
+        public final ModConfigSpec.BooleanValue illagersIllagerInvasion;
+        public final ModConfigSpec.BooleanValue illagersSavageAndRavage;
+        public final ModConfigSpec.BooleanValue illagersItTakesAPillage;
+        public final ModConfigSpec.BooleanValue illagersFriendsAndFoes;
+        public final ModConfigSpec.BooleanValue illagersEnchantWithMob;
+        public final ModConfigSpec.BooleanValue illagersIllageAndSpillage;
+        public final ModConfigSpec.BooleanValue illagersIronsSpellbooks;
+        public final ModConfigSpec.BooleanValue illagersIronsArtifice;
+        public final ModConfigSpec.BooleanValue illagersGoety;
+        public final ModConfigSpec.BooleanValue illagersOtherModded;
+        public final ModConfigSpec.BooleanValue illagersAutoDetect;
+        public final ModConfigSpec.BooleanValue illagersArchetypeOutfits;
+
+        public final ModConfigSpec.BooleanValue ironsWizardMerchants;
+        public final ModConfigSpec.EnumValue<AppearanceMode> ironsWizardsAppearance;
+
+        public final ModConfigSpec.BooleanValue witchesEnabled;
+        public final ModConfigSpec.EnumValue<AppearanceMode> witchesAppearance;
+        public final ModConfigSpec.BooleanValue witchesIncludeSpecialMobs;
+
+        public final ModConfigSpec.BooleanValue wanderingTradersEnabled;
+        public final ModConfigSpec.EnumValue<AppearanceMode> wanderingTradersAppearance;
+        public final ModConfigSpec.BooleanValue wanderingTradersAllowSettlement;
+        public final ModConfigSpec.BooleanValue wanderingTradersIncludeVinery;
+
+        public final ModConfigSpec.BooleanValue seaDwellersMcaCharacters;
+        public final ModConfigSpec.BooleanValue seaDwellersMcaInteraction;
+        public final ModConfigSpec.BooleanValue useAquaticMcaAppearance;
+        public final ModConfigSpec.BooleanValue seaDwellersBlockVillagerConversion;
+        public final ModConfigSpec.BooleanValue seaDwellersShowNameTag;
 
         public final ModConfigSpec.EnumValue<EditorPermission> editorPermission;
         public final ModConfigSpec.IntValue editorAdminPermissionLevel;
@@ -159,6 +328,13 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue playerCivilianReturn;
         public final ModConfigSpec.BooleanValue forwardMcaCommands;
         public final ModConfigSpec.BooleanValue socialPause;
+        public final ModConfigSpec.BooleanValue roleOutfits;
+        public final ModConfigSpec.BooleanValue roleDialogue;
+
+        public final ModConfigSpec.BooleanValue protectAlliedFire;
+        public final ModConfigSpec.BooleanValue protectNeutralCivilians;
+
+        public final ModConfigSpec.BooleanValue carryCharacters;
 
         public final ModConfigSpec.BooleanValue protectOwnedAnimals;
         public final ModConfigSpec.ConfigValue<List<? extends String>> protectedRoles;
@@ -198,7 +374,8 @@ public final class McaMobCompatConfig {
                             "for that one gesture either. Every other way of interacting is untouched.")
                     .define("blockGuardConversion", true);
             protectMcaVillagers = builder
-                    .comment("When a hostile mob attacks or targets an MCA villager, alert nearby guards.",
+                    .comment("When a hostile mob attacks or targets an MCA villager (or a Villager Workers",
+                            "worker, a civilian MCA person too), alert nearby guards.",
                             "Guard Villagers matches the mobs it protects by entity id, and its default",
                             "list names 'minecraft:villager' -- which MCA villagers are not -- so without",
                             "this they simply do not defend them.")
@@ -288,6 +465,14 @@ public final class McaMobCompatConfig {
                             "always pushed up, except an MCA villager while 'preventGuardFriendlyFire'",
                             "is on.")
                     .define("followAddonTargets", true);
+            guardFollowWithoutHero = builder
+                    .comment("MCA's Follow on a bridged guard (and Guard Villagers' own Follow) makes the guard",
+                            "follow the player who gave it, within a few blocks, walking with its own navigation",
+                            "and teleporting to that player when far, as Guard Villagers' own option allows --",
+                            "even where Guard Villagers would follow only a player with Hero of the Village. A",
+                            "guard with an enemy fights first. Off: Guard Villagers' own follow rule decides, and",
+                            "MCA's Follow is refused, with the reason, for a player that rule would not follow.")
+                    .define("guardFollowWithoutHero", true);
             builder.pop();
 
             builder.comment("Villager Recruits (mod id 'recruits'): recruits, shieldmen, bowmen, crossbowmen,",
@@ -325,21 +510,279 @@ public final class McaMobCompatConfig {
                             "MCA: Reputation treat as law enforcement. Off by default: a soldier is not a",
                             "constable, and an enemy faction's recruits must not police your village.")
                     .define("lawEnforcement", false);
+            recruitsFollowAddonTargets = builder
+                    .comment("With 'lawEnforcement' on, push an attack target that another MCA addon set on a",
+                            "recruit's hidden person up to the recruit: how MCA: Crime's pursuit of a wanted",
+                            "player reaches it, as 'followAddonTargets' does for guards. Applies to player",
+                            "targets; any other target is pushed up while 'lawEnforcement' is on. Never an MCA",
+                            "villager, the recruit's owner, a player of its faction or an allied one, never for a",
+                            "passive or hold-fire recruit, and only where Recruits itself lets it attack.")
+                    .define("followAddonTargets", true);
+            recruitsProtectMcaVillagers = builder
+                    .comment("When a mob attacks or targets an MCA villager (or a worker), alert nearby recruits,",
+                            "as 'protectMcaVillagers' does for guards. Only a recruit with no target of its own,",
+                            "in the neutral or aggressive stance (never passive or raid), not holding fire, and",
+                            "only against a threat Recruits itself would let it attack: never its owner, the one",
+                            "it protects, its team, an ally or a faction with a treaty. Recruits already fight",
+                            "monsters near them on their own; this is what sends them to a villager's defence.")
+                    .define("protectMcaVillagers", true);
+            recruitsRetaliateAgainstPlayers = builder
+                    .comment("Also alert recruits when a PLAYER attacks an MCA villager. Off by default, as for",
+                            "guards: MCA has its own reputation and guard response for player misbehaviour.")
+                    .define("retaliateAgainstPlayers", false);
+            recruitsHelpRange = builder
+                    .comment("How far, in blocks, to look for recruits to alert.")
+                    .defineInRange("helpRange", 32, 1, 128);
+            recruitsMaxAlerted = builder
+                    .comment("Cap on how many recruits a single attack alerts.")
+                    .defineInRange("maxAlerted", 8, 1, 64);
+            recruitsPreventFriendlyFire = builder
+                    .comment("Stop a recruit choosing an MCA villager as its target when it would only be joining a",
+                            "fight its owner, or it, started with that villager -- Recruits' 'attack what the",
+                            "owner attacks' -- as guards are always stopped. The owner's raid stance and a",
+                            "recruit defending itself, its owner or the one it protects are never stopped.",
+                            "Off by default: Recruits ships that behaviour, and a server opts in.")
+                    .define("preventFriendlyFire", false);
+            recruitsShowNameTag = builder
+                    .comment("Show a recruit's MCA name permanently above its head, as 'guardShowNameTag' does for",
+                            "guards. Only ever turns a nameplate on: one set stays when this is turned off again.")
+                    .define("showNameTag", false);
             builder.pop();
 
             builder.comment("Villager Workers (mod id 'workers'): farmers, lumberjacks, miners, builders,",
-                            "merchants, fishermen, animal farmers, couriers and cooks as MCA characters.",
-                            "Their jobs, work areas, storage, hiring and chunk loading stay Workers'.")
+                            "merchants, fishermen, animal farmers, couriers, cooks, craftsmen and storekeepers as",
+                            "MCA characters. Their jobs, work areas, storage, hiring and chunk loading stay",
+                            "Workers'. A worker is a civilian: never alerted to defend anyone, and defended by",
+                            "guards and recruits as an MCA villager is.")
                     .push("workers");
             workersCharacters = builder
                     .comment("Give workers a persistent MCA person, as for recruits.")
                     .define("mcaCharacters", true);
             workersMcaInteraction = builder
                     .comment("A plain right-click on a worker opens MCA's screen for its person; crouch opens",
-                            "Workers' own screen.")
+                            "Workers' own screen. A merchant's customers -- anyone but its owner -- reach its shop",
+                            "with a crouching click, MCA's Trade or /mcamobcompat character trade.")
                     .define("mcaInteraction", true);
             workersAppearance = builder
                     .comment("How clients draw a worker: MCA or NATIVE, as for recruits.")
+                    .defineEnum("appearance", AppearanceMode.MCA);
+            workersPreventFriendlyFire = builder
+                    .comment("As [recruits] preventFriendlyFire, for workers, which inherit recruits' 'attack what",
+                            "the owner attacks'. Off by default.")
+                    .define("preventFriendlyFire", false);
+            workersShowNameTag = builder
+                    .comment("As [recruits] showNameTag, for workers. Off by default.")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Vanilla Pillagers as MCA characters. Built in; needs no other mod.",
+                            "A Pillager keeps its own AI, raids, patrols, captaincy, loot and despawning, and",
+                            "stays hostile: an MCA face is not a truce. Its person has a name, a face and a",
+                            "personality, but talks only while the Pillager demonstrably cannot fight (its AI",
+                            "is off). It never becomes a resident, a guard or a civilian victim.",
+                            "",
+                            "Switching this off suspends the integration without deleting anybody: a Pillager",
+                            "with no person stays entirely vanilla; one that has a person is drawn and clicked",
+                            "natively, gets no MCA action, name or social effect, and keeps its person hidden",
+                            "and inert, exactly as it was. Death and despawning are still recorded, so nothing",
+                            "is left behind. Switching it back on resumes the same person -- never a new one.")
+                    .push("pillagers");
+            pillagersEnabled = builder
+                    .comment("Give Pillagers a persistent MCA person, drawn and clicked as such.")
+                    .define("enabled", true);
+            pillagersAppearance = builder
+                    .comment("How clients draw a Pillager with a person: MCA (its person's face, skin, hair,",
+                            "clothes and genetics, in the Pillager's own pose) or NATIVE (the vanilla model).",
+                            "A player's own 'rendering.mcaAppearance' can still choose NATIVE for themselves.")
+                    .defineEnum("appearance", AppearanceMode.MCA);
+            builder.pop();
+
+            builder.comment("Vanilla and modded Illagers (other than Pillagers) as MCA characters.",
+                            "Covers Vindicators, Evokers, Illusioners, Illager Invasion, Savage & Ravage,",
+                            "It Takes a Pillage, Friends & Foes, Enchant with Mob, Illage and Spillage,",
+                            "Illager Revolution, Dungeons Mobs, Illager Additions and datapack/auto-detected",
+                            "humanoid Illagers. Each keeps its native AI, spells, raids, loot and despawning",
+                            "and stays hostile, exactly like Pillagers.")
+                    .push("illagers");
+            illagersEnabled = builder
+                    .comment("Master switch for all vanilla and modded Illagers (except Pillagers, which keep",
+                            "their own '[pillagers]' section).")
+                    .define("enabled", true);
+            illagersAppearance = builder
+                    .comment("How clients draw bridged Illagers: MCA (their MCA person in the outfit of their",
+                            "kind, with native Illager poses) or NATIVE (their original model).")
+                    .defineEnum("appearance", AppearanceMode.MCA);
+            illagersArchetypeOutfits = builder
+                    .comment("Dress each Illager's MCA person for its kind, so a raid reads at a glance: the",
+                            "Pillager's coat for crossbowmen and archers, a black jerkin for axe and blade",
+                            "brutes (Vindicator), helm and plate for shield-bearers and knights, a gold-trimmed",
+                            "robe for summoners (Evoker), a blue hood for illusionists, and robes or work clothes",
+                            "for necromancers, alchemists, fire and ice casters, archivists and sappers. Known",
+                            "modded Illagers are listed; any other is judged by its name, its spells, its armour",
+                            "and what it holds, and a datapack can name the kind with the entity type tags",
+                            "'#mcamobcompat:illager_outfits/<kind>'. Chosen once per person; a person still",
+                            "in a Pillager coat this mod gave it is re-dressed for its kind. MCA's editor may",
+                            "change the clothes freely afterwards. Off: a new Illager's person wears a Pillager",
+                            "coat, as before 0.3.4, and one already dressed for its kind keeps its outfit.")
+                    .define("archetypeOutfits", true);
+            illagersVindicators = builder
+                    .comment("Bridge vanilla Vindicators (minecraft:vindicator).")
+                    .define("vindicators", true);
+            illagersEvokers = builder
+                    .comment("Bridge vanilla Evokers (minecraft:evoker).")
+                    .define("evokers", true);
+            illagersIllusioners = builder
+                    .comment("Bridge vanilla Illusioners (minecraft:illusioner).")
+                    .define("illusioners", true);
+            illagersIllagerInvasion = builder
+                    .comment("Bridge humanoid Illagers from Illager Invasion (mod id 'illagerinvasion'; excludes",
+                            "undead/vex minions like Surrendered).")
+                    .define("illagerInvasion", true);
+            illagersSavageAndRavage = builder
+                    .comment("Bridge humanoid Illagers from Savage & Ravage (mod id 'savage_and_ravage').")
+                    .define("savageAndRavage", true);
+            illagersItTakesAPillage = builder
+                    .comment("Bridge humanoid Illagers from It Takes a Pillage (mod id 'takesapillage').")
+                    .define("itTakesAPillage", true);
+            illagersFriendsAndFoes = builder
+                    .comment("Bridge Illagers from Friends & Foes (mod id 'friendsandfoes': Iceologer, Illusioner).")
+                    .define("friendsAndFoes", true);
+            illagersEnchantWithMob = builder
+                    .comment("Bridge Enchanters from Enchant with Mob (mod id 'enchantwithmob').")
+                    .define("enchantWithMob", true);
+            illagersIllageAndSpillage = builder
+                    .comment("Bridge humanoid Illagers from Illage and Spillage (mod id 'illageandspillage';",
+                            "excludes non-humanoid beasts and machines).")
+                    .define("illageAndSpillage", true);
+            illagersIronsSpellbooks = builder
+                    .comment("Bridge hostile humanoids from Iron's Spells 'n Spellbooks (mod id 'irons_spellbooks':",
+                            "Archevoker, Cultist, Magehunter Vindicator).")
+                    .define("ironsSpellbooks", true);
+            illagersIronsArtifice = builder
+                    .comment("Bridge hostile Illagers from Iron's Arms 'n Artifice (mod id 'irons_artifice':",
+                            "Illificer, Gunslinger).")
+                    .define("ironsArtifice", true);
+            illagersGoety = builder
+                    .comment("Bridge hostile humanoid Illagers from Goety - The Dark Arts (mod id 'goety':",
+                            "Crusher, Storm Caster, Cryologer, Preacher, Piker, Sorcerer, Envioker, Inquillager,",
+                            "Conquillager; excludes bosses, flying summons, beasts, constructs and player servants).")
+                    .define("goety", true);
+            illagersOtherModded = builder
+                    .comment("Bridge Illagers from Illager Revolution, Dungeons Mobs, Illager Additions,",
+                            "datapack entries in '#mcamobcompat:illager', and auto-detected humanoid Illagers.")
+                    .define("otherModdedIllagers", true);
+            illagersAutoDetect = builder
+                    .comment("Automatically detect humanoid AbstractIllager subclasses from any other mod",
+                            "(excluding '#mcamobcompat:excluded_illagers') when 'otherModdedIllagers' is true.")
+                    .define("autoDetectModdedIllagers", true);
+            builder.pop();
+
+            builder.comment("Vanilla Witches as MCA characters. Built in; needs no other mod.",
+                            "A Witch keeps its own AI, potions, raid membership, hut spawning, loot and",
+                            "despawning, and stays hostile: an MCA face is not a truce. Clients draw it as",
+                            "its MCA person in a witch-style outfit. Switching this off suspends the",
+                            "integration without deleting anybody, and switching it back on resumes the same",
+                            "person.")
+                    .push("witches");
+            witchesEnabled = builder
+                    .comment("Give Witches a persistent MCA person, drawn and clicked as such.")
+                    .define("enabled", true);
+            witchesAppearance = builder
+                    .comment("How clients draw a Witch with a person: MCA (its person's face, skin, hair,",
+                            "witch-style outfit and genetics, in the Witch's own pose) or NATIVE (the",
+                            "vanilla model).")
+                    .defineEnum("appearance", AppearanceMode.MCA);
+            witchesIncludeSpecialMobs = builder
+                    .comment("Also convert Witches spawned by Special Mobs (mod id 'specialmobs', which replaces",
+                            "vanilla Witch spawns with themed Witch variants). Only applies while '[witches] enabled'",
+                            "is true. Switching this off suspends Special Mobs Witches without affecting vanilla Witches.")
+                    .define("includeSpecialMobs", true);
+            builder.pop();
+
+            builder.comment("Vanilla Wandering Traders (and [Let's Do] Vinery's Wandering Winemaker) as MCA characters.",
+                            "A trader keeps its real offers, merchant screen, travel, caravan companions (llamas or",
+                            "Vinery mules), drinking, panic and its normal departure. A plain right-click opens MCA's",
+                            "screen for its person; MCA's Trade button or a crouching right-click opens its own trades.",
+                            "It is a visitor: it never takes a home, a job or a village of its own, and resident-only",
+                            "MCA actions (home, work, follow, marriage...) are refused with an offer to settle instead.",
+                            "",
+                            "Switching this off suspends the integration without deleting anybody, exactly as",
+                            "for Pillagers: an existing person stays hidden and inert, the trader trades",
+                            "natively on any click, and switching it back on resumes the same person.")
+                    .push("wandering_traders");
+            wanderingTradersEnabled = builder
+                    .comment("Give Wandering Traders a persistent MCA person, drawn and clicked as such.")
+                    .define("enabled", true);
+            wanderingTradersAppearance = builder
+                    .comment("How clients draw a Wandering Trader with a person: MCA or NATIVE, as for Pillagers.",
+                            "An invisible trader (one that drank its potion) is always drawn natively, so",
+                            "nothing of it shows.")
+                    .defineEnum("appearance", AppearanceMode.MCA);
+            wanderingTradersAllowSettlement = builder
+                    .comment("Let a visiting trader settle down as an ordinary MCA resident: the same person",
+                            "becomes a normal villager where the trader stood, and the travelling shop ends.",
+                            "Asked for with /mcamobcompat character settle, by a player the person likes, in",
+                            "a village with room. Off: visitors stay visitors, and resident-only actions are",
+                            "refused with that explanation.")
+                    .define("allowSettlement", true);
+            wanderingTradersIncludeVinery = builder
+                    .comment("Also bridge [Let's Do] Vinery's Wandering Winemaker (vinery:wandering_winemaker) as a",
+                            "visiting MCA character while '[modules] vinery' and '[wandering_traders] enabled' are true.",
+                            "Switching this off suspends Winemakers cleanly without deleting existing identities, while",
+                            "vanilla Wandering Traders remain active.")
+                    .define("includeVinery", true);
+            builder.pop();
+
+            builder.comment("Realm RPG: Sea Dwellers (mod id 'seadwellers').",
+                            "Gives friendly Sea Dwellers Mermorphs (all 11 Mermorph types on 1.20.1 and all",
+                            "12 variants of seadwellers:mermorph on 1.21.1) full persistent MCA villager",
+                            "identities, relationships, marriage, children, family trees, and underwater Follow",
+                            "and Stay commands while preserving native bartering, currency checks, cooldowns,",
+                            "Seashell role changes, and aquatic swimming movement.",
+                            "Wild creatures, enemies, spawner placeholders ('seadwellers:random_mermorph'), and",
+                            "'seadwellers:ocean_dragon' remain completely outside the integration.")
+                    .push("sea_dwellers");
+            seaDwellersMcaCharacters = builder
+                    .comment("Bridge eligible Sea Dwellers Mermorphs to persistent MCA villager identities.",
+                            "Existing residents in previously saved chunks are adopted automatically on load.")
+                    .define("mcaCharacters", true);
+            seaDwellersMcaInteraction = builder
+                    .comment("Route plain right-clicks on eligible Sea Dwellers Mermorphs to MCA's villager",
+                            "screen while keeping native bartering accessible via MCA's Trade button,",
+                            "crouch-right-click, or /mcamobcompat character trade. Holding a Seashell in your",
+                            "main hand still triggers Sea Dwellers' native role/variant change directly.")
+                    .define("mcaInteraction", true);
+            useAquaticMcaAppearance = builder
+                    .comment("Render eligible Sea Dwellers Mermorphs with this mod's custom aquatic MCA",
+                            "villager appearance (original gills, scales, fins, role outfits, and glow accents)",
+                            "instead of Sea Dwellers' own model and animations.",
+                            "Default (false): keeps Sea Dwellers' original model, textures and animations.",
+                            "Scope: server-authoritative world setting in <world>/serverconfig/mcamobcompat-server.toml,",
+                            "synced to connected clients. Changes take effect within ~1 second on config",
+                            "reload without respawning traders, rerolling appearance, resetting hearts, or",
+                            "altering trade offers. Clients can still opt out locally in [rendering].")
+                    .define("useAquaticMcaAppearance", false);
+            seaDwellersBlockVillagerConversion = builder
+                    .comment("Prevent Heart of the Sea conversion ('#seadwellers:mermorph_turn_items') from",
+                            "discarding MCA villagers and bridged Wandering Traders underwater, which would",
+                            "permanently destroy their family tree, marriage, hearts and memories.")
+                    .define("blockVillagerConversion", true);
+            seaDwellersShowNameTag = builder
+                    .comment("Show a persistent MCA nameplate above bridged Sea Dwellers Mermorphs.")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Iron's Spells 'n Spellbooks neutral/merchant wizards (mod id 'irons_spellbooks':",
+                            "Priest, Apothecarist, Pyromancer, Cryomancer). Hostile casters are controlled",
+                            "under '[illagers] ironsSpellbooks'.")
+                    .push("irons_spellbooks");
+            ironsWizardMerchants = builder
+                    .comment("Give Iron's Spells 'n Spellbooks neutral merchant wizards (Priest, Apothecarist,",
+                            "Pyromancer, Cryomancer) a persistent visiting MCA person while keeping their",
+                            "native trades and provocation behavior.")
+                    .define("wizardMerchants", true);
+            ironsWizardsAppearance = builder
+                    .comment("How clients draw a bridged Iron's merchant wizard: MCA or NATIVE.")
                     .defineEnum("appearance", AppearanceMode.MCA);
             builder.pop();
 
@@ -377,6 +820,43 @@ public final class McaMobCompatConfig {
                             "through MCA's screen. Released by distance, damage or the time limit; its",
                             "native order resumes afterwards.")
                     .define("socialPause", false);
+            roleOutfits = builder
+                    .comment("Show a serving character's role by an outfit drawn over their own clothes:",
+                            "recruits, workers, nobles and cooks. Drawn only; the person's own clothes,",
+                            "profession and everything else stay exactly as they are, and come back the",
+                            "moment the role ends. Clients can still turn outfits off for themselves.")
+                    .define("roleOutfits", true);
+            roleDialogue = builder
+                    .comment("Give serving characters greetings that know their role and whether the player",
+                            "is the one they serve, through MCA's own dialogue. Ordinary villagers, and",
+                            "characters talking to anybody else, keep MCA's own lines.")
+                    .define("roleDialogue", true);
+            builder.pop();
+
+            builder.comment("Crossfire between NPCs: soldiers, guards and the villagers around them.",
+                            "Independent of Guard Villagers. A party at war (Villager Recruits' diplomacy says",
+                            "ENEMY), an attacker's own target, self-defence, and anything a player or a monster",
+                            "does always land as normal; protected hits are cancelled before any damage,",
+                            "knockback, anger, MCA memory or crime report.")
+                    .push("combat");
+            protectAlliedFire = builder
+                    .comment("Cancel an NPC's accidental hit on an ally: the same owner, the same team, a faction",
+                            "Recruits says is allied, or, between an MCA village and a native NPC, a native NPC",
+                            "that is not fighting the village.")
+                    .define("protectAlliedFire", true);
+            protectNeutralCivilians = builder
+                    .comment("Cancel a combatant NPC's incidental hit on a neutral civilian -- an MCA villager or",
+                            "a worker it was not aiming at. A stray arrow passes through them.")
+                    .define("protectNeutralCivilians", true);
+            builder.pop();
+
+            builder.comment("Carry On (mod id 'carryon').").push("carry_on");
+            carryCharacters = builder
+                    .comment("Let Carry On pick up a character's actor -- under Carry On's own rules, keys,",
+                            "blacklist and size limits -- keeping its MCA person, who follows it to wherever it is",
+                            "put down, even across dimensions or after a restart. Off: Carry On refuses them.",
+                            "A hidden MCA person can never be picked up on its own either way.")
+                    .define("carryCharacters", true);
             builder.pop();
 
             builder.comment("Which animals an MCA villager's hunting chore must leave alone.",

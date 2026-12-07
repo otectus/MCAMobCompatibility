@@ -2,6 +2,7 @@ package dev.otectus.mcamobcompat.event;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.character.RoleDialogue;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -27,6 +28,9 @@ public final class ClassificationReloadHandler {
         ClassificationCache.invalidate();
         // Which adapter claims a type rests on the guard tag too.
         NativeCharacterAdapters.invalidate();
+        if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
+            RoleDialogue.extend();
+        }
         McaMobCompat.LOGGER.debug("Tags updated; dropped {} cached entity classification(s).", dropped);
     }
 }

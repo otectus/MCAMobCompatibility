@@ -44,10 +44,7 @@ import java.util.UUID;
  * Villager Recruits 1.15.2 with real recruits: adoption in place, every Recruits conversion that would
  * discard an MCA villager, the noble hire of an MCA villager as the same person, a promotion that keeps
  * the character, orders that keep Recruits' ownership, and the way home. A vanilla villager's
- * conversion is the control: it must still happen. Runs with {@code -PwithRecruits} on Forge 1.20.1.
- *
- * <p>Kept in step on NeoForge 1.21.1, where Villager Recruits has no build: the namespace is never
- * enabled here, and the adapter reports itself unavailable (see {@code CharacterGameTests}).
+ * conversion is the control: it must still happen. Runs with {@code -PwithRecruits}.
  */
 @GameTestHolder(McaMobCompatTests.RECRUITS)
 @PrefixGameTestTemplate(false)
@@ -126,7 +123,12 @@ public final class RecruitsGameTests {
         });
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 100)
+    /**
+     * Recruits converts on the villager's own tick, so the check waits until the villager has ticked twenty times
+     * -- not until a fixed tick of the test's, at which a chunk the world loaded late may not be entity-ticking
+     * yet (it failed that way in every Recruits run before 0.3.1, with the villager never having ticked).
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 300)
     public static void aRecruitProfessionNeverConvertsAnMcaVillager(GameTestHelper h) {
         floor(h);
         h.assertTrue(Hooks.armed(Hooks.RECRUITS_CREATE_RECRUIT), "The profession-conversion hook did not land");
@@ -134,14 +136,21 @@ public final class RecruitsGameTests {
         UUID id = villager.getUUID();
         VillagerProfession recruit = BuiltInRegistries.VILLAGER_PROFESSION.get(McaMobCompat.location("recruits", "recruit"));
         villager.setVillagerData(villager.getVillagerData().setProfession(recruit));
-        h.runAtTickTime(20, () -> {
+        int start = villager.tickCount;
+        h.succeedWhen(() -> {
+            h.assertTrue(villager.isRemoved() || villager.tickCount >= start + 20, "The villager has ticked "
+                    + (villager.tickCount - start) + " time(s) (its chunk entity-ticking "
+                    + h.getLevel().isPositionEntityTicking(villager.blockPosition()) + ")");
             h.assertTrue(!villager.isRemoved() && id.equals(villager.getUUID()), "Recruits discarded an MCA villager");
             h.assertTrue(villager.getVillagerData().getProfession() == VillagerProfession.NONE,
-                    "The recruit profession was left to ask again");
+                    "The recruit profession was left to ask again (villager ticks " + villager.tickCount + ", ticking "
+                            + h.getLevel().isPositionEntityTicking(villager.blockPosition()) + ", a person "
+                            + GuardProxy.isProxy(villager) + ", last hurt by " + villager.getLastHurtByMob() + ", monsters near "
+                            + h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class,
+                            villager.getBoundingBox().inflate(16.0D)).stream().map(m -> EntityType.getKey(m.getType()).getPath()).toList() + ")");
             h.assertTrue(h.getLevel().getEntitiesOfClass(Mob.class, new AABB(villager.blockPosition()).inflate(2.0D),
                     RecruitsBinding::isRecruit).isEmpty(), "A recruit was spawned for the MCA villager");
             villager.discard();
-            h.succeed();
         });
     }
 

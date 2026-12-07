@@ -4,6 +4,8 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.api.GuardGender;
 import dev.otectus.mcamobcompat.character.CharacterCommandRouter;
 import dev.otectus.mcamobcompat.character.CharacterOrigin;
+import dev.otectus.mcamobcompat.character.CharacterSettlement;
+import dev.otectus.mcamobcompat.character.EnlistContext;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.event.ProxySpawnHandler;
@@ -74,6 +76,25 @@ public final class GuardProxy {
     /** Scoreboard tag on every proxy, so an operator can find and remove them with a selector. */
     public static final String TAG_PROXY = McaMobCompat.MOD_ID + "_proxy";
 
+    /**
+     * Scoreboard tag on the hidden person of a hostile character -- a Pillager's, a Witch's, an Illager's -- for
+     * as long as its actor's role is hostile. The one mark a sibling add-on can read without naming this mod: an
+     * MCA villager carrying it is a raider's person, never a villager to greet, chat with or console, whatever
+     * MCA's own class says. Server side, like every scoreboard tag.
+     */
+    public static final String TAG_HOSTILE = McaMobCompat.MOD_ID + "_hostile";
+
+    /** Puts {@link #TAG_HOSTILE} on a person whose actor's role is hostile, and takes it off any other. */
+    public static void markHostile(Villager person, boolean hostile) {
+        if (hostile != person.getTags().contains(TAG_HOSTILE)) {
+            if (hostile) {
+                person.addTag(TAG_HOSTILE);
+            } else {
+                person.removeTag(TAG_HOSTILE);
+            }
+        }
+    }
+
     /** MCA's guard profession, by id: the profession is what makes addons treat the proxy as one. */
     public static final ResourceLocation GUARD_PROFESSION = McaMobCompat.location(ModIds.MCA, "guard");
 
@@ -129,6 +150,12 @@ public final class GuardProxy {
         if (owner == null) {
             return false;
         }
+        if (entity instanceof Villager villager && CharacterSettlement.settledStamp(villager) != null
+                && CharacterSettlement.rollForwardFromPerson(villager)) {
+            // A settled resident the store still remembers as hidden (its save predates the settlement): the
+            // store rolls forward; the resident is never hidden again.
+            return false;
+        }
         entity.getPersistentData().putUUID(KEY_GUARD, owner);
         entity.addTag(TAG_PROXY);
         return true;
@@ -160,7 +187,8 @@ public final class GuardProxy {
             return null;
         }
         MinecraftServer server = guard.getServer();
-        if (server != null && GuardIdentityStore.get(server).isQuarantined(guard.getUUID())) {
+        if (server != null && GuardIdentityStore.get(server).blocksPairing(guard.getUUID())) {
+            // Quarantined, or an interrupted enlistment that its entities have not resolved yet.
             return null;
         }
         UUID proxyId = readUuid(guard, KEY_PROXY);
@@ -173,7 +201,29 @@ public final class GuardProxy {
         }
         UUID owner = readUuid(villager, KEY_GUARD);
         if (owner != null && !owner.equals(guard.getUUID())) {
-            return null;
+            // The person names another body. The store is authoritative for which actor is current: when it
+            // records exactly this pair and keeps no record for the body the person names, that body is a
+            // stale one from before a replacement whose commit the person's chunk never saved. The person is
+            // stamped forward to this actor -- never re-rolled, never given to an actor the store disowns.
+            UUID recorded = server == null ? null : GuardIdentityStore.proxyUuid(server, guard.getUUID()).orElse(null);
+            GuardIdentityData data = server == null ? null : GuardIdentityStore.get(server);
+            if (data == null || !villager.getUUID().equals(recorded) || data.find(owner) != null
+                    || data.blocksPairing(owner) || data.isReadOnly()) {
+                return null;
+            }
+            GuardIdentityData.Entry entry = data.find(guard.getUUID());
+            villager.getPersistentData().putUUID(KEY_GUARD, guard.getUUID());
+            if (entry != null) {
+                villager.getPersistentData().putInt(dev.otectus.mcamobcompat.character.CharacterTransitions.KEY_GENERATION,
+                        entry.generation());
+                if (entry.lastTransition() != null) {
+                    villager.getPersistentData().putUUID(dev.otectus.mcamobcompat.character.CharacterTransitions.KEY_TX,
+                            entry.lastTransition());
+                }
+            }
+            McaMobCompat.LOGGER.warn("Person {} named stale actor {}; the store records actor {}, so the person now "
+                    + "names it.", villager.getUUID(), owner, guard.getUUID());
+            owner = guard.getUUID();
         }
         if (owner == null) {
             // Repair only a pair the store vouches for. An actor's own key alone may be stale -- the
@@ -201,7 +251,7 @@ public final class GuardProxy {
         if (guardId == null) {
             guardId = GuardIdentityStore.findByProxy(server, proxy.getUUID()).orElse(null);
         }
-        if (guardId == null || (server != null && GuardIdentityStore.get(server).isQuarantined(guardId))) {
+        if (guardId == null || (server != null && GuardIdentityStore.get(server).blocksPairing(guardId))) {
             return null;
         }
         Entity found = resolve(server, proxy, guardId);
@@ -223,18 +273,51 @@ public final class GuardProxy {
      * behaviour and the next attempt tries again.
      */
     public static Villager create(ServerLevel level, Mob guard) {
-        if (level == null || guard == null || guard.level() != level || !guard.isAlive()) {
+        return create(level, guard, true);
+    }
+
+    /**
+     * Immediate counterpart to {@link #create(ServerLevel, Mob)} for freshly spawned actors (spawn eggs,
+     * summon commands, fresh spawns — never disk reloads) so they convert without waiting out the chunk-loading
+     * grace period. All identity store, enlistment, and safety checks still apply.
+     */
+    public static Villager createImmediate(ServerLevel level, Mob guard) {
+        return create(level, guard, false);
+    }
+
+    /**
+     * True only when {@code entity} is alive, not removed, currently living in {@code level}, and
+     * registered in {@code level}'s entity lookup. A spawn denied in {@code EntityJoinLevelEvent}
+     * stays alive and unremoved with {@code entity.level() == level} even though the level never
+     * accepted it, so {@code level.getEntity(uuid) == entity} is the authoritative acceptance check.
+     */
+    public static boolean isPresentInLevel(ServerLevel level, Entity entity) {
+        return level != null && entity != null
+                && entity.level() == level
+                && entity.isAlive() && !entity.isRemoved()
+                && level.getEntity(entity.getUUID()) == entity;
+    }
+
+    private static Villager create(ServerLevel level, Mob guard, boolean enforceGrace) {
+        if (!isPresentInLevel(level, guard)
+                || guard.getPersistentData().getBoolean(EnlistContext.KEY_ENLISTING)) {
             return null;
         }
         GuardIdentityData data = GuardIdentityStore.get(level.getServer());
-        if (data.isReadOnly() || data.isQuarantined(guard.getUUID())) {
+        if (data.isReadOnly() || data.blocksPairing(guard.getUUID()) || data.pendingOperationFor(guard.getUUID()) != null) {
+            // Quarantined, or recovery still owes this actor work (an interrupted enlistment, a transport):
+            // a new identity now would replace a person who merely is not loaded.
             return null;
         }
         Villager existing = proxyOf(guard);
         if (existing != null) {
+            GuardIdentityData.Entry recorded = data.find(guard.getUUID());
+            if (recorded != null && recorded.lastDimension().isEmpty()) {
+                data.noteLocation(recorded, level.dimension().location().toString(), guard.blockPosition().asLong());
+            }
             return existing;
         }
-        if (guard.tickCount < CREATE_GRACE_TICKS) {
+        if (enforceGrace && guard.tickCount < CREATE_GRACE_TICKS) {
             return null;
         }
 
@@ -301,6 +384,7 @@ public final class GuardProxy {
             return null;
         }
 
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(guard);
         proxy.moveTo(guard.getX(), guard.getY(), guard.getZ(), guard.getYRot(), guard.getXRot());
         try {
             if (!ProxySpawnHandler.initialize(proxy, level)) {
@@ -309,11 +393,18 @@ public final class GuardProxy {
                 McaMobCompat.debug("Proxy initialisation for guard {} was rejected", guard.getUUID());
                 return null;
             }
-            applyVillagerData(proxy, guard);
+            applyVillagerData(proxy, guard, false);
             hide(proxy);
             proxy.setPersistenceRequired();
             proxy.getPersistentData().putUUID(KEY_GUARD, guard.getUUID());
             proxy.addTag(TAG_PROXY);
+            // Before it is ever in the world: an isolated person is never anybody's target, and one that is
+            // not a resident is temporary to MCA, whose residency would otherwise give it a village.
+            isolate(proxy, adapter);
+            markHostile(proxy, adapter != null && adapter.hostileRole());
+            if (adapter != null && !adapter.residency(guard).seeksHome()) {
+                McaBinding.markVisitor(proxy, true);
+            }
 
             // The stored roll only ever seeds a proxy once. After that MCA owns the name and the
             // personality, and re-seeding would undo a rename or a personality an addon changed.
@@ -322,6 +413,9 @@ public final class GuardProxy {
                     proxy.setCustomName(Component.literal(entry.name()));
                 }
                 McaBinding.setPersonality(proxy, entry.personality());
+                if (adapter != null) {
+                    adapter.seedIdentity(guard, proxy);
+                }
             }
 
             if (!level.addFreshEntity(proxy)) {
@@ -336,16 +430,46 @@ public final class GuardProxy {
             throw failure;
         }
 
-        // Committed only now that the villager really exists in the world.
+        // The commit gate. The villager exists in the world, but nothing is committed until the store has
+        // accepted exactly this association -- after every join listener has run, any of which may have
+        // changed the record or linked another identity meanwhile. A rejected link undoes only this attempt:
+        // its villager and the family-tree node MCA made for it. The seed is marked, the actor keyed and the
+        // pair published only after the commit.
+        GuardIdentityData.Entry current = data.find(guard.getUUID());
+        boolean accepted = current == entry && isPresentInLevel(level, guard) && isPresentInLevel(level, proxy)
+                && !entry.state().isTerminal()
+                && !data.isReadOnly() && !data.blocksPairing(guard.getUUID())
+                && GuardIdentityStore.linkIfAbsent(level.getServer(), guard.getUUID(), proxy.getUUID());
+        if (!accepted) {
+            McaBinding.rollbackSpawn(proxy);
+            proxy.getPersistentData().remove(KEY_GUARD);
+            proxy.removeTag(TAG_PROXY);
+            if (!proxy.isRemoved()) {
+                proxy.discard();
+            }
+            McaMobCompat.LOGGER.warn("The store did not accept new identity {} for actor {}; the new villager and its "
+                    + "family-tree node were removed, and nothing else was changed.", proxy.getUUID(), guard.getUUID());
+            return null;
+        }
         data.markSeeded(entry);
-        // A home village, the way MCA gives any villager one, so a deed against this guard has a
-        // community to be charged to. Retried from the slow tick while the guard is outside every
-        // village; nothing is invented when none is near.
-        McaBinding.seekHome(proxy);
+        data.noteLocation(entry, level.dimension().location().toString(), guard.blockPosition().asLong());
         guard.getPersistentData().putUUID(KEY_PROXY, proxy.getUUID());
-        GuardIdentityStore.link(level.getServer(), guard.getUUID(), proxy.getUUID());
-        copyNameToGuard(guard, proxy);
+        CharacterCommandRouter.rebind(proxy);
+        // A resident's home village, the way MCA gives any villager one, so a deed against this guard has
+        // a community to be charged to. Retried from the slow tick while the guard is outside every
+        // village; nothing is invented when none is near. A raider or a visitor is given none.
+        if (adapter == null || adapter.residency(guard).seeksHome()) {
+            McaBinding.seekHome(proxy);
+        }
+        if (adapter == null || adapter.namesActor()) {
+            copyNameToGuard(guard, proxy);
+        }
         ProxyPairs.broadcast(guard, proxy);
+        if (adapter != null) {
+            // Committed and published: the place for a sibling to seed its own record for the new character.
+            McaMobCompat.post(new dev.otectus.mcamobcompat.api.event.CharacterIdentityCreatedEvent(guard, proxy,
+                    adapter.id()));
+        }
 
         McaMobCompat.debug("Created MCA proxy {} for bridged guard {}", proxy.getUUID(), guard.getUUID());
         return proxy;
@@ -356,13 +480,17 @@ public final class GuardProxy {
      * profession for a Guard Villagers guard, none for a recruit's or worker's new person -- and, for a
      * guard, a biome type that matches its own variant. An adapter that names no profession leaves the
      * person's own, which is how an enlisted person keeps theirs.
+     *
+     * @param keepClothes false only for a new person, whom MCA dresses for the role it is born to; a person
+     *                    who already lives keeps their clothes through a change of projection
      */
-    static void applyVillagerData(Villager proxy, Mob guard) {
+    static void applyVillagerData(Villager proxy, Mob guard, boolean keepClothes) {
         NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(guard);
         GuardIdentityData.Entry entry = guard.getServer() == null ? null
                 : GuardIdentityStore.get(guard.getServer()).find(guard.getUUID());
         CharacterOrigin origin = entry == null ? CharacterOrigin.ADOPTED_ACTOR : entry.origin();
-        ResourceLocation wanted = adapter == null ? GUARD_PROFESSION : adapter.identityProfession(guard, origin);
+        ResourceLocation wanted = adapter == null ? GUARD_PROFESSION
+                : adapter.identityProfession(guard, origin, entry == null ? "" : entry.civilianProfession());
         if (wanted == null) {
             return;
         }
@@ -386,7 +514,12 @@ public final class GuardProxy {
             }
         }
         if (!updated.equals(current)) {
-            proxy.setVillagerData(updated);
+            VillagerData data = updated;
+            if (keepClothes) {
+                McaBinding.keepingClothes(proxy, () -> proxy.setVillagerData(data));
+            } else {
+                proxy.setVillagerData(data);
+            }
         }
     }
 
@@ -396,7 +529,8 @@ public final class GuardProxy {
         GuardIdentityData.Entry entry = actor.getServer() == null ? null
                 : GuardIdentityStore.get(actor.getServer()).find(actor.getUUID());
         CharacterOrigin origin = entry == null ? CharacterOrigin.ADOPTED_ACTOR : entry.origin();
-        return adapter == null ? GUARD_PROFESSION : adapter.identityProfession(actor, origin);
+        return adapter == null ? GUARD_PROFESSION
+                : adapter.identityProfession(actor, origin, entry == null ? "" : entry.civilianProfession());
     }
 
     /**
@@ -418,25 +552,46 @@ public final class GuardProxy {
         if (!proxy.getDeltaMovement().equals(Vec3.ZERO)) {
             proxy.setDeltaMovement(Vec3.ZERO);
         }
-        if (proxy.getBbWidth() > PROXY_WIDTH + 1.0E-3F) {
+        // An underwater character's hidden identity ticks in water even with NoAI; keep its air full so it
+        // never emits drowning bubbles or drown ticks.
+        if (proxy.getAirSupply() < proxy.getMaxAirSupply()) {
+            proxy.setAirSupply(proxy.getMaxAirSupply());
+        }
+        Mob guard = proxy.level().isClientSide ? ProxyPairs.clientGuardOf(proxy)
+                : (proxy.isAlive() ? guardOf(proxy) : null);
+        float maxWidth = guard == null ? PROXY_WIDTH : Math.min(PROXY_WIDTH, Math.max(0.05F, guard.getBbWidth() * 0.5F));
+        float maxHeight = guard == null ? Float.MAX_VALUE : Math.max(0.2F, guard.getBbHeight() * 0.85F);
+        if (proxy.getBbWidth() > maxWidth + 1.0E-3F || proxy.getBbHeight() > maxHeight + 1.0E-3F) {
             proxy.refreshDimensions();
+        }
+    }
+
+    /**
+     * Makes an isolated adapter's person invisible to every other mob's choice of target: invulnerable, which
+     * vanilla's targeting conditions read as "never an enemy", and which the damage relay lifts for exactly
+     * its own relayed hit. Persisted with the entity. A person of an adapter that does not isolate is left
+     * as it is.
+     */
+    public static void isolate(Villager proxy, NativeCharacterAdapter adapter) {
+        if (adapter != null && adapter.isolatesIdentity() && !proxy.isInvulnerable()) {
+            proxy.setInvulnerable(true);
         }
     }
 
     /**
      * Puts the proxy's name on the actor, which is the name a player actually reads.
      *
-     * <p>A guard's name-tag visibility follows the same option new identities use, and is only ever
-     * turned on: a nameplate already showing is a player-visible fact we do not quietly take away.
-     * Other mods' NPCs keep their own nameplate visibility.
+     * <p>Its nameplate's visibility follows the actor's adapter's own option ({@code guardShowNameTag},
+     * {@code [recruits] showNameTag}, {@code [workers] showNameTag}), and is only ever turned on: a nameplate
+     * already showing is a player-visible fact we do not quietly take away.
      */
     static void copyNameToGuard(Mob guard, Villager proxy) {
         if (!proxy.hasCustomName()) {
             return;
         }
         guard.setCustomName(proxy.getCustomName());
-        if (!guard.isCustomNameVisible() && ModIntegrations.guardVillagers().showsNameTag()
-                && NativeCharacterAdapters.claimant(guard) == GuardVillagersAdapter.INSTANCE) {
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(guard);
+        if (!guard.isCustomNameVisible() && adapter != null && adapter.showsNameTag()) {
             guard.setCustomNameVisible(true);
         }
     }
@@ -454,6 +609,7 @@ public final class GuardProxy {
         flags.putBoolean("NoGravity", person.isNoGravity());
         flags.putBoolean("CanPickUpLoot", person.canPickUpLoot());
         flags.putBoolean("Glowing", person.hasGlowingTag());
+        flags.putBoolean("Invulnerable", person.isInvulnerable());
         flags.putString("MoveState", McaBinding.moveState(person).orElse(""));
         return flags;
     }
@@ -471,6 +627,10 @@ public final class GuardProxy {
         person.setCanPickUpLoot(!flags.contains("CanPickUpLoot") || flags.getBoolean("CanPickUpLoot"));
         if (flags.getBoolean("Glowing")) {
             person.setGlowingTag(true);
+        }
+        if (flags.contains("Invulnerable")) {
+            // An isolated person is invulnerable while hidden (see isolate); a person is revealed as they were.
+            person.setInvulnerable(flags.getBoolean("Invulnerable"));
         }
         String move = flags.getString("MoveState");
         if (!move.isEmpty() && !move.equals(McaBinding.moveState(person).orElse(move))) {
@@ -514,6 +674,7 @@ public final class GuardProxy {
         guard.getPersistentData().putUUID(KEY_PROXY, proxy.getUUID());
         proxy.getPersistentData().putUUID(KEY_GUARD, guard.getUUID());
         proxy.addTag(TAG_PROXY);
+        CharacterCommandRouter.rebind(proxy);
         ProxyPairs.broadcast(guard, proxy);
         return true;
     }
@@ -537,6 +698,10 @@ public final class GuardProxy {
         }
         if (proxy instanceof Villager villager && guard != null) {
             ProxyPairs.broadcastRemoval(guard, villager);
+        }
+        if (McaBinding.hasHomeVillage(proxy)) {
+            // Gone for good: off its village's residents first, as MCA itself lets one go.
+            McaBinding.leaveHome(proxy);
         }
         proxy.discard();
     }

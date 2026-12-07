@@ -72,4 +72,44 @@ class ProxyPairCodecTest {
         assertEquals(set, dev.otectus.mcamobcompat.character.Capability.fromMask(
                 dev.otectus.mcamobcompat.character.Capability.mask(set)));
     }
+
+    @Test
+    void thePolicySurvivesTheRoundTripAndIsBounded() {
+        java.util.Map<String, Integer> adapters = new java.util.LinkedHashMap<>();
+        adapters.put("mcamobcompat:pillagers",
+                ProxyPairs.Policy.BRIDGES | ProxyPairs.Policy.ROUTES | ProxyPairs.Policy.ROLE_OUTFITS | ProxyPairs.Policy.CARRY_ON);
+        adapters.put("mcamobcompat:witches",
+                ProxyPairs.Policy.BRIDGES | ProxyPairs.Policy.MCA_APPEARANCE | ProxyPairs.Policy.SPECIAL_MOBS_WITCHES);
+        adapters.put("mcamobcompat:wandering_traders", 0);
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        new ProxyPairs.Policy(adapters).encode(buffer);
+        ProxyPairs.Policy decoded = ProxyPairs.Policy.decode(buffer);
+        assertEquals(adapters, decoded.adapters());
+        assertEquals(0, decoded.flags("mcamobcompat:wandering_traders"), "A switched-off integration is known, not unknown.");
+        assertEquals(null, decoded.flags("mcamobcompat:unknown"));
+
+        FriendlyByteBuf oversized = new FriendlyByteBuf(Unpooled.buffer());
+        oversized.writeVarInt(ProxyPairs.POLICY_LIMIT + 1);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> ProxyPairs.Policy.decode(oversized), "A server cannot make a client allocate without bound.");
+    }
+
+    @Test
+    void protocolThreeIsRequiredOnBothSides() {
+        assertEquals("3", ProxyPairs.PROTOCOL, "The policy message changed the channel: protocol 3.");
+    }
+
+    @Test
+    void vineryWinemakerPolicyFlagIsDistinctAndSurvivesRoundTrip() {
+        int traderFlags = ProxyPairs.Policy.BRIDGES | ProxyPairs.Policy.ROUTES
+                | ProxyPairs.Policy.CARRY_ON | ProxyPairs.Policy.MCA_APPEARANCE
+                | ProxyPairs.Policy.VINERY_WINEMAKERS;
+        assertEquals(64, ProxyPairs.Policy.VINERY_WINEMAKERS);
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        new ProxyPairs.Policy(java.util.Map.of("mcamobcompat:wandering_traders", traderFlags)).encode(buffer);
+        ProxyPairs.Policy decoded = ProxyPairs.Policy.decode(buffer);
+        assertEquals(traderFlags, decoded.flags("mcamobcompat:wandering_traders"));
+        assertFalse((decoded.flags("mcamobcompat:wandering_traders") & ProxyPairs.Policy.ROLE_OUTFITS) != 0);
+    }
+
 }

@@ -1,6 +1,7 @@
 package dev.otectus.mcamobcompat.hook;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
@@ -20,6 +21,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class HookPluginTest {
 
+    /**
+     * Before as well as after: where the unit tests run inside the game's transforming class loader (NeoForge),
+     * a real MCA class loaded during start-up records its real injections before the first test.
+     */
+    @BeforeEach
     @AfterEach
     void forget() {
         Hooks.resetForTest();
@@ -69,4 +75,61 @@ class HookPluginTest {
         assertTrue(HookPlugin.applies(Boolean.TRUE));
         assertFalse(HookPlugin.applies(Boolean.FALSE));
     }
+
+    @Test
+    void theDialogueHookIsArmedOnlyWithBothRequestsCovered() {
+        Hooks.recordInjections("mcamobcompat$dialogue", "a.InteractionDialogueMessage", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_DIALOGUE), "One of MCA's two dialogue requests would go unchecked.");
+        Hooks.recordInjections("mcamobcompat$dialogue", "a.InteractionDialogueInitMessage", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_DIALOGUE));
+    }
+
+    @Test
+    void theAnswersHookIsItsOwnAndArmedByTheQuestionAlone() {
+        Hooks.recordInjections("mcamobcompat$dialogue", "a.InteractionDialogueMessage", 1);
+        Hooks.recordInjections("mcamobcompat$dialogue", "a.InteractionDialogueInitMessage", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_DIALOGUE_ANSWERS), "The requests' hook says nothing about MCA's answer list.");
+        Hooks.recordInjections("mcamobcompat$answers", "a.Question", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_DIALOGUE_ANSWERS));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_DIALOGUE_ANSWERS)),
+                "Every hook's contract is in the report.");
+    }
+
+    @Test
+    void modelAnimationAndCombatTaskHooksArmOnlyWhenAllHandlersLand() {
+        Hooks.recordInjections("mcamobcompat$postSuperSetupAnim", "a.VillagerEntityBaseModelMCA", 1);
+        Hooks.recordInjections("mcamobcompat$postSetupAnim", "a.VillagerEntityBaseModelMCA", 1);
+        Hooks.recordInjections("mcamobcompat$copyPropertiesHead", "a.VillagerEntityBaseModelMCA", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_MODEL_ANIMATION), "Missing copyPropertiesTail must keep hook unarmed.");
+        Hooks.recordInjections("mcamobcompat$copyPropertiesTail", "a.VillagerEntityBaseModelMCA", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_MODEL_ANIMATION));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_MODEL_ANIMATION)));
+
+        Hooks.recordInjections("mcamobcompat$bmcWithinRange", "a.ExtendedMeleeAttackTask", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_COMBAT_TASK), "Missing bmcStart must keep hook unarmed.");
+        Hooks.recordInjections("mcamobcompat$bmcStart", "a.ExtendedMeleeAttackTask", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_COMBAT_TASK));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_COMBAT_TASK)));
+    }
+
+    @Test
+    void thePersonsHurtHookIsItsOwnAndArmedByItsOneHandler() {
+        assertFalse(Hooks.armed(Hooks.MCA_PROXY_HURT), "Nothing has landed yet.");
+        Hooks.recordInjections("mcamobcompat$command", "a.VillagerCommandHandler", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_PROXY_HURT), "The command hook says nothing about a person's hurt.");
+        Hooks.recordInjections("mcamobcompat$proxyHurt", "a.VillagerEntityMCA", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_PROXY_HURT));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_PROXY_HURT)));
+    }
+
+    @Test
+    void theTraderStandingHookIsItsOwnAndArmedByItsOneHandler() {
+        assertFalse(Hooks.armed(Hooks.MCA_TRADER_CONSTRAINT), "Nothing has landed yet.");
+        Hooks.recordInjections("mcamobcompat$answers", "a.Question", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_TRADER_CONSTRAINT), "The answers hook says nothing about MCA's constraints.");
+        Hooks.recordInjections("mcamobcompat$traderConstraint", "a.Constraint", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_TRADER_CONSTRAINT));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_TRADER_CONSTRAINT)));
+    }
+
 }

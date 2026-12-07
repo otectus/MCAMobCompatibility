@@ -4,6 +4,10 @@
     "minecraft:villager",
     "minecraft:wandering_trader",
     {
+      "id": "vinery:wandering_winemaker",
+      "required": false
+    },
+    {
       "id": "mca:male_villager",
       "required": false
     },
@@ -13,6 +17,114 @@
     },
     {
       "id": "guardvillagers:guard",
+      "required": false
+    },
+    {
+      "id": "recruits:recruit",
+      "required": false
+    },
+    {
+      "id": "recruits:recruit_shieldman",
+      "required": false
+    },
+    {
+      "id": "recruits:bowman",
+      "required": false
+    },
+    {
+      "id": "recruits:crossbowman",
+      "required": false
+    },
+    {
+      "id": "recruits:nomad",
+      "required": false
+    },
+    {
+      "id": "recruits:horseman",
+      "required": false
+    },
+    {
+      "id": "recruits:messenger",
+      "required": false
+    },
+    {
+      "id": "recruits:scout",
+      "required": false
+    },
+    {
+      "id": "recruits:patrol_leader",
+      "required": false
+    },
+    {
+      "id": "recruits:captain",
+      "required": false
+    },
+    {
+      "id": "recruits:siege_engineer",
+      "required": false
+    },
+    {
+      "id": "recruits:villager_noble",
+      "required": false
+    },
+    {
+      "id": "workers:farmer",
+      "required": false
+    },
+    {
+      "id": "workers:lumberjack",
+      "required": false
+    },
+    {
+      "id": "workers:miner",
+      "required": false
+    },
+    {
+      "id": "workers:builder",
+      "required": false
+    },
+    {
+      "id": "workers:merchant",
+      "required": false
+    },
+    {
+      "id": "workers:fisherman",
+      "required": false
+    },
+    {
+      "id": "workers:animal_farmer",
+      "required": false
+    },
+    {
+      "id": "workers:courier",
+      "required": false
+    },
+    {
+      "id": "workers:cook",
+      "required": false
+    },
+    {
+      "id": "workers:craftsman",
+      "required": false
+    },
+    {
+      "id": "workers:storekeeper",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:priest",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:apothecarist",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:pyromancer",
+      "required": false
+    },
+    {
+      "id": "irons_spellbooks:cryomancer",
       "required": false
     }
   ]

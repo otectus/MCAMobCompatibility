@@ -1,8 +1,8 @@
 package dev.otectus.mcamobcompat.bridge;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
-import dev.otectus.mcamobcompat.integration.ModIntegrations;
-import dev.otectus.mcamobcompat.integration.guardvillagers.GuardReflection;
+import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
+import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -56,26 +56,33 @@ final class ProxyEffects {
     private ProxyEffects() {
     }
 
-    /** One tick of the pair: hold a restrained guard every tick, mirror the effects on the slow tick. */
+    /** One tick of the pair: hold a restrained actor every tick, mirror the effects on the slow tick. */
     static void tick(Mob guard, Villager proxy, boolean slow) {
         Holder<MobEffect> restrained = BuiltInRegistries.MOB_EFFECT.getHolder(RESTRAINED).orElse(null);
         boolean held = restrained != null && proxy.hasEffect(restrained);
-        hold(guard, held);
+        hold(guard, held, slow);
         if (slow) {
             mirror(guard, proxy);
         }
     }
 
-    private static void hold(Mob guard, boolean held) {
+    /**
+     * Holds a restrained person's actor in place. Its navigation is stopped every tick; and once, when the
+     * restraint starts, the actor's adapter takes it off its native orders -- a guard stops following and
+     * patrolling, a recruit or a worker is put on Recruits' own hold -- and gives them back when the restraint
+     * ends. A hold the adapter recorded on the actor that outlived its restraint (it ran out while the actor was
+     * not loaded) is released on the slow tick.
+     */
+    private static void hold(Mob guard, boolean held, boolean slow) {
         UUID id = guard.getUUID();
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(guard);
         if (held) {
             guard.getNavigation().stop();
-            if (HELD.add(id) && ModIntegrations.guardVillagers().isActive()) {
-                GuardReflection.setFollowing(guard, false);
-                GuardReflection.setPatrolling(guard, false);
+            if (HELD.add(id) && adapter != null) {
+                adapter.holdForRestraint(guard, true);
             }
-        } else {
-            HELD.remove(id);
+        } else if ((HELD.remove(id) || (slow && adapter != null && adapter.heldForRestraint(guard))) && adapter != null) {
+            adapter.holdForRestraint(guard, false);
         }
     }
 

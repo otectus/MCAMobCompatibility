@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-10-20",
+  "recorded": "2026-11-27",
   "minecraft": "1.21.1",
   "java": 21,
   "gradle": "8.12",
@@ -42,6 +42,8 @@
       },
       "use": "runtime only; not compiled against or redistributed",
       "usedIn": [
+        "0.3.1 parity GameTests (default, -PmcaOnly, -PwithRecruits, -PwithCrime -PwithRecruits, all mods)",
+        "0.3.1 parity production runtime (two, guards, solo, minimal, missing, companions)",
         "0.3.0 GameTests (every run)",
         "0.3.0 production runtime (two clients, minimal, missing mod, single player)",
         "GameTests (every run)",
@@ -86,11 +88,31 @@
       },
       "use": "runtime only; not compiled against or redistributed",
       "usedIn": [
+        "0.3.1 parity GameTests (every run but -PmcaOnly)",
+        "0.3.1 parity production runtime (two, guards, solo, missing, companions)",
         "0.3.0 GameTests (every run)",
         "0.3.0 production runtime",
         "GameTests (every run)",
         "production runtime probe 2.1",
         "2.0 validation"
+      ]
+    },
+    {
+      "name": "Villager Recruits",
+      "file": "recruits-1.21.1-1.15.2.jar (Gradle: villager-recruits-IYZdzeH9.jar)",
+      "sha256": "4d36a1832043b3992e6323a7bb6dc0fce7852eed7ddc0bcd22451856a4115b9d",
+      "bytes": 2850634,
+      "source": "Modrinth version IYZdzeH9 (maven.modrinth:villager-recruits:IYZdzeH9), published 2026-11-04",
+      "mods": [
+        {
+          "modId": "recruits",
+          "version": "1.15.2"
+        }
+      ],
+      "usedIn": [
+        "0.3.1 parity RecruitsBindingProbeTest (raw jar)",
+        "0.3.1 parity GameTests (-PwithRecruits)",
+        "0.3.1 parity production runtime (two, solo, missing, companions)"
       ]
     },
     {
@@ -128,6 +150,7 @@
       },
       "use": "runtime only; not compiled against or redistributed",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods)",
         "0.3.0 GameTests (-PwithSwem)",
         "GameTests (-PwithSwem)",
         "docs/UPSTREAM.md",
@@ -163,6 +186,7 @@
       },
       "use": "runtime only; not compiled against or redistributed",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods)",
         "0.3.0 GameTests (-PwithSwem)",
         "GameTests (-PwithSwem)",
         "2.0 validation"
@@ -223,6 +247,8 @@
       ],
       "use": "runtime only; not compiled against or redistributed",
       "usedIn": [
+        "0.3.1 parity production runtime (companions)",
+        "0.3.1 parity GameTests (all mods, -PwithCrime)",
         "0.3.0 GameTests (-PwithSwem, -PwithIcy116, -PwithCrime): the dev pin moved here because MCA: Crime needs [4.8.3,5)"
       ]
     },
@@ -445,6 +471,17 @@
     {
       "name": "MCACrime_1.21.1",
       "file": "mcacrime-0.8.0.jar",
+      "sha256": "ece19905e5661b5c4e338c45c1b4d2dd10336d275cdcb30241f168204a53d9f4",
+      "bytes": 4172165,
+      "source": "Local built artifact: /home/otectus/Projects/1.21.1 Ports/MCACrime_1.21.1/build/libs/mcacrime-0.8.0.jar (rebuilt since the 0.3.0 entry below)",
+      "usedIn": [
+        "0.3.1 parity GameTests (-PwithCrime -PwithRecruits)",
+        "0.3.1 parity production runtime (companions)"
+      ]
+    },
+    {
+      "name": "MCACrime_1.21.1",
+      "file": "mcacrime-0.8.0.jar",
       "sha256": "9a8302e2cf071314a628ecd568ea47279c4161b2a38aeba9875247d23b9f1bed",
       "bytes": 3570094,
       "source": "Local built artifact: /home/otectus/Projects/1.21.1 Ports/MCACrime_1.21.1/build/libs/mcacrime-0.8.0.jar",
@@ -531,6 +568,7 @@
       "sha256": "68eeab77059ba53df1812f1afa5bf530ab2566a3cdcd5f924aa6e71be42e410c",
       "source": "https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.248/neoforge-21.1.248-installer.jar",
       "usedIn": [
+        "0.3.1 parity production runtime (two, guards, solo, minimal, missing)",
         "0.3.0 production runtime (--install-server and --install-client)",
         "production runtime probe 2.1",
         "2.0 validation"
@@ -543,6 +581,7 @@
       "sha256": "d88b448eab73cd65bdf1720844a4828262de30a15fc71bd04dd81acc61c5399a",
       "source": "https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.249/neoforge-21.1.249-installer.jar",
       "usedIn": [
+        "0.3.1 parity production runtime (companions)",
         "2.0 validation only"
       ]
     },
@@ -582,6 +621,7 @@
       },
       "use": "runtime only; not compiled against or redistributed",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods)",
         "0.3.0 GameTests (-PwithIcy)",
         "GameTests (-PwithIcy)"
       ],
@@ -640,6 +680,7 @@
       },
       "use": "runtime only; not compiled against or redistributed",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods)",
         "0.3.0 GameTests (-PwithIcy)",
         "GameTests (-PwithIcy)"
       ]
@@ -727,6 +768,7 @@
       },
       "use": "runtime only; not compiled against or redistributed",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods)",
         "0.3.0 GameTests (-PwithAlex)",
         "GameTests (-PwithAlex)",
         "docs/ALEXS_MOBS_AUDIT.md"
@@ -763,6 +805,7 @@
       },
       "use": "runtime only; not compiled against or redistributed",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods)",
         "0.3.0 GameTests (-PwithAlex)",
         "GameTests (-PwithAlex)",
         "docs/ALEXS_MOBS_AUDIT.md"
@@ -873,19 +916,49 @@
       },
       "use": "runtime only; not compiled against or redistributed",
       "usedIn": [
+        "0.3.1 parity GameTests (all mods)",
         "0.3.0 GameTests (-PwithGolems)",
         "GameTests (-PwithGolems)"
+      ]
+    },
+    {
+      "name": "MCAQuests_1.21.1",
+      "file": "mcaquests-1.9.0.jar",
+      "sha256": "841285fa0c0e1cefd6515da4315e10d282bfd37302045a9e64dd871af82a0efa",
+      "bytes": 3657199,
+      "source": "Local built artifact: /home/otectus/Projects/1.21.1 Ports/MCAQuests_1.21.1/build/libs/mcaquests-1.9.0.jar",
+      "usedIn": [
+        "0.3.1 parity production runtime (companions)"
+      ]
+    },
+    {
+      "name": "MCAReputation_1.21.1",
+      "file": "mcareputation-0.6.2.jar",
+      "sha256": "535be9a1815f9f4748376f6949abc3ed9d047992eb4cef656d7f114451fbfccc",
+      "bytes": 855986,
+      "source": "Local built artifact: /home/otectus/Projects/1.21.1 Ports/MCAReputation_1.21.1/build/libs/mcareputation-0.6.2.jar",
+      "usedIn": [
+        "0.3.1 parity production runtime (companions)"
+      ]
+    },
+    {
+      "name": "MCAConversations_1.21.1",
+      "file": "mcaconversations-neoforge-1.8.3+1.21.1.jar",
+      "sha256": "a93a52b42e64c809b549a58cf9db1007f202a6cc585bdd1f0f2afff3f9924cf5",
+      "bytes": 6193774,
+      "source": "Local built artifact: /home/otectus/Projects/1.21.1 Ports/MCAConversations_1.21.1/build/libs/mcaconversations-neoforge-1.8.3+1.21.1.jar",
+      "usedIn": [
+        "0.3.1 parity production runtime (companions)"
       ]
     }
   ],
   "unverified_optional_targets": [
     "Genetic Animals (eanimod)",
     "DragN Livestock Overhaul (dragnlivestock)",
-    "Villager Recruits (recruits): no NeoForge 1.21.1 build exists (Modrinth, checked 2026-10-20); its adapter reports itself unavailable",
-    "Villager Workers (workers): no NeoForge 1.21.1 build exists (Modrinth, checked 2026-10-20); its adapter reports itself unavailable"
+    "Villager Workers (workers): no NeoForge 1.21.1 build exists (Modrinth and CurseForge, checked 2026-11-27); its adapter reports itself unavailable"
   ],
   "upstream_issue": "MCAReputation 0.5.0 reports API v2; Quests 1.6.4 and Crime 0.7.2 require API v1 and disable their reputation integration.",
   "release": "0.3.0+1.21.1",
   "neoforge": "21.1.248",
-  "history": "2.0+1.21.1 was ported from Forge source commit 7062152e3f1a370a9173be89a0bc11f7ed5b2f08 and validated on 2026-09-14; artifacts used only then are marked in usedIn. 0.2.1+1.21.1 was validated on 2026-09-22 while numbered 2.1+1.21.1, and usedIn entries naming 2.1 are those runs. 0.3.0+1.21.1 was validated on 2026-10-20; usedIn entries naming 0.3.0 are those runs."
+  "history": "2.0+1.21.1 was ported from Forge source commit 7062152e3f1a370a9173be89a0bc11f7ed5b2f08 and validated on 2026-09-14; artifacts used only then are marked in usedIn. 0.2.1+1.21.1 was validated on 2026-09-22 while numbered 2.1+1.21.1, and usedIn entries naming 2.1 are those runs. 0.3.0+1.21.1 was validated on 2026-10-20; usedIn entries naming 0.3.0 are those runs. The 0.3.1 parity work (Villager Recruits and Workers at Guard Villagers' parity, Recruits enabled here) was validated on 2026-11-27; usedIn entries naming 0.3.1 parity are those runs."
 }

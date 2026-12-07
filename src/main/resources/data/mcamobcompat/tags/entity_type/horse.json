@@ -49,6 +49,10 @@
     {
       "id": "#icys-better-horses:breed_horses",
       "required": false
+    },
+    {
+      "id": "vinery:mule",
+      "required": false
     }
   ]
 }
