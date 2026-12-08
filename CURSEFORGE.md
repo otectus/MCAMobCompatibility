@@ -4,7 +4,7 @@
 
 **MCA: Mob Compatibility** is an addon for **Minecraft Comes Alive: Reborn (MCA)** that connects modded animals, mounts, livestock, guards, soldiers, workers, traders, witches, and illagers cleanly into an MCA world without taking control away from the mods that added them.
 
-Available for **Minecraft 1.20.1 (Forge)** and **Minecraft 1.21.1 (NeoForge)**. Install on both server and client. **MCA Reborn** is required (7.6 and 7.7 on Forge 1.20.1; 7.7 up to 7.8.0-beta.1 on NeoForge 1.21.1); every other supported mod is completely optional.
+Available for **Minecraft 1.20.1 (Forge)** and **Minecraft 1.21.1 (NeoForge)** — currently at **0.3.7**. Install on both server and client. **MCA Reborn** is required (7.6 and 7.7 on Forge 1.20.1; 7.7 up to 7.8.0-beta.1 on NeoForge 1.21.1); every other supported mod is completely optional.
 
 ---
 
@@ -57,6 +57,7 @@ All built-in vanilla character integrations work out of the box with nothing but
 
 Dedicated support (all individually configurable under `[illagers]`, enabled by default) for humanoid Illagers from:
 
+* **Iron's Spells 'n Spellbooks (`irons_spellbooks`), Iron's Arms 'n Artifice (`irons_artifice`) & Goety - The Dark Arts (`goety`):** Hostile casters, Illificers, Gunslingers, and 9 curated Goety outlaws keep their native spells, smashes, weapons, poses, and allies while receiving persistent hostile MCA identities, archetype outfits, and MCA voices (`goety` mapped to Illager voices; `irons_spellbooks` neutral merchant wizards gain friendly visiting identities, **Trade** access, and GeckoLib MCA model bridging). Bosses, undead, beasts, constructs, and player-owned Goety servants remain excluded, and In Control! spawn replacements never orphan invisible MCA helpers.
 * **Illager Invasion** (`illagerinvasion`: Provoker, Basher, Marauder, Alchemist, Firecaller, Archivist, Inquisitor, Necromancer, Sorcerer, Invoker; excludes undead/vex minions like Surrendered)
 * **Savage & Ravage** (`savage_and_ravage`: Griefer, Executioner, Iceologer, Trickster)
 * **It Takes a Pillage** (`takesapillage`: Archer, Skirmisher, Legioner)
@@ -136,5 +137,5 @@ MCA: Mob Compatibility classifies creatures into semantic datapack roles (`lives
 * **MCA Suite:** MCA: Conversations, MCA: Quests, MCA: Crime, MCA: Reputation
 * **Villager & Trader Mods:** Pillagers, Witches, Illagers, Wandering Traders, **[Let's Do] Vinery** (`vinery:wandering_winemaker`), **Realm RPG: Sea Dwellers** (`seadwellers`)
 * **NPC & Combat Mods:** Guard Villagers, Villager Recruits, Villager Workers *(1.20.1)*, Townstead, Carry On, Better Mob Combat - Reimagined, Better Mob Combat with Mob Player Animator *(1.20.1)*
-* **Illager & Mob Mods:** Illager Invasion, Savage & Ravage, It Takes a Pillage, Friends & Foes, Enchant with Mob, Illage and Spillage, Illager Revolution, Dungeons Mobs, Illager Additions, Special Mobs
+* **Illager & Mob Mods:** Goety - The Dark Arts, Iron's Spells 'n Spellbooks, Iron's Arms 'n Artifice, Illager Invasion, Savage & Ravage, It Takes a Pillage, Friends & Foes, Enchant with Mob, Illage and Spillage, Illager Revolution, Dungeons Mobs, Illager Additions, Special Mobs
 * **Animal & Mount Mods:** SWEM, Genetic Animals, DragN's Livestock Overhaul, Icy's Better Horses, Alex's Mobs

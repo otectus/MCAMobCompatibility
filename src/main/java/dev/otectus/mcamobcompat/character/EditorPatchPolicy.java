@@ -142,13 +142,20 @@ public final class EditorPatchPolicy {
     }
 
     /**
-     * Whether a changed age value would make the person a child: a negative vanilla age, any change of
-     * MCA's age state (an employed person is an adult, and MCA's own states below adult are children
-     * of some age), or any change of MCA's growth counter, which only children use.
+     * Whether a changed age value would make the person a child: a negative vanilla age, or any change to
+     * MCA's age state or growth counter below adult (adult is ordinal 5 / {@code "adult"}).
      */
     static boolean makesChild(String lower, Tag value) {
         if (lower.equals("age")) {
             return !(value instanceof NumericTag number) || number.getAsInt() < 0;
+        }
+        if (lower.equals("agestate")) {
+            if (value instanceof NumericTag number) {
+                return number.getAsInt() != 5;
+            }
+            if (value instanceof StringTag text) {
+                return !"adult".equalsIgnoreCase(text.getAsString());
+            }
         }
         return true;
     }

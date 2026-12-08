@@ -1,6 +1,7 @@
 package dev.otectus.mcamobcompat.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
@@ -9,16 +10,23 @@ import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
@@ -29,6 +37,7 @@ import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix4f;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -44,7 +53,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *       pose ({@link NativePoseAdapter}): MCA's model, skin, face, hair, clothes, dyes, custom skin and
  *       genetic proportions, with the native actor's walk, swing, items, armour and mount. The native
  *       renderer is skipped for that frame; the dispatcher still draws the actor's one shadow and one
- *       fire, and the native renderer's leash, so each appears exactly once.</li>
+ *       fire, and any lead attached to the actor appears once (drawn natively by {@link MobRenderer} or
+ *       replayed here when bypassed via {@code EntityRenderHook}).</li>
  *   <li><b>In a portrait</b> of the hidden identity -- MCA: Conversations' dialogue frame, MCA:
  *       Quests' quest menu -- the person is drawn as the person, posed as the screen posed the identity,
  *       wearing the actor's equipment. A native screen's portrait of the actor (Recruits' inventory) is
@@ -390,6 +400,7 @@ public final class CharacterRenderHandler {
             if (model != null) {
                 NativePoseAdapter.restoreArms(model, arms);
             }
+            AnimationBridge.resetSetupDepth();
             if (dispatcher == null) {
                 poseStack.popPose();
             }
@@ -426,6 +437,84 @@ public final class CharacterRenderHandler {
             MinecraftForge.EVENT_BUS.post(new RenderLivingEvent.Post(actor, living, partialTick,
                     poseStack, bufferSource, packedLight));
         }
+        if (actor instanceof Mob mob && (translateToEntity || !(renderer instanceof MobRenderer<?, ?>))) {
+            Entity leashHolder = mob.getLeashHolder();
+            if (leashHolder != null) {
+                if (translateToEntity) {
+                    poseStack.pushPose();
+                    poseStack.translate(renderX, renderY, renderZ);
+                }
+                try {
+                    renderActorLeash(mob, leashHolder, partialTick, poseStack, bufferSource);
+                } finally {
+                    if (translateToEntity) {
+                        poseStack.popPose();
+                    }
+                }
+            }
+        }
+    }
+
+    private static void renderActorLeash(Mob actor, Entity leashHolder, float partialTick,
+                                         PoseStack poseStack, MultiBufferSource bufferSource) {
+        poseStack.pushPose();
+        Vec3 holderPos = leashHolder.getRopeHoldPosition(partialTick);
+        double angle = (double) (Mth.lerp(partialTick, actor.yBodyRotO, actor.yBodyRot) * ((float) Math.PI / 180.0F))
+                + (Math.PI / 2.0D);
+        Vec3 offset = actor.getLeashOffset(partialTick);
+        double cosOffset = Math.cos(angle) * offset.z + Math.sin(angle) * offset.x;
+        double sinOffset = Math.sin(angle) * offset.z - Math.cos(angle) * offset.x;
+        double startX = Mth.lerp(partialTick, actor.xo, actor.getX()) + cosOffset;
+        double startY = Mth.lerp(partialTick, actor.yo, actor.getY()) + offset.y;
+        double startZ = Mth.lerp(partialTick, actor.zo, actor.getZ()) + sinOffset;
+        poseStack.translate(cosOffset, offset.y, sinOffset);
+        float dx = (float) (holderPos.x - startX);
+        float dy = (float) (holderPos.y - startY);
+        float dz = (float) (holderPos.z - startZ);
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.leash());
+        Matrix4f matrix = poseStack.last().pose();
+        float invHoriz = Mth.invSqrt(dx * dx + dz * dz) * 0.025F / 2.0F;
+        float offsetX = dz * invHoriz;
+        float offsetZ = dx * invHoriz;
+        BlockPos actorEye = BlockPos.containing(actor.getEyePosition(partialTick));
+        BlockPos holderEye = BlockPos.containing(leashHolder.getEyePosition(partialTick));
+        int actorBlockLight = actor.isOnFire() ? 15 : actor.level().getBrightness(LightLayer.BLOCK, actorEye);
+        int holderBlockLight = leashHolder.isOnFire() ? 15 : leashHolder.level().getBrightness(LightLayer.BLOCK, holderEye);
+        int actorSkyLight = actor.level().getBrightness(LightLayer.SKY, actorEye);
+        int holderSkyLight = leashHolder.level().getBrightness(LightLayer.SKY, holderEye);
+        for (int step = 0; step <= 24; step++) {
+            addLeashVertexPair(consumer, matrix, dx, dy, dz, actorBlockLight, holderBlockLight,
+                    actorSkyLight, holderSkyLight, 0.025F, 0.025F, offsetX, offsetZ, step, false);
+        }
+        for (int step = 24; step >= 0; step--) {
+            addLeashVertexPair(consumer, matrix, dx, dy, dz, actorBlockLight, holderBlockLight,
+                    actorSkyLight, holderSkyLight, 0.025F, 0.0F, offsetX, offsetZ, step, true);
+        }
+        poseStack.popPose();
+    }
+
+    private static void addLeashVertexPair(VertexConsumer consumer, Matrix4f matrix,
+                                           float dx, float dy, float dz,
+                                           int actorBlockLight, int holderBlockLight,
+                                           int actorSkyLight, int holderSkyLight,
+                                           float thickness, float yOffset,
+                                           float offsetX, float offsetZ,
+                                           int step, boolean reverse) {
+        float progress = (float) step / 24.0F;
+        int blockLight = (int) Mth.lerp(progress, (float) actorBlockLight, (float) holderBlockLight);
+        int skyLight = (int) Mth.lerp(progress, (float) actorSkyLight, (float) holderSkyLight);
+        int packedLight = LightTexture.pack(blockLight, skyLight);
+        float shade = step % 2 == (reverse ? 1 : 0) ? 0.7F : 1.0F;
+        float r = 0.5F * shade;
+        float g = 0.4F * shade;
+        float b = 0.3F * shade;
+        float x = dx * progress;
+        float y = dy > 0.0F
+                ? dy * progress * progress
+                : dy - dy * (1.0F - progress) * (1.0F - progress);
+        float z = dz * progress;
+        consumer.vertex(matrix, x - offsetX, y + yOffset, z + offsetZ).color(r, g, b, 1.0F).uv2(packedLight).endVertex();
+        consumer.vertex(matrix, x + offsetX, y + thickness - yOffset, z - offsetZ).color(r, g, b, 1.0F).uv2(packedLight).endVertex();
     }
 
     /**

@@ -94,6 +94,9 @@ public final class ProxyPairs {
     /** Upper bound on the client cache per level, so a pathological server cannot grow it forever. */
     private static final int CLIENT_CACHE_LIMIT = 4096;
 
+    /** Guards client association maps against concurrent access in singleplayer or worker threads. */
+    private static final Object CLIENT_LOCK = new Object();
+
     /** Client side: identity UUID to its association, per client level. */
     private static final Map<Level, LinkedHashMap<UUID, Pair>> CLIENT = new WeakHashMap<>();
 
@@ -236,38 +239,42 @@ public final class ProxyPairs {
         if (level == null || pair == null || !level.dimension().location().equals(pair.dimension())) {
             return;
         }
-        LinkedHashMap<UUID, Pair> pairs = CLIENT.computeIfAbsent(level, ignored -> new LinkedHashMap<>());
-        Map<UUID, UUID> actors = CLIENT_ACTORS.computeIfAbsent(level, ignored -> new LinkedHashMap<>());
-        Pair existing = pairs.get(pair.proxy());
-        if (!Pair.supersedes(existing, pair)) {
-            return;
-        }
-        if (pair.remove()) {
+        synchronized (CLIENT_LOCK) {
+            LinkedHashMap<UUID, Pair> pairs = CLIENT.computeIfAbsent(level, ignored -> new LinkedHashMap<>());
+            Map<UUID, UUID> actors = CLIENT_ACTORS.computeIfAbsent(level, ignored -> new LinkedHashMap<>());
+            Pair existing = pairs.get(pair.proxy());
+            if (!Pair.supersedes(existing, pair)) {
+                return;
+            }
+            if (pair.remove()) {
+                if (existing != null) {
+                    pairs.remove(pair.proxy());
+                    actors.remove(existing.guard(), existing.proxy());
+                }
+                return;
+            }
             if (existing != null) {
                 pairs.remove(pair.proxy());
                 actors.remove(existing.guard(), existing.proxy());
             }
-            return;
-        }
-        if (existing != null) {
-            pairs.remove(pair.proxy());
-            actors.remove(existing.guard(), existing.proxy());
-        }
-        pairs.put(pair.proxy(), pair);
-        actors.put(pair.guard(), pair.proxy());
-        while (pairs.size() > CLIENT_CACHE_LIMIT) {
-            UUID eldest = pairs.keySet().iterator().next();
-            Pair dropped = pairs.remove(eldest);
-            if (dropped != null) {
-                actors.remove(dropped.guard(), dropped.proxy());
+            pairs.put(pair.proxy(), pair);
+            actors.put(pair.guard(), pair.proxy());
+            while (pairs.size() > CLIENT_CACHE_LIMIT) {
+                UUID eldest = pairs.keySet().iterator().next();
+                Pair dropped = pairs.remove(eldest);
+                if (dropped != null) {
+                    actors.remove(dropped.guard(), dropped.proxy());
+                }
             }
         }
     }
 
     /** Drops every client association and the server's policy. Called on logout. */
     public static void clearClient() {
-        CLIENT.clear();
-        CLIENT_ACTORS.clear();
+        synchronized (CLIENT_LOCK) {
+            CLIENT.clear();
+            CLIENT_ACTORS.clear();
+        }
         clientPolicy = null;
     }
 
@@ -361,24 +368,35 @@ public final class ProxyPairs {
 
     /** Drops one client level's associations. Called when the client unloads that level. */
     public static void clearClient(Level level) {
-        CLIENT.remove(level);
-        CLIENT_ACTORS.remove(level);
+        if (level == null) {
+            return;
+        }
+        synchronized (CLIENT_LOCK) {
+            CLIENT.remove(level);
+            CLIENT_ACTORS.remove(level);
+        }
     }
 
     private static Pair clientPair(Entity proxy) {
-        Map<UUID, Pair> pairs = CLIENT.get(proxy.level());
-        Pair pair = pairs == null ? null : pairs.get(proxy.getUUID());
-        return pair != null && pair.proxyId() == proxy.getId() ? pair : null;
+        if (proxy == null || !proxy.level().isClientSide) {
+            return null;
+        }
+        synchronized (CLIENT_LOCK) {
+            Map<UUID, Pair> pairs = CLIENT.get(proxy.level());
+            Pair pair = pairs == null ? null : pairs.get(proxy.getUUID());
+            return pair != null && pair.proxyId() == proxy.getId() ? pair : null;
+        }
     }
 
     /** Client side: whether the server has paired this exact MCA villager as an identity. */
     public static boolean isClientProxy(Entity entity) {
-        return entity != null && McaEntities.isMcaVillager(entity) && clientPair(entity) != null;
+        return entity != null && entity.level().isClientSide && McaEntities.isMcaVillager(entity)
+                && clientPair(entity) != null;
     }
 
     /** Client side: whether this MCA villager is a hidden identity whose actor is currently being carried. */
     public static boolean isClientCarriedProxy(Entity entity) {
-        if (entity == null || !McaEntities.isMcaVillager(entity)) {
+        if (entity == null || !entity.level().isClientSide || !McaEntities.isMcaVillager(entity)) {
             return false;
         }
         Pair pair = clientPair(entity);
@@ -398,14 +416,16 @@ public final class ProxyPairs {
 
     /** Client side: the association naming this exact actor, by UUID and runtime id, or null. */
     public static Pair clientPairOfActor(Entity actor) {
-        if (actor == null) {
+        if (actor == null || !actor.level().isClientSide) {
             return null;
         }
-        Map<UUID, UUID> actors = CLIENT_ACTORS.get(actor.level());
-        UUID proxy = actors == null ? null : actors.get(actor.getUUID());
-        Map<UUID, Pair> pairs = proxy == null ? null : CLIENT.get(actor.level());
-        Pair pair = pairs == null ? null : pairs.get(proxy);
-        return pair != null && pair.guardId() == actor.getId() ? pair : null;
+        synchronized (CLIENT_LOCK) {
+            Map<UUID, UUID> actors = CLIENT_ACTORS.get(actor.level());
+            UUID proxy = actors == null ? null : actors.get(actor.getUUID());
+            Map<UUID, Pair> pairs = proxy == null ? null : CLIENT.get(actor.level());
+            Pair pair = pairs == null ? null : pairs.get(proxy);
+            return pair != null && pair.guardId() == actor.getId() ? pair : null;
+        }
     }
 
     /**
@@ -413,18 +433,21 @@ public final class ProxyPairs {
      * entity is not a live entity of the level. Null for live entities or when no association is known.
      */
     public static Pair clientPairOfCarried(Entity actor) {
-        if (actor == null || actor.level() == null || actor.level().getEntity(actor.getId()) == actor) {
+        if (actor == null || actor.level() == null || !actor.level().isClientSide
+                || actor.level().getEntity(actor.getId()) == actor) {
             return null;
         }
-        Map<UUID, UUID> actors = CLIENT_ACTORS.get(actor.level());
-        UUID proxy = actors == null ? null : actors.get(actor.getUUID());
-        Map<UUID, Pair> pairs = proxy == null ? null : CLIENT.get(actor.level());
-        return pairs == null ? null : pairs.get(proxy);
+        synchronized (CLIENT_LOCK) {
+            Map<UUID, UUID> actors = CLIENT_ACTORS.get(actor.level());
+            UUID proxy = actors == null ? null : actors.get(actor.getUUID());
+            Map<UUID, Pair> pairs = proxy == null ? null : CLIENT.get(actor.level());
+            return pairs == null ? null : pairs.get(proxy);
+        }
     }
 
     /** Client side: the identity villager for this association in this level, or null. */
     public static Villager clientIdentityOf(Level level, Pair pair) {
-        if (level == null || pair == null) {
+        if (level == null || !level.isClientSide || pair == null) {
             return null;
         }
         Entity identity = level.getEntity(pair.proxyId());
@@ -433,7 +456,7 @@ public final class ProxyPairs {
 
     /** Client side: the identity villager behind this actor, when the client has it, or null. */
     public static Villager clientIdentityOf(Entity actor) {
-        if (actor == null) {
+        if (actor == null || !actor.level().isClientSide) {
             return null;
         }
         Pair pair = clientPairOfActor(actor);
@@ -451,14 +474,24 @@ public final class ProxyPairs {
 
     /** Client side, for diagnostics: how many associations the client knows in this level. */
     public static int clientPairCount(Level level) {
-        Map<UUID, Pair> pairs = CLIENT.get(level);
-        return pairs == null ? 0 : pairs.size();
+        if (level == null || !level.isClientSide) {
+            return 0;
+        }
+        synchronized (CLIENT_LOCK) {
+            Map<UUID, Pair> pairs = CLIENT.get(level);
+            return pairs == null ? 0 : pairs.size();
+        }
     }
 
     /** Client side, for diagnostics and the renderer's bookkeeping: every association in this level. */
     public static Map<UUID, Pair> clientPairs(Level level) {
-        Map<UUID, Pair> pairs = CLIENT.get(level);
-        return pairs == null ? Map.of() : Collections.unmodifiableMap(pairs);
+        if (level == null || !level.isClientSide) {
+            return Map.of();
+        }
+        synchronized (CLIENT_LOCK) {
+            Map<UUID, Pair> pairs = CLIENT.get(level);
+            return pairs == null ? Map.of() : Map.copyOf(pairs);
+        }
     }
 
     // ---------------------------------------------------------------- server side

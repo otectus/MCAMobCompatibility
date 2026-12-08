@@ -365,7 +365,7 @@ public final class GuardBridgeHandler {
      * of hint, so a trader's "sneak to trade" is not lost to a recruit's hint shown earlier, and never spam.
      */
     private static void hintOnce(ServerPlayer player, Mob actor, NativeCharacterAdapter adapter) {
-        String key = adapter == null ? "message.mcamobcompat.character.hint" : adapter.hintKey(actor);
+        String key = adapter == null ? "message.mcamobcompat.character.hint" : adapter.hintKey(actor, player);
         if (HINTED.add(player.getUUID() + "|" + key)) {
             player.displayClientMessage(Component.translatable(key, actor.getType().getDescription()), false);
         }

@@ -560,12 +560,21 @@ public class GuardIdentityData extends SavedData {
      * went. Living characters are never touched, whatever their age, and neither are quarantined ones.
      */
     public int purgeDeceased(long now, long maxAgeTicks) {
+        return purgeDeceased(now, maxAgeTicks, entry -> true);
+    }
+
+    /**
+     * Removes deceased entries matching {@code filter} that died at least {@code maxAgeTicks} ago, and
+     * returns how many went. Living, quarantined, or pending-operation records are never touched.
+     */
+    public int purgeDeceased(long now, long maxAgeTicks, java.util.function.Predicate<Entry> filter) {
         requireWritable();
         int removed = 0;
         Iterator<Entry> iterator = entries.values().iterator();
         while (iterator.hasNext()) {
             Entry entry = iterator.next();
-            if (!isQuarantined(entry.uuid()) && entry.deceased() && now - entry.deceasedAt() >= maxAgeTicks
+            if ((filter == null || filter.test(entry)) && !isQuarantined(entry.uuid())
+                    && entry.deceased() && now - entry.deceasedAt() >= maxAgeTicks
                     && pendingOperationFor(entry.uuid()) == null) {
                 if (entry.proxyUuid() != null) {
                     guardByProxy.remove(entry.proxyUuid());

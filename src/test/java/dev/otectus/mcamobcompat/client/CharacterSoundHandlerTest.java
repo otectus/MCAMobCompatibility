@@ -161,6 +161,8 @@ class CharacterSoundHandlerTest {
                 CharacterVoices.categoryOfAdapter(McaMobCompat.id("irons_spellbooks")));
         assertEquals(CharacterVoices.VoiceCategory.ILLAGERS,
                 CharacterVoices.categoryOfAdapter(McaMobCompat.id("irons_artifice")));
+        assertEquals(CharacterVoices.VoiceCategory.ILLAGERS,
+                CharacterVoices.categoryOfAdapter(McaMobCompat.id("goety")));
 
         CharacterVoices.Classification villagerAmbient =
                 CharacterVoices.classify(McaMobCompat.location("minecraft", "entity.villager.ambient"));
@@ -175,6 +177,50 @@ class CharacterSoundHandlerTest {
                 CharacterVoices.classify(McaMobCompat.location("minecraft", "entity.wandering_trader.yes"));
         assertTrue(CharacterVoices.matches(traderYes, CharacterVoices.VoiceCategory.IRONS_WIZARDS,
                 McaMobCompat.location("irons_spellbooks", "pyromancer")));
+
+        assertKindAndFamily("minecraft", "entity.villager.trade",
+                CharacterVoices.SoundKind.AMBIENT, CharacterVoices.SoundFamily.VILLAGER);
+        assertKindAndFamily("minecraft", "entity.wandering_trader.trade",
+                CharacterVoices.SoundKind.AMBIENT, CharacterVoices.SoundFamily.WANDERING_TRADER);
+        assertKindAndFamily("minecraft", "entity.piglin.ambient",
+                CharacterVoices.SoundKind.AMBIENT, CharacterVoices.SoundFamily.PIGLIN);
+        assertKindAndFamily("minecraft", "entity.piglin.hurt",
+                CharacterVoices.SoundKind.HURT, CharacterVoices.SoundFamily.PIGLIN);
+        assertKindAndFamily("minecraft", "entity.piglin.death",
+                CharacterVoices.SoundKind.DEATH, CharacterVoices.SoundFamily.PIGLIN);
+        assertKindAndFamily("minecraft", "entity.piglin.admiring_item",
+                CharacterVoices.SoundKind.YES, CharacterVoices.SoundFamily.PIGLIN);
+        assertKindAndFamily("minecraft", "entity.piglin.jealous",
+                CharacterVoices.SoundKind.NO, CharacterVoices.SoundFamily.PIGLIN);
+        assertKindAndFamily("minecraft", "entity.piglin_brute.angry",
+                CharacterVoices.SoundKind.NO, CharacterVoices.SoundFamily.PIGLIN);
+        assertKindAndFamily("irons_spellbooks", "entity.generic.trader.yes",
+                CharacterVoices.SoundKind.YES, CharacterVoices.SoundFamily.MODDED_ILLAGER);
+        assertKindAndFamily("irons_spellbooks", "entity.generic.trader.no",
+                CharacterVoices.SoundKind.NO, CharacterVoices.SoundFamily.MODDED_ILLAGER);
+        assertKindAndFamily("irons_spellbooks", "entity.wizard.yes",
+                CharacterVoices.SoundKind.YES, CharacterVoices.SoundFamily.MODDED_ILLAGER);
+        assertKindAndFamily("irons_spellbooks", "entity.wizard.no",
+                CharacterVoices.SoundKind.NO, CharacterVoices.SoundFamily.MODDED_ILLAGER);
+        assertNull(CharacterVoices.classify(McaMobCompat.location("minecraft", "entity.piglin.step")));
+
+        CharacterVoices.Classification piglinAmbient =
+                CharacterVoices.classify(McaMobCompat.location("minecraft", "entity.piglin.ambient"));
+        assertTrue(CharacterVoices.matches(piglinAmbient, CharacterVoices.VoiceCategory.IRONS_WIZARDS,
+                McaMobCompat.location("irons_spellbooks", "apothecarist")));
+        assertFalse(CharacterVoices.matches(piglinAmbient, CharacterVoices.VoiceCategory.IRONS_WIZARDS,
+                McaMobCompat.location("irons_spellbooks", "priest")));
+        assertFalse(CharacterVoices.matches(piglinAmbient, CharacterVoices.VoiceCategory.ILLAGERS,
+                McaMobCompat.location("irons_spellbooks", "archevoker")));
+        assertFalse(CharacterVoices.matches(piglinAmbient, CharacterVoices.VoiceCategory.WANDERING_TRADERS,
+                McaMobCompat.location("minecraft", "wandering_trader")));
+
+        assertEquals("minecraft:entity.villager.yes",
+                CharacterVoices.vanillaVillagerSoundLocation(CharacterVoices.SoundKind.YES).toString());
+        assertEquals("minecraft:entity.villager.no",
+                CharacterVoices.vanillaVillagerSoundLocation(CharacterVoices.SoundKind.NO).toString());
+        assertEquals("minecraft:entity.villager.hurt",
+                CharacterVoices.vanillaVillagerSoundLocation(CharacterVoices.SoundKind.HURT).toString());
     }
 
     @Test
@@ -200,6 +246,14 @@ class CharacterSoundHandlerTest {
                 CharacterVoices.mcaSoundLocation(CharacterVoices.SoundKind.CELEBRATE, false, false).toString());
         assertEquals("mca:villager.female.celebrate",
                 CharacterVoices.mcaSoundLocation(CharacterVoices.SoundKind.CELEBRATE, true, false).toString());
+    }
+
+    @Test
+    void syntheticRenderViewIdsAreNegativeAndUnique() {
+        int first = CharacterRenderViews.nextSyntheticViewId();
+        int second = CharacterRenderViews.nextSyntheticViewId();
+        assertTrue(first <= -100_001, "Synthetic render view IDs must stay well below zero: " + first);
+        assertTrue(second < first, "Subsequent synthetic render view IDs must remain distinct: " + second);
     }
 
     private static void assertKindAndFamily(String namespace, String path,

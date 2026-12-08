@@ -36,7 +36,8 @@ Always use the `mcamobcompat` namespace so your datapack merges with the shipped
 | `mcamobcompat:mount` | Includes `#mcamobcompat:horse`, camels, striders, `#dragnlivestock:draught_animals`, and 4 Alex's Mobs ground mounts |
 | `mcamobcompat:pet` | Companion pets (`minecraft:cat`, `wolf`, `parrot`, `#forge:cats/dogs/wolves`, plus dynamic `OwnableEntity` detection) |
 | `mcamobcompat:guard` | Entities eligible for the Guard Villagers adapter (`guardvillagers:guard`) |
-| `mcamobcompat:humanoid_npc` | Vanilla/MCA villagers, wandering traders, guards, all 12 Recruits types, all 11 Workers jobs |
+| `mcamobcompat:humanoid_npc` | Vanilla/MCA villagers, wandering traders, guards, all 12 Recruits types, all 11 Workers jobs, and 11 Sea Dwellers Mermorph types (44 entries total) |
+| `mcamobcompat:mca_villagers` | Canonical MCA villager entity IDs (`mca:male_villager`, `mca:female_villager`) |
 
 *(Tags classify mobs—only a character adapter creates MCA persons. Adding an arbitrary NPC to `humanoid_npc` classifies it without creating a hidden MCA person.)*
 
@@ -46,8 +47,8 @@ Always use the `mcamobcompat` namespace so your datapack merges with the shipped
 |---|---|---|
 | `mcamobcompat:npc_threats` | `minecraft:creeper` | Mobs MCA villagers spot and avoid/engage before taking damage |
 | `mcamobcompat:player_only_mounts` | `swem:swem_horse`, `alexsmobs:elephant`, `grizzly_bear`, `komodo_dragon`, `tusklin`, `endergrade`, `laviathan` | Mounts that refuse MCA villager riders under `npcRidingPolicy = REFUSE` |
-| `mcamobcompat:illager` | Vanilla Vindicator/Evoker/Illusioner + 37 curated humanoid Illager IDs across 9 mods | Forces entity types to be bridged as Illager characters under `[illagers]` |
-| `mcamobcompat:excluded_illagers` | 12 non-humanoid/minion IDs (`surrendered`, `creepie`, `clay_golem`, `crocofang`, `ragno`, `wild_ravager`, `redstone_golem`, etc.) | Prevents bridging even if auto-detected or tagged in `illager` |
+| `mcamobcompat:illager` | Vanilla Vindicator/Evoker/Illusioner + 51 curated modded humanoid Illager IDs across modded Illager packs, Goety, and Iron's mods (54 entries total) | Forces entity types to be bridged as Illager characters under `[illagers]` |
+| `mcamobcompat:excluded_illagers` | 83 non-humanoid/minion/boss/servant IDs (`surrendered`, `creepie`, `clay_golem`, `crocofang`, `ragno`, `wild_ravager`, `redstone_golem`, Goety bosses/cultists/beasts/servants, Iron's `dead_king`/`necromancer`, etc.) | Prevents bridging even if auto-detected or tagged in `illager` |
 | `mcamobcompat:illager_outfits/<kind>` | *(not shipped; checked first)* | Overrides the Illager archetype outfit for any entity (`raider`, `brute`, `heavy`, `conjurer`, `illusionist`, `necromancer`, `alchemist`, `pyromancer`, `cryomancer`, `scholar`, `engineer`) |
 
 ---
@@ -155,11 +156,12 @@ By default, Alex's Mobs predators only hunt vanilla `minecraft:villager` and `mi
 
 ### Custom clothing textures
 
-Each character pool ships 4 PNG variants (`0.png` through `3.png`) under `assets/mcamobcompat/skins/clothing/<pool>/`:
+Each character pool ships 4 PNG variants (`0.png` through `3.png`) under `assets/mcamobcompat/skins/clothing/<pool>/` (**30 pools** total):
 
-- **Vanilla & Witch pools:** `pillager`, `witch`, `wandering_trader`
+- **Vanilla, Witch & Trader pools:** `pillager`, `witch`, `wandering_trader`, `wandering_winemaker`
 - **Serving role overlays:** `recruit`, `noble`, `worker`, `cook`
 - **Illager archetype pools:** `illager_brute`, `illager_heavy`, `illager_conjurer`, `illager_illusionist`, `illager_necromancer`, `illager_alchemist`, `illager_pyromancer`, `illager_cryomancer`, `illager_scholar`, `illager_engineer`
+- **Sea Dwellers aquatic role pools (12 pools, 48 variants):** `sea_architect`, `sea_axolotl_farmer`, `sea_blacksmith`, `sea_cavern`, `sea_collector`, `sea_coral_orange`, `sea_coral_yellow`, `sea_farmer`, `sea_hunter`, `sea_polar`, `sea_river`, `sea_worker`
 
 You can replace any texture in a standard resource pack. **Do not** edit `data/mcamobcompat/skins/clothing/neutral.json` or `roles.json`—both are intentionally registered with `"exclude": true` across MCA 7.6 and 7.7 formats so regular villagers never spawn wearing raider or worker outfits. *(MCA logs one harmless format warning at startup for the file targeting the other MCA line.)*
 
@@ -194,7 +196,9 @@ Other mods can depend strictly on `dev.otectus.mcamobcompat.api` (compile-time s
 
 - **Classification:** `isLivestock(Entity)`, `isMount(Entity)`, `isGuard(Entity)`, `isPet(Entity)`, `getRoles(Entity)`, `getRoles(EntityType<?>)`, `getOwner(Entity)`, `registerProvider(ClassificationProvider)`
 - **Guard Villagers bridge (server):** `isBridgedGuard(Entity)`, `getGuardIdentity(Entity)` (`Optional<GuardIdentity>`)
-- **Native characters (server):**
+- **Native characters (server & shared checks):**
+  - `PROXY_TAG` (`"mcamobcompat_proxy"`), `HOSTILE_TAG` (`"mcamobcompat_hostile"`)
+  - `isProxy(Entity)`, `isIsolatedProxy(Entity)` *(side-agnostic, null-safe — recommended for external mods such as witness/crime filters)*
   - `isCharacterActor(Entity)` *(side-agnostic)*
   - `characterIdentity(Entity actor)` — hidden `VillagerEntityMCA` behind the actor
   - `characterActor(Entity identity)` — native `Mob` body for a hidden person

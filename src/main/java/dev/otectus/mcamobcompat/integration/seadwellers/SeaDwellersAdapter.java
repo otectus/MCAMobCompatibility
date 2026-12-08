@@ -27,10 +27,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
@@ -181,6 +183,19 @@ public final class SeaDwellersAdapter extends NativeCharacterAdapter {
     @Override
     public boolean isHostileTo(Mob actor, Player player) {
         return super.isHostileTo(actor, player) || hasMermorphRage(player);
+    }
+
+    @Override
+    public boolean relaysSocialConsequences(Mob actor, Entity attacker) {
+        Entity source = attacker instanceof Projectile projectile && projectile.getOwner() != null
+                ? projectile.getOwner() : attacker;
+        if (source == null) {
+            return true;
+        }
+        if (actor != null && actor.getTarget() == source) {
+            return false;
+        }
+        return !(source instanceof Player player && hasMermorphRage(player));
     }
 
     @Override

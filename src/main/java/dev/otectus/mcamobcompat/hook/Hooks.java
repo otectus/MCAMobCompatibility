@@ -67,6 +67,12 @@ public final class Hooks {
     public static final String MCA_TRADER_CONSTRAINT = "mca.trader_constraint";
 
     /**
+     * Vanilla's {@code EntityRenderDispatcher#render}, at its head (client only): bridged characters whose native
+     * renderer does not extend {@code LivingEntityRenderer} (such as GeckoLib casters) swap in their MCA view here.
+     */
+    public static final String ENTITY_RENDER = "minecraft.entity_render";
+
+    /**
      * One hook's contract: what it hooks, where, and what happens when it is missing. Targets are
      * described, not named in full: the dotted names live only in the mixin classes themselves, the
      * build-time allowlist's exact entries.
@@ -160,7 +166,16 @@ public final class Hooks {
                     "runs for every villager; the person of an actor that keeps a shop of its own gains MCA's "
                             + "trader standing (TRADER, never NOT_TRADER), in MCA's own set", "return",
                     "MCA's screen shows no Trade button for such a person; a crouching click and "
-                            + "/mcamobcompat character trade still open the shop, as before 0.3.5"));
+                            + "/mcamobcompat character trade still open the shop, as before 0.3.5"),
+            new Contract(ENTITY_RENDER, "minecraft",
+                    "net.minecraft.client.renderer.entity.EntityRenderDispatcher",
+                    "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;"
+                            + "Lnet/minecraft/client/renderer/MultiBufferSource;I)V (m_114384_ on Forge)",
+                    "Minecraft 1.20.1 (Forge), 1.21.1 (NeoForge)", "client",
+                    "runs for every entity; replaces non-LivingEntityRenderer bridged mobs (such as GeckoLib casters) "
+                            + "with their MCA character view",
+                    "head",
+                    "mobs rendered outside LivingEntityRenderer keep their native non-MCA model"));
 
     /** Injected handler name fragment to the hook it belongs to, and how many of that kind it needs. */
     static final Map<String, String> HANDLERS = Map.ofEntries(
@@ -179,7 +194,8 @@ public final class Hooks {
             Map.entry("mcamobcompat$bmcWithinRange", MCA_COMBAT_TASK),
             Map.entry("mcamobcompat$bmcStart", MCA_COMBAT_TASK),
             Map.entry("mcamobcompat$proxyHurt", MCA_PROXY_HURT),
-            Map.entry("mcamobcompat$traderConstraint", MCA_TRADER_CONSTRAINT));
+            Map.entry("mcamobcompat$traderConstraint", MCA_TRADER_CONSTRAINT),
+            Map.entry("mcamobcompat$renderNonLivingMob", ENTITY_RENDER));
 
     /**
      * Handler name fragment to the call sites it needs before its hook counts as armed, where that is more
@@ -245,12 +261,35 @@ public final class Hooks {
         }
         List<String> lines = new ArrayList<>();
         for (Contract contract : CONTRACTS) {
-            lines.add(contract.id() + ": " + (armed(contract.id()) ? "armed" : "not armed")
-                    + " (" + perHook.getOrDefault(contract.id(), 0) + " call site(s)"
-                    + (TARGETS.containsKey(contract.id()) ? " in " + TARGETS.get(contract.id()) : "")
-                    + ", run " + calls(contract.id()) + " time(s))");
+            if (armed(contract.id())) {
+                lines.add(contract.id() + ": armed (" + perHook.getOrDefault(contract.id(), 0) + " call site(s)"
+                        + (TARGETS.containsKey(contract.id()) ? " in " + TARGETS.get(contract.id()) : "")
+                        + ", run " + calls(contract.id()) + " time(s))");
+                continue;
+            }
+            String skip = skipReason(contract);
+            if (skip != null) {
+                lines.add(contract.id() + ": skipped (" + skip + ")");
+            } else {
+                lines.add(contract.id() + ": not armed (" + perHook.getOrDefault(contract.id(), 0) + " call site(s)"
+                        + (TARGETS.containsKey(contract.id()) ? " in " + TARGETS.get(contract.id()) : "")
+                        + ", run " + calls(contract.id()) + " time(s))");
+            }
         }
         return lines;
+    }
+
+    private static String skipReason(Contract contract) {
+        try {
+            if ("client".equals(contract.side()) && HookPlugin.isDedicatedServer()) {
+                return "dedicated server";
+            }
+            if (!"minecraft".equals(contract.owner()) && !HookPlugin.isOwnerLoaded(contract.owner())) {
+                return contract.owner() + " not installed";
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     /** Test-only: forgets every recorded injection. */

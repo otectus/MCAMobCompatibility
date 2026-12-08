@@ -31,7 +31,7 @@
       "nav_title": "Wandering Traders & Illagers",
       "section": "players",
       "order": 3,
-      "summary": "Visiting Wandering Traders and village settlement, hostile Pillagers and Witches, supported Illager mods, and the 11 Illager archetype outfits."
+      "summary": "Visiting Wandering Traders and Vinery Winemakers, Sea Dwellers Mermorphs, Iron's Spells wizards, Goety outlaws, hostile Pillagers and Witches, supported Illager mods, and the 11 Illager archetype outfits."
     },
     {
       "file": "ANIMALS_MOUNTS_AND_THREATS.md",
@@ -76,7 +76,7 @@
       "nav_title": "Pack Authors & API",
       "section": "pack-makers",
       "order": 8,
-      "summary": "Datapack entity-type tags, Illager outfit tags, resource pack textures, save schema 5 migration, and the MobCompatibilityAPI and event reference."
+      "summary": "Datapack entity-type tags, Illager outfit tags, resource pack clothing/dialogue overrides, save schema 5 migration, and the MobCompatibilityAPI and event reference."
     },
     {
       "file": "FAQ.md",

@@ -69,6 +69,10 @@ class TagFileValidityTest {
         assertTrue(Files.isRegularFile(TAGS.resolve("mca_villagers.json")),
                 "mca_villagers.json is missing. It is the additive extension point for packs running an "
                         + "MCA fork; the Java constant set in McaEntities stays authoritative either way.");
+        assertTrue(Files.isRegularFile(TAGS.resolve("illager.json")),
+                "illager.json is missing. It is required for modded illager outlaw discovery.");
+        assertTrue(Files.isRegularFile(TAGS.resolve("excluded_illagers.json")),
+                "excluded_illagers.json is missing. It is required to exclude bosses/non-humanoids from illager discovery.");
     }
 
     @Test

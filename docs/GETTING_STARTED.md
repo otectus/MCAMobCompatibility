@@ -5,7 +5,7 @@
 On the surface, it solves two big problems in modded MCA worlds:
 
 1. **Protecting your MCA villagers and animals:** It stops Guard Villagers and Villager Recruits from discarding MCA villagers (along with their families, genetics, and inventories), stops MCA hunters from killing owned/named/leashed pets and mounts, refuses to strand villagers on player-only mounts, and helps villagers react to swelling creepers.
-2. **Giving native NPCs a real MCA life:** Guard Villagers guards, Villager Recruits soldiers and nobles, Villager Workers (Forge 1.20.1), Wandering Traders, Witches, Pillagers, and vanilla or modded Illagers receive a persistent, hidden MCA person behind their native body. They keep their native combat AI, jobs, hitboxes, stats, and screens while gaining MCA appearance, voices, traits, dialogue, hearts, quests, and reputation integration.
+2. **Giving native NPCs a real MCA life:** Guard Villagers guards, Villager Recruits soldiers and nobles, Villager Workers (Forge 1.20.1), Realm RPG: Sea Dwellers Mermorphs, [Let's Do] Vinery Wandering Winemakers, Iron's Spells 'n Spellbooks wizards, Goety outlaws, Wandering Traders, Witches, Pillagers, and vanilla or modded Illagers receive a persistent, hidden MCA person behind their native body. They keep their native combat AI, jobs, hitboxes, stats, and screens while gaining MCA appearance, voices, traits, dialogue, hearts, quests, and reputation integration.
 
 ---
 
@@ -40,6 +40,11 @@ Install **MCA: Mob Compatibility** on **both the server and every connecting cli
 | **Townstead (`townstead`)** | `[0.7.5,0.9)` | `[0.7.5,0.9)` | Both | Optional |
 | **Better Mob Combat / Reimagined** | Better Mob Combat `1.3.0` + Mob Player Animator `1.3.3`, or Reimagined `1.1.17`–`1.1.19` | Better Mob Combat - Reimagined `1.1.19`–`1.1.22` | Both / Client | Optional |
 | **Special Mobs (`specialmobs`)** | Any version | Any version | Both | Optional |
+| **Realm RPG: Sea Dwellers (`seadwellers`)** | Tested `2.9.9` | Tested `1.0.2_25.09.2026` Remastered | Both | Optional |
+| **[Let's Do] Vinery (`vinery`)** | Tested `1.4.41` | Tested `1.5.6` | Both | Optional |
+| **Iron's Spells 'n Spellbooks (`irons_spellbooks`)** | Any version (via GeckoLib) | Any version (via GeckoLib) | Both | Optional |
+| **Iron's Arms 'n Artifice (`irons_artifice`)** | Any version | Any version | Both | Optional |
+| **Goety - The Dark Arts (`goety`)** | Tested `2.5.61.1` | Tested `3.2.3` | Both | Optional |
 | **Illager Expansions** | Illager Invasion, Savage & Ravage, It Takes a Pillage, Friends & Foes, Enchant with Mob, Illage & Spillage, Illager Revolution, Dungeons Mobs, Illager Additions | Same (when ported) | Both | Optional |
 | **MCA Addon Suite** | MCA: Conversations, Quests, Crime, Reputation | Same | Both | Optional |
 | **Golems Kill Creepers (`golemskillcreepers`)** | Any version | Any version | Server | Optional |
@@ -82,6 +87,6 @@ MCA: Mob Compatibility adds **no custom keybinds**. Everything uses standard Min
 ## Next steps
 
 - [Companions & Recruitment](COMPANIONS_AND_RECRUITMENT.md) — Deep dive into Guard Villagers, Villager Recruits, Villager Workers, enlistment, orders, and editing.
-- [Wandering Traders & Illagers](VANILLA_NPCS_AND_ILLAGERS.md) — Settling visitors, hostile outlaw mechanics, and modded Illager archetypes.
+- [Wandering Traders & Illagers](VANILLA_NPCS_AND_ILLAGERS.md) — Settling visitors, Sea Dwellers, Iron's Spells wizards, Goety outlaws, hostile outlaw mechanics, and modded Illager archetypes.
 - [Animals, Mounts & Threats](ANIMALS_MOUNTS_AND_THREATS.md) — Livestock tags, pet/mount protections, and creeper awareness.
 - [Commands](COMMANDS.md) & [Configuration](CONFIGURATION.md) — Full player and operator command reference and config guide.

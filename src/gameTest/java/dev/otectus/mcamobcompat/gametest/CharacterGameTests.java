@@ -530,6 +530,7 @@ public final class CharacterGameTests {
         Pillager pillager = EntityType.PILLAGER.create(h.getLevel());
         h.assertTrue(pillager != null, "Could not create a Pillager");
         pillager.moveTo(h.absoluteVec(new Vec3(5.5D, 1.0D, 5.5D)));
+        pillager.setPersistenceRequired();
         pillager.setItemSlot(EquipmentSlot.HEAD, Raid.getLeaderBannerInstance());
         h.assertTrue(h.getLevel().addFreshEntity(pillager), "Could not spawn the Pillager captain");
         Villager person = GuardProxy.createImmediate(h.getLevel(), pillager);
@@ -552,6 +553,63 @@ public final class CharacterGameTests {
             if (!person.isRemoved()) {
                 person.discard();
             }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "guards_rebuild", timeoutTicks = 80)
+    public static void guardsRebuildSkipsEnlistedPersons(GameTestHelper h) {
+        floor(h);
+        Villager villager = ProxyGameTests.mcaVillager(h, new BlockPos(5, 1, 5));
+        UUID identityId = villager.getUUID();
+        Mob actor = enlist(h, villager, player(h, "RebuildSkip"), "Sentinel");
+        try {
+            GuardIdentityData data = GuardIdentityStore.get(h.getLevel().getServer());
+            GuardIdentityData.Entry before = data.find(actor.getUUID());
+            h.assertTrue(before != null && before.origin() == CharacterOrigin.ENLISTED_PERSON,
+                    "Expected ENLISTED_PERSON record before guards rebuild");
+
+            h.getLevel().getServer().getCommands().performPrefixedCommand(
+                    h.getLevel().getServer().createCommandSourceStack(), "mcamobcompat guards rebuild");
+
+            Villager afterProxy = GuardProxy.proxyOf(actor);
+            h.assertTrue(villager.isAlive() && !villager.isRemoved(),
+                    "guards rebuild discarded an enlisted person");
+            h.assertTrue(afterProxy == villager && identityId.equals(afterProxy.getUUID()),
+                    "guards rebuild replaced the enlisted person's original MCA villager UUID");
+        } finally {
+            actor.discard();
+            if (!villager.isRemoved()) {
+                villager.discard();
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 80)
+    public static void anExternallyDiscardedEnlistedGuardSalvagesItsPossessions(GameTestHelper h) {
+        floor(h);
+        Villager villager = ProxyGameTests.mcaVillager(h, new BlockPos(5, 1, 5));
+        Mob actor = enlist(h, villager, player(h, "Salvage"), "Keepsake");
+        actor.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+        actor.discard();
+        try {
+            h.assertTrue(villager.isAlive() && !villager.isInvisible() && !GuardProxy.isProxy(villager),
+                    "External discard failed to restore the enlisted person");
+            boolean hasSword = false;
+            boolean hasHelmet = false;
+            for (int i = 0; i < villager.getInventory().getContainerSize(); i++) {
+                ItemStack stack = villager.getInventory().getItem(i);
+                if (stack.is(Items.IRON_SWORD)) {
+                    hasSword = true;
+                } else if (stack.is(Items.GOLDEN_HELMET)) {
+                    hasHelmet = true;
+                }
+            }
+            h.assertTrue(hasSword && hasHelmet,
+                    "External discard did not salvage the enlisted guard's weapon and helmet onto the civilian person");
+        } finally {
+            villager.discard();
         }
         h.succeed();
     }

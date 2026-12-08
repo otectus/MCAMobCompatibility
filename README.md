@@ -142,6 +142,9 @@ including none of them. Pillagers, Witches and Wandering Traders need only MCA.
 | Villager Workers | `workers` | Workers as MCA people, defended as villagers; MCA's Move sends a worker back to work; a merchant's stall for its customers (0.3.1); enlistment through a noble's hire |
 | Realm RPG: Sea Dwellers | `seadwellers` | Eligible Mermorph villagers/traders as persistent `RESIDENT` MCA people (0.3.5), 1-for-1 barter preserved on Trade/crouch-click, underwater Follow/Stay, Seashell continuity, Heart of the Sea MCA villager protection, and optional aquatic MCA appearance (`useAquaticMcaAppearance`) |
 | [Let's Do] Vinery | `vinery` | Wandering Winemaker (`vinery:wandering_winemaker`) as a visiting MCA character (`VISITOR`, 0.3.5) with vintner outfits, MCA social screen + **Trade** / crouch-click for live Vinery wine offers, native departure archiving, and **Ask to stay** settlement that unleashes caravan mules (`vinery:mule`) cleanly (`[wandering_traders] includeVinery`, `[modules] vinery`) |
+| Iron's Spells 'n Spellbooks | `irons_spellbooks` | Hostile humanoids (`archevoker`, `cultist`, `magehunter_vindicator`, `[illagers] ironsSpellbooks`) and neutral merchant wizards (`priest`, `apothecarist`, `pyromancer`, `cryomancer`, `[irons_spellbooks] wizardMerchants` / `appearance`) as persistent MCA characters, with client-only `EntityRenderHook` (`minecraft.entity_render`) swapping GeckoLib casters onto MCA views |
+| Iron's Arms 'n Artifice | `irons_artifice` | `illificer` and `gunslinger` (`[illagers] ironsArtifice`) as hostile MCA outlaws across direct, raid, patrol, and In Control! replacement spawns while keeping firearm poses and reload state |
+| Goety - The Dark Arts | `goety` | 9 curated Goety outlaws (`crusher`, `piker`, `storm_caster`, `cryologer`, `preacher`, `sorcerer`, `envioker`, `inquillager`, `conquillager`, `[illagers] goety`) preserving native abilities/smashes/ally filtering alongside client cosmetic weapon/pose projection, Storm Crusher scaling, lightning/shock proxy guards, and illager voice mapping |
 | SWEM | `swem` | `swem:swem_horse` as horse + mount, ownership recognised, refuses villager riders |
 | Genetic Animals | `eanimod` | `enhanced_cow`, `enhanced_pig`, … classified as livestock |
 | DragN's Livestock Overhaul | `dragnlivestock` | O-Animals classified as livestock, equines as mounts |
@@ -184,7 +187,7 @@ Operators:
 - **`characters transitions`** — every open transition and every character's last one.
 - **`characters settle-visitor <target>`** — settles a Wandering Trader as `character settle` does,
   without the hearts and village-room checks. Run it as a player within eight blocks of the trader.
-- **`characters repair <target> [relink|clear-stale-link|restore-civilian|settle]`** — the
+- **`characters repair <target> [relink|clear-stale-link|restore-civilian|settle|settle-transport]`** — the
   non-destructive repairs recovery deliberately leaves to an operator. Without an action it shows
   what it would do.
 
@@ -253,7 +256,7 @@ mirror Townstead's appearance layers, life-stage scale and armour livery onto MC
 anything; each only falls back to the mod's own renderer. Its `[voices]` section (0.3.2) lets actors drawn as
 their MCA persons speak with MCA's gendered, pitched villager voices, honouring MCA's own voice settings:
 `mcaVoices` (default: on) switches them all, and `guardVillagers`, `recruits`, `workers`, `wanderingTraders`,
-`pillagers`, `witches`, `illagers` and `seaDwellers` (each default: on) one kind at a time.
+`guardVillagers`, `recruits`, `workers`, `wanderingTraders`, `pillagers`, `witches`, `illagers`, `ironsWizards` and `seaDwellers` (each default: on) one kind at a time.
 
 **Guard Villagers options:**
 - **`guard_villagers.blockGuardConversion`** (boolean, default: on) — While on, crouch-right-clicking an MCA villager *while holding a sword or crossbow* blocks Guard Villagers' own conversion; with `recruitMcaVillagersAsGuards` also on (the default) that gesture recruits the villager instead, as `guardRecruitmentMode` says, rather than doing nothing. Either way it stops the irreversible conversion that would otherwise destroy a villager's family tree, marriage, children, genetics, personality and inventory.
@@ -309,9 +312,13 @@ defend an MCA villager.
 - **`illagers.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw an Illager with a person: as its person in the outfit of its kind, in the Illager's own pose, or with its own model.
 - **`illagers.archetypeOutfits`** (boolean, default: on, 0.3.4) — Dress each Illager's person for its kind, so a raid reads at a glance: the Pillager's coat for crossbowmen and archers, a black jerkin for axe and blade brutes (Vindicator), helm and plate for shield-bearers and knights, a gold-trimmed robe for summoners (Evoker), a blue hood for illusionists, and robes or work clothes for necromancers, alchemists, fire and ice casters, archivists and sappers. Known modded Illagers are listed; any other is judged by its name, its spells, its armour and what it holds, and a datapack can name the kind (see [DATAPACK.md](DATAPACK.md#behaviour-tags)). Chosen once per person; a person still in a Pillager coat this mod gave it is re-dressed once. Off: a new Illager's person wears a Pillager coat, as before 0.3.4, and one already dressed for its kind keeps its outfit.
 - **`illagers.vindicators`**, **`evokers`**, **`illusioners`** (boolean, default: on) — Each vanilla type on its own.
-- **`illagers.illagerInvasion`**, **`savageAndRavage`**, **`itTakesAPillage`**, **`friendsAndFoes`**, **`enchantWithMob`**, **`illageAndSpillage`** (boolean, default: on) — Each dedicated Illager mod on its own: its curated humanoid Illagers, its entries in `mcamobcompat:illager`, and (except Illage and Spillage) any other humanoid Illager of that mod.
+- **`illagers.illagerInvasion`**, **`savageAndRavage`**, **`itTakesAPillage`**, **`friendsAndFoes`**, **`enchantWithMob`**, **`illageAndSpillage`**, **`ironsSpellbooks`**, **`ironsArtifice`**, **`goety`** (boolean, default: on) — Each dedicated Illager/caster mod on its own: its curated humanoid Illagers, its entries in `mcamobcompat:illager`, and (where not curated-only) any other humanoid Illager of that mod.
 - **`illagers.otherModdedIllagers`** (boolean, default: on) — Illager Revolution, Dungeons Mobs, Illager Additions, the datapack tag `mcamobcompat:illager` and automatically detected Illagers from any other mod.
 - **`illagers.autoDetectModdedIllagers`** (boolean, default: on) — Under `otherModdedIllagers`, treat any other humanoid `AbstractIllager` (not in `mcamobcompat:excluded_illagers`) as an Illager. Off: only tagged and curated ones. See [DATAPACK.md](DATAPACK.md#behaviour-tags).
+
+**Iron's Spells 'n Spellbooks wizard options** (`[irons_spellbooks]`, 0.3.6):
+- **`irons_spellbooks.wizardMerchants`** (boolean, default: on) — Give neutral merchant wizards (`priest`, `apothecarist`, `pyromancer`, `cryomancer`) persistent friendly visiting MCA identities with native trades and provocation suspension.
+- **`irons_spellbooks.appearance`** (`MCA` or `NATIVE`, default: `MCA`) — How clients draw bridged Iron's merchant wizards.
 
 **Wandering Trader options** (`[wandering_traders]`, built in):
 - **`wandering_traders.enabled`** (boolean, default: on) — Give Wandering Traders (and [Let's Do] Vinery's Wandering Winemaker when enabled) a persistent MCA person. A plain right-click opens MCA's screen for it, whose Trade button (0.3.5) opens its own trades, as a crouching right-click does; it keeps its offers, travel, llamas/caravan mules, drinking, panic and departure. It is a visitor: no home, job or village, and resident-only MCA actions are refused with an offer to settle. Off: suspended exactly as for Pillagers; the trader trades natively on any click.
@@ -397,6 +404,7 @@ falls back to Icy's Better Horses' owner when that mod is present.
 
 Server-side methods, for a sibling addon that wants to reach the right body or the right person:
 
+- **`PROXY_TAG`**, **`HOSTILE_TAG`**, **`isProxy(Entity)`**, **`isIsolatedProxy(Entity)`** (0.3.6) — null-safe, side-agnostic checks identifying hidden MCA identity proxies (and isolated proxies whose native actors are hostile or provoked).
 - **`isCharacterActor(Entity)`** — true for a guard, recruit, worker, Pillager or Wandering Trader this
   mod gives an MCA person. Wider than `isBridgedGuard`, which stays true for guards only. Works on both
   sides. Being a character says nothing about standing: ask `characterInfo`.
@@ -456,6 +464,9 @@ gradlew runGameTestServer -PmcaOnly                                # Pillagers a
 gradlew runGameTestServer -PwithSwem -PwithIcy -PwithAlex -PwithGolems
 gradlew runGameTestServer -PwithRecruits -PwithWorkers               # Villager Recruits and Workers
 gradlew runGameTestServer -PwithSeaDwellers                        # Realm RPG: Sea Dwellers (0.3.5)
+gradlew runGameTestServer -PwithVinery                             # [Let's Do] Vinery (0.3.5)
+gradlew runGameTestServer -PwithIrons                              # Iron's Spells & Artifice (0.3.6)
+gradlew runGameTestServer -PwithGoety                              # Goety - The Dark Arts (0.3.6)
 gradlew runGameTestServer -PwithCrime -PcrimeJar=<jar> -PwithRecruits # MCA: Crime, beside recruits too
 ```
 

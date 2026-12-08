@@ -91,13 +91,8 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 ## Current focus
 
-0.3.1, vanilla Pillagers and Wandering Traders as MCA characters, and Villager Recruits and Villager
-Workers brought to Guard Villagers' parity (the matrix in `docs/NATIVE_CHARACTER_COMPATIBILITY.md`), is
-implemented, documented and validated on this Forge 1.20.1 build and on the NeoForge 1.21.1 build
-(`../1.21.1 Ports/MCAMobCompatibility_1.21.1`), which are one mod held together by `scripts/parity.py`.
-`mod_version` is still 0.3.0: the version is bumped at release, by decision, never as a side effect. This build is on `main` and the NeoForge build on `neoforge/1.21.1`.
-`docs/VALIDATION.md` records what was run; `docs/NATIVE_CHARACTER_COMPATIBILITY.md` is the design and
-capability record, `docs/PLAYER_GUIDE.md` the player guide.
+**0.3.7** — Client render-view churn & spawn/unload lifecycle memory fixes, Iron's Arms 'n Artifice firearm poses (including Fresh Animations Player Extensions/Compats render-pass compatibility), MCA Apothecarist & wizard merchant voice routing, caravan leash continuity (`CaravanLeashes`), Villager Workers role order screens, and 0.3.5–0.3.6 integrations across Forge 1.20.1 (`main`) and NeoForge 1.21.1 (`../1.21.1 Ports/MCAMobCompatibility_1.21.1`, `neoforge/1.21.1`), kept in step by `scripts/parity.py`.
+Player and operator documentation lives in `docs/README.md`, `docs/COMPATIBILITY.md`, and `docs/PACK_AUTHORS.md`.
 
 ## Roadmap
 
@@ -114,8 +109,9 @@ capability record, `docs/PLAYER_GUIDE.md` the player guide.
       adapter, Crime's restraint and add-on targets per adapter, friendly fire and nameplates as options,
       patrol members as visitors and their despawns as departures, shops, `CharacterInteractEvent` and
       `CharacterIdentityCreatedEvent`; Workers 2.1.0; Recruits available on NeoForge 1.21.1
+- [x] 0.3.2–0.3.7: Complete Illager support & 11 archetypes, MCA Trade button (`mca.trader_constraint`), `mca.proxy_hurt` stray-hit shield, Sea Dwellers & Vinery integrations, In Control! spawn safety, Iron's Spells & Artifice (with CEM pack-safe gun poses & Apothecarist voices), `EntityRenderHook` (`minecraft.entity_render`), Goety outlaws, caravan leash continuity, Workers role order screens & render-view/lifecycle memory hardening
 - [ ] Next: MCA farmer/livestock chores on modded animals
-- [ ] SWEM steering, only if SWEM adopts `docs/UPSTREAM.md`
+- [ ] SWEM steering, only if SWEM adopts upstream steering support
 
 ## Decisions
 
@@ -123,11 +119,9 @@ capability record, `docs/PLAYER_GUIDE.md` the player guide.
   through a real hidden `mca:*_villager` proxy; an imitation screen was built once and rejected.
 - **No access transformers, no optional-mod class names, and Mixin only for optional hooks.** (The
   generated table's "Mixins: no" means no MixinGradle plugin: the hooks are string-targeted and need
-  no refmap, so the build applies no Mixin tooling.) Seven
-  exact classes may hold foreign dotted names: `mca/McaBinding`, `integration/recruits/RecruitsBinding`,
-  `integration/workers/WorkersBinding` and the four hooks in `hook/mixin`. Every hook is string-targeted,
-  `require = 0`, counted at start, and refused safely when it did not land. Guard Villagers and Icy's are
-  reached by their own member names.
+  no refmap, so the build applies no Mixin tooling.) Fourteen
+  exact classes in `NoOptionalModStaticLinkTest.DOTTED_ALLOWLIST` may hold foreign dotted names (the 12 optional hook contracts across 9 Mixin classes in `hook/mixin`, `McaBinding`, `RecruitsBinding`, `WorkersBinding`, `TownsteadRenderBridge`, `AnimationBridge`, and `BetterMobCombatBridge`). Every hook is string-targeted,
+  `require = 0`, counted at start, and refused safely when it did not land (`EntityRenderHook` targets vanilla `EntityRenderDispatcher`). Guard Villagers, Icy's Better Horses, Sea Dwellers, and Goety runtime state are reached by their own member names without holding optional-mod package literals.
 - **The native mod owns the body.** Combat, work, hiring, payment, promotion, screens, hitbox and stats
   stay the native mod's; MCA owns the person. Appearance is drawn, never simulated in the hitbox.
 - **A change of body is a journaled transition**, stamped on both entities; recovery rolls forward and
@@ -162,16 +156,15 @@ capability record, `docs/PLAYER_GUIDE.md` the player guide.
 
 - SWEM horses cannot be ridden by villagers; refused under the default `REFUSE` policy.
 - A player killing a proxy by hand, or `guards rebuild`, gives the guard a new MCA villager and loses
-  the old one's memories, hearts and family-tree node. By design; documented in `DATAPACK.md`. An
-  enlisted person must never be killed that way: send them home with `character release`.
+  the old one's memories, hearts and family-tree node are gone. By design; documented in `DATAPACK.md`. An
+  enlisted person must never be killed that way: send them home with `character release`, and `/mcamobcompat guards rebuild` skips `ENLISTED_PERSON`, open-transition, and civilian guards.
 - Guard Villagers opens its inventory only for a guard with AI (`isEffectiveAi`); a `NoAI` guard answers
   a crouching click with nothing.
 - Guard Villagers' own guards do not attack creepers, because their `MobBlackList` names creepers
   by default; this mod does not edit that list.
 - MCA writes a villager's first memory of a player into the default tag every memory-less villager
   shares, so zero-hearts entries leak between villagers; knowing somebody is therefore judged from
-  non-zero hearts only. MCA's interaction, dialogue and editor requests do not check their sender.
-  Both are in `docs/UPSTREAM.md`.
+  non-zero hearts only. MCA's interaction, dialogue and editor requests do not check their sender (see `docs/COMPATIBILITY.md`).
 - A long-lived `run-gametest/world`, reused by runs with other mod sets, left a vanilla-suite test
   chunk that never became entity-ticking (its traders never ticked), failing three `-PmcaOnly` tests.
   GameTests are reliable on a fresh world; the old one is kept as `run-gametest/world.persisted-20261122`.

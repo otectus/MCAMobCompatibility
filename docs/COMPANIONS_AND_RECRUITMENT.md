@@ -60,13 +60,13 @@ All **12** Villager Recruits entity types receive persistent MCA persons across 
 
 ### Recruits interactions, conversions & promotions
 
-- **Controls:** Plain right-click opens MCA's screen; crouch-right-click opens Recruits' own screen (inventory & orders for the owner; hire screen for an unhired recruit; hiring screen on a noble).
+- **Controls:** Plain right-click opens MCA's screen; crouch-right-click opens Recruits' own screen (inventory & orders for the owner; hire screen for an unhired recruit; hiring screen on a noble; delivery answer screen when a `messenger` is actively delivering to you). For a delivering `messenger` (or hired `governor` on Recruits 1.16+), MCA's screen also shows a **Message** (or **Govern**) button (also reachable via `/mcamobcompat character orders` or `trade`).
 - **Orders (`Move`, `Stay`, `Follow`):** Strictly **owner-only**, matching Recruits' own rules. Two-way synced between Recruits and MCA.
 - **Safe villager conversions:** Automatic recruit profession and noble conversions on MCA villagers are **always refused** (their profession is restored cleanly). When a noble's hire screen selects an MCA villager, `[recruits] villagerConversion` decides:
   - `ENLIST` *(default)*: Hires that exact MCA person through Recruits' normal emerald cost and group ownership.
   - `BLOCK`: Refuses the hire without charging the player.
 - **Promotions keep the person:** Promoting a recruit through Recruits' promotion screen runs a `HOST_REPLACEMENT` transition—the exact same MCA person (name, face, family, hearts, memories) moves seamlessly onto the promoted captain, messenger, or scout.
-- **Patrols & caravans:** Unowned patrol/caravan recruits running Recruits' despawn timer are treated as **visitors** (no village home) until hired. When they despawn naturally, anyone players met is archived while strangers leave no trace.
+- **Patrols & caravans:** Unowned patrol/caravan recruits running Recruits' despawn timer are treated as **visitors** (no village home) until hired. When they despawn naturally, anyone players met is archived while strangers leave no trace. When MCA's `SpawnQueue` converts a newly spawned Recruits caravan villager (if `"patrol"` is in MCA's `allowedSpawnReasons`), `CaravanLeashes` transfers incoming llama/mule/horse leads and reflectively preserves Recruits' `FollowCaravanOwner` goal onto the MCA villager so caravan animals are not left behind.
 
 ### Recruits village defense & law enforcement
 
@@ -85,7 +85,8 @@ All **11** Villager Workers jobs are supported (`farmer`, `lumberjack`, `miner`,
 
 - **Civilians, not soldiers:** Workers are never alerted to defend anyone and never serve as law enforcement. Both Guard Villagers guards and Villager Recruits defend workers just like MCA villagers.
 - **Orders:** Owner-only `Follow`, `Stay`, and `Move`. Sending **Move** returns a worker **back to work**, preserving its work area, storage chest, and home routes.
-- **Merchants & shops:** Plain right-click opens MCA's social screen. For the merchant's **owner**, crouch-right-click opens Workers' management screen; for **customers** (any other player), crouch-right-click or `/mcamobcompat character trade` opens the merchant's shop stall. From 0.3.5, the **Trade** button on MCA's screen opens the stall too.
+- **Merchants & shops:** Plain right-click opens MCA's social screen (with the **Trade** button). For the merchant's **owner** (or anyone hiring an **unhired** merchant), crouch-right-click opens Workers' management/hire screen; for **customers** (any other player on a hired merchant), crouch-right-click or `/mcamobcompat character trade` opens the merchant's shop stall.
+- **Craftsmen (`workers:craftsman`) & Couriers (`workers:courier`):** Plain right-click opens MCA's (or Townstead's) social screen, where MCA's main menu automatically offers **Craft Orders** (when a hired Craftsman has an active Workshop that you have permission to view) or **Routes** (for a hired Courier's owner). You can also run `/mcamobcompat character orders` (or `trade`). **Crouch + right-click** (or `/mcamobcompat character controls`) still opens Workers' hiring screen (when unhired) or Recruits/Workers management screen (for the owner), while teammates with Workshop permission can crouch-right-click a working Craftsman directly for Crafting Orders without bypassing Workers' ownership rules.
 
 ---
 

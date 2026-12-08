@@ -8,10 +8,15 @@ import dev.otectus.mcamobcompat.character.McaEditorBridge;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.RoleDialogue;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
+import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
+import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -54,6 +59,19 @@ public final class ServerLifecycleHandler {
     }
 
     @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        // Release temporary force-loaded Carry On chunks BEFORE worlds save chunks.dat.
+        CharacterTransport.clear(event.getServer());
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            GuardProxyHandler.clearLevel(level);
+        }
+    }
+
+    @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         GuardDamageRelayHandler.clear();
         GuardProxyHandler.clearPending();
@@ -64,6 +82,8 @@ public final class ServerLifecycleHandler {
         CharacterTransitions.clear();
         CharacterTransport.clear(event.getServer());
         RoleDialogue.clear();
+        IllagerAdapter.clear();
+        WanderingTraderAdapter.clear();
         dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.clear();
         dev.otectus.mcamobcompat.threat.ThreatHandler.clear();
         ClassificationCache.invalidate();

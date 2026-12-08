@@ -733,8 +733,9 @@ tasks.register('verifyProductionJar') {
             if (text.contains('$' + '{') || !text.contains(project.version.toString()) || !text.contains('modId="forge"')) {
                 throw new GradleException("${jarFile.name}: META-INF/mods.toml is unexpanded or names the wrong version/loader")
             }
-            ['cattle', 'guard', 'horse', 'humanoid_npc', 'livestock', 'mca_villagers', 'mount', 'npc_threats',
-             'pet', 'pig', 'player_only_mounts', 'poultry', 'sheep'].each {
+            ['cattle', 'excluded_illagers', 'guard', 'horse', 'humanoid_npc', 'illager', 'livestock',
+             'mca_villagers', 'mount', 'npc_threats', 'pet', 'pig', 'player_only_mounts', 'poultry',
+             'sheep'].each {
                 if (zip.getEntry("data/mcamobcompat/tags/entity_types/${it}.json") == null) {
                     throw new GradleException("${jarFile.name} is missing the entity tag ${it}")
                 }

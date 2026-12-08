@@ -72,7 +72,8 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 | `wanderingTraders` | boolean | `true` | Use MCA voices for Wandering Traders. |
 | `pillagers` | boolean | `true` | Use MCA voices for Pillagers. |
 | `witches` | boolean | `true` | Use MCA voices for Witches (including Special Mobs Witches). |
-| `illagers` | boolean | `true` | Use MCA voices for Vindicators, Evokers, Illusioners, and modded Illagers. |
+| `illagers` | boolean | `true` | Use MCA voices for Vindicators, Evokers, Illusioners, Goety outlaws, and modded Illagers. |
+| `ironsWizards` | boolean | `true` | Use MCA voices for Iron's Spells 'n Spellbooks neutral merchant wizards (`priest`, `apothecarist`, `pyromancer`, `cryomancer`). |
 | `seaDwellers` | boolean | `true` | Use MCA voices for Sea Dwellers Mermorphs while `[sea_dwellers] useAquaticMcaAppearance = true` (native sounds remain active with default appearance). |
 
 ---
@@ -150,6 +151,9 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 | `friendsAndFoes` | boolean | `true` | Bridges Illagers from Friends & Foes (`friendsandfoes`). |
 | `enchantWithMob` | boolean | `true` | Bridges Enchanters from Enchant with Mob (`enchantwithmob`). |
 | `illageAndSpillage` | boolean | `true` | Bridges curated humanoid Illagers from Illage and Spillage (`illageandspillage`). |
+| `ironsSpellbooks` | boolean | `true` | Bridges hostile humanoids from Iron's Spells 'n Spellbooks (`archevoker`, `cultist`, `magehunter_vindicator`). |
+| `ironsArtifice` | boolean | `true` | Bridges hostile Illagers from Iron's Arms 'n Artifice (`illificer`, `gunslinger`). |
+| `goety` | boolean | `true` | Bridges curated humanoid Illagers from Goety - The Dark Arts (`crusher`, `piker`, `storm_caster`, `cryologer`, `preacher`, `sorcerer`, `envioker`, `inquillager`, `conquillager`). |
 | `otherModdedIllagers` | boolean | `true` | Bridges Illager Revolution, Dungeons Mobs, Illager Additions, `#mcamobcompat:illager`, and auto-detected humanoid Illagers. |
 | `autoDetectModdedIllagers` | boolean | `true` | Under `otherModdedIllagers`, auto-bridges unknown humanoid `AbstractIllager` subclasses (`width <= 1.2`, `1.5 <= height <= 2.6`) not in `#mcamobcompat:excluded_illagers`. |
 
@@ -181,6 +185,15 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 | `useAquaticMcaAppearance` | boolean | `false` | Default `false` keeps Sea Dwellers' own model, textures, and animations. Setting `true` renders eligible Mermorphs as custom water-themed MCA villagers (original gill/scale/fin/glow art and role outfits). Server-authoritative world setting synced to clients within ~1s on reload without respawning traders or altering identities, hearts, or trade behavior. |
 | `blockVillagerConversion` | boolean | `true` | Blocks `#seadwellers:mermorph_turn_items` (Heart of the Sea) from discarding adult MCA villagers and bridged Wandering Traders underwater. |
 | `showNameTag` | boolean | `false` | Shows a persistent nameplate above bridged Mermorphs. |
+
+### `[irons_spellbooks]`
+
+*(Added in `0.3.6`. Controls neutral/merchant wizards from Iron's Spells 'n Spellbooks `irons_spellbooks`.)*
+
+| Key | Type / Values | Default | Effect |
+|---|---|---|---|
+| `wizardMerchants` | boolean | `true` | Gives Iron's Spells 'n Spellbooks neutral merchant wizards (`priest`, `apothecarist`, `pyromancer`, `cryomancer`) persistent friendly MCA identities while keeping native trades and provocation behavior. |
+| `appearance` | `MCA`, `NATIVE` | `MCA` | Client display policy for bridged Iron's merchant wizards (`MCA` via `EntityRenderHook` or native GeckoLib model). |
 
 ### `[characters]`
 

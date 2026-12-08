@@ -3,6 +3,7 @@ package dev.otectus.mcamobcompat.character;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxySync;
+import dev.otectus.mcamobcompat.mca.VillagerDataIds;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
@@ -28,9 +29,6 @@ public final class CharacterSync {
 
     /** How often the fallback fingerprint is taken: every ten seconds of a pair's heartbeat. */
     private static final int OBSERVE_INTERVAL = 200;
-
-    /** The data ids every entity shares; a person's appearance lives above them. */
-    private static final int FIRST_SUBCLASS_ID = 16;
 
     private static final Map<UUID, Integer> FINGERPRINTS = new ConcurrentHashMap<>();
 
@@ -74,7 +72,7 @@ public final class CharacterSync {
         int hash = 1;
         for (SynchedEntityData.DataValue<?> value : values) {
             Object raw = value.value();
-            if (value.id() >= FIRST_SUBCLASS_ID
+            if (VillagerDataIds.isAppearanceDataId(value.id())
                     && (raw instanceof String || raw instanceof Float || raw instanceof Integer)) {
                 hash = 31 * hash + value.id();
                 hash = 31 * hash + raw.hashCode();

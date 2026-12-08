@@ -486,11 +486,20 @@ public final class GuardProxy {
      */
     static void applyVillagerData(Villager proxy, Mob guard, boolean keepClothes) {
         NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(guard);
-        GuardIdentityData.Entry entry = guard.getServer() == null ? null
-                : GuardIdentityStore.get(guard.getServer()).find(guard.getUUID());
+        GuardIdentityData data = guard.getServer() == null ? null : GuardIdentityStore.get(guard.getServer());
+        if (data != null && data.isReadOnly()) {
+            return;
+        }
+        GuardIdentityData.Entry entry = data == null ? null : data.find(guard.getUUID());
         CharacterOrigin origin = entry == null ? CharacterOrigin.ADOPTED_ACTOR : entry.origin();
-        ResourceLocation wanted = adapter == null ? GUARD_PROFESSION
-                : adapter.identityProfession(guard, origin, entry == null ? "" : entry.civilianProfession());
+        ResourceLocation wanted;
+        if (adapter != null) {
+            wanted = adapter.identityProfession(guard, origin, entry == null ? "" : entry.civilianProfession());
+        } else if (entry == null || entry.adapter().isEmpty() || GuardVillagersAdapter.INSTANCE.id().toString().equals(entry.adapter())) {
+            wanted = GUARD_PROFESSION;
+        } else {
+            wanted = null;
+        }
         if (wanted == null) {
             return;
         }
@@ -514,11 +523,11 @@ public final class GuardProxy {
             }
         }
         if (!updated.equals(current)) {
-            VillagerData data = updated;
+            VillagerData nextData = updated;
             if (keepClothes) {
-                McaBinding.keepingClothes(proxy, () -> proxy.setVillagerData(data));
+                McaBinding.keepingClothes(proxy, () -> proxy.setVillagerData(nextData));
             } else {
-                proxy.setVillagerData(data);
+                proxy.setVillagerData(nextData);
             }
         }
     }
@@ -526,11 +535,17 @@ public final class GuardProxy {
     /** The profession the identity should carry right now, or null to leave it as it is. */
     static ResourceLocation wantedProfession(Mob actor) {
         NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(actor);
-        GuardIdentityData.Entry entry = actor.getServer() == null ? null
-                : GuardIdentityStore.get(actor.getServer()).find(actor.getUUID());
+        GuardIdentityData data = actor.getServer() == null ? null : GuardIdentityStore.get(actor.getServer());
+        if (data != null && data.isReadOnly()) {
+            return null;
+        }
+        GuardIdentityData.Entry entry = data == null ? null : data.find(actor.getUUID());
         CharacterOrigin origin = entry == null ? CharacterOrigin.ADOPTED_ACTOR : entry.origin();
-        return adapter == null ? GUARD_PROFESSION
-                : adapter.identityProfession(actor, origin, entry == null ? "" : entry.civilianProfession());
+        if (adapter != null) {
+            return adapter.identityProfession(actor, origin, entry == null ? "" : entry.civilianProfession());
+        }
+        return entry == null || entry.adapter().isEmpty() || GuardVillagersAdapter.INSTANCE.id().toString().equals(entry.adapter())
+                ? GUARD_PROFESSION : null;
     }
 
     /**
@@ -538,6 +553,16 @@ public final class GuardProxy {
      * or momentum, and narrow. Idempotent and cheap; re-asserted every tick on both sides.
      */
     public static void hide(Villager proxy) {
+        Mob guard = proxy.level().isClientSide ? ProxyPairs.clientGuardOf(proxy)
+                : (proxy.isAlive() ? guardOf(proxy) : null);
+        hide(proxy, guard);
+    }
+
+    /**
+     * Fast overload when the caller already resolved {@code guard}, avoiding redundant link/store
+     * lookups and {@code SynchedEntityData} air-supply dirtying every tick.
+     */
+    public static void hide(Villager proxy, Mob guard) {
         proxy.setNoAi(true);
         if (proxy.canPickUpLoot() && !proxy.level().isClientSide) {
             proxy.setCanPickUpLoot(false);
@@ -552,13 +577,10 @@ public final class GuardProxy {
         if (!proxy.getDeltaMovement().equals(Vec3.ZERO)) {
             proxy.setDeltaMovement(Vec3.ZERO);
         }
-        // An underwater character's hidden identity ticks in water even with NoAI; keep its air full so it
-        // never emits drowning bubbles or drown ticks.
-        if (proxy.getAirSupply() < proxy.getMaxAirSupply()) {
+        // Fallback hysteresis only; LivingBreatheEvent prevents air loss without dirtying SynchedEntityData every tick.
+        if (proxy.getAirSupply() < proxy.getMaxAirSupply() - 20) {
             proxy.setAirSupply(proxy.getMaxAirSupply());
         }
-        Mob guard = proxy.level().isClientSide ? ProxyPairs.clientGuardOf(proxy)
-                : (proxy.isAlive() ? guardOf(proxy) : null);
         float maxWidth = guard == null ? PROXY_WIDTH : Math.min(PROXY_WIDTH, Math.max(0.05F, guard.getBbWidth() * 0.5F));
         float maxHeight = guard == null ? Float.MAX_VALUE : Math.max(0.2F, guard.getBbHeight() * 0.85F);
         if (proxy.getBbWidth() > maxWidth + 1.0E-3F || proxy.getBbHeight() > maxHeight + 1.0E-3F) {

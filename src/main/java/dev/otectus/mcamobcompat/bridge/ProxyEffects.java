@@ -32,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * guard itself lands on the guard natively and is left alone. Custody itself stays on the proxy --
  * cells, transport and sentences are MCA: Crime's, and it reads them from the villager it arrested.
  */
-final class ProxyEffects {
+public final class ProxyEffects {
 
     /**
      * The MCA: Crime effects worth mirroring, by registry id: exactly the effects MCA: Crime registers
@@ -52,11 +52,44 @@ final class ProxyEffects {
     /** Guards currently held in place by a restrained proxy, so follow/patrol are only cleared once. */
     private static final Set<UUID> HELD = ConcurrentHashMap.newKeySet();
 
+    private static volatile Boolean anyRegistered;
+
     private ProxyEffects() {
+    }
+
+    /** Whether {@code effect} is an MCA: Crime law effect meant to be mirrored onto this non-isolated proxy. */
+    public static boolean isMirroredEffect(MobEffectInstance effect, Villager proxy) {
+        if (effect == null || proxy == null || proxy.isInvulnerable()) {
+            return false;
+        }
+        ResourceLocation id = BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect());
+        return id != null && MIRRORED.contains(id);
+    }
+
+    private static boolean hasRegisteredEffects() {
+        Boolean cached = anyRegistered;
+        if (cached != null) {
+            return cached;
+        }
+        boolean found = false;
+        for (ResourceLocation id : MIRRORED) {
+            if (BuiltInRegistries.MOB_EFFECT.containsKey(id)) {
+                found = true;
+                break;
+            }
+        }
+        anyRegistered = found;
+        return found;
     }
 
     /** One tick of the pair: hold a restrained actor every tick, mirror the effects on the slow tick. */
     static void tick(Mob guard, Villager proxy, boolean slow) {
+        if (!hasRegisteredEffects()) {
+            if (!HELD.isEmpty() || slow) {
+                hold(guard, false, slow);
+            }
+            return;
+        }
         MobEffect restrained = BuiltInRegistries.MOB_EFFECT.get(RESTRAINED);
         boolean held = restrained != null && proxy.hasEffect(restrained);
         hold(guard, held, slow);
@@ -118,6 +151,7 @@ final class ProxyEffects {
     static void clear() {
         APPLIED.clear();
         HELD.clear();
+        anyRegistered = null;
     }
 
     /**
@@ -127,6 +161,8 @@ final class ProxyEffects {
      * debug level only.
      */
     static void logResolution() {
+        anyRegistered = null;
+        hasRegisteredEffects();
         List<ResourceLocation> resolved = new ArrayList<>();
         List<ResourceLocation> missing = new ArrayList<>();
         for (ResourceLocation id : MIRRORED) {

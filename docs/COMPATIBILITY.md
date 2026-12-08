@@ -36,9 +36,10 @@ When multiple mods touch the same entity hierarchy (for instance, Villager Worke
 3. **Realm RPG: Sea Dwellers** (`mcamobcompat:sea_dwellers`, Forge 1.20.1 `2.9.9` & NeoForge 1.21.1 `1.0.2_25.09.2026` Remastered)
 4. **Pillagers** (`mcamobcompat:pillagers`, built in)
 5. **Witches** (`mcamobcompat:witches`, built in — includes Special Mobs Witches)
-6. **Wandering Traders** (`mcamobcompat:wandering_traders`, built in)
-7. **Vanilla & Modded Illagers** (`mcamobcompat:vindicators`, `evokers`, `illusioners`, 6 dedicated mod adapters, and `other_illagers`, built in)
-8. **Guard Villagers** (`mcamobcompat:guardvillagers`, `#mcamobcompat:guard`)
+6. **Wandering Traders** (`mcamobcompat:wandering_traders`, built in — includes `[Let's Do] Vinery` Winemakers)
+7. **Iron's Spells Merchant Wizards** (`mcamobcompat:irons_wizards`, `irons_spellbooks`: `priest`, `apothecarist`, `pyromancer`, `cryomancer`)
+8. **Vanilla & Modded Illagers** (`mcamobcompat:vindicators`, `evokers`, `illusioners`, 6 classic Illager mod adapters, `irons_spellbooks`, `irons_artifice`, `goety`, and `other_illagers`, built in)
+9. **Guard Villagers** (`mcamobcompat:guardvillagers`, `#mcamobcompat:guard`)
 
 Because built-in vanilla and Illager adapters claim their types ahead of `#mcamobcompat:guard`, tagging a Pillager or Wandering Trader as a guard in a datapack never turns it into a Guard Villagers guard, and disabling a built-in module reverts those mobs cleanly to vanilla behavior.
 
@@ -74,12 +75,15 @@ Bridges combat weapon stances, multi-hit combos, dual-wielding, and bow/crossbow
 | **Golems Kill Creepers (`golemskillcreepers`)** | Safe coexistence | Gamerules are never modified and can be viewed with `/mcamobcompat threats inspect`. |
 | **Realm RPG: Sea Dwellers (`seadwellers`)** | Supported on 1.20.1 (`2.9.9`) & 1.21.1 (`1.0.2_25.09.2026` Remastered) | Bridges eligible Mermorph villagers/traders (`11` types on 1.20.1; variants `1..12` on `seadwellers:mermorph` on 1.21.1), preserves 1-for-1 barter via MCA **Trade** / crouch-click / `character trade`, underwater Follow/Stay, Seashell continuity, Heart of the Sea MCA villager protection, and optional `[sea_dwellers] useAquaticMcaAppearance` (default `false`). Excludes `random_mermorph`, `ocean_dragon` (quests untouched), wildlife, and enemies. |
 | **[Let's Do] Vinery (`vinery`)** | Supported on 1.20.1 (`1.4.41`) & 1.21.1 (`1.5.6`) | Optional runtime dependency (requires Architectury API `[9.0.8,)` on 1.20.1 or `[13.0.8,)` on 1.21.1). Bridges `vinery:wandering_winemaker` via `WanderingTraderAdapter` (`[modules] vinery`, `[wandering_traders] includeVinery`), preserves live Vinery offers, departure timer, and leashed `vinery:mule` companions (unleashed cleanly on settlement without dropping leads), and keeps `vinery:mule` unbridged. |
+| **Iron's Spells 'n Spellbooks (`irons_spellbooks`)** | Supported on 1.20.1 & 1.21.1 | Hostile humanoids (`archevoker`, `cultist`, `magehunter_vindicator`) bridged via `IllagerAdapter`; neutral merchant wizards (`priest`, `apothecarist`, `pyromancer`, `cryomancer`) bridged via `IronsWizardAdapter` (`[irons_spellbooks]`). GeckoLib casters render as MCA via client-only `EntityRenderHook` (`minecraft.entity_render`). |
+| **Iron's Arms 'n Artifice (`irons_artifice`)** | Supported on 1.20.1 & 1.21.1 | Bridges `illificer` and `gunslinger` (`[illagers] ironsArtifice`), preserving native musket/flintlock reloading, poses, and raid/patrol/In Control! replacement spawns. |
+| **Goety - The Dark Arts (`goety`)** | Supported on 1.20.1 (`2.5.61.1`) & 1.21.1 (`3.2.3`) | Bridges 9 curated humanoid Illagers via `IllagerAdapter.GOETY` (`[illagers] goety`) while preserving native AI/smash/spell timing, projecting cosmetic weapons & combat poses (`GoetyActorState`), protecting proxies from lightning witch-conversion and post-refusal `goety:direct_shock` chain hits, and excluding bosses, beasts, cultists, and owned servants. |
 
 ---
 
 ## Optional Mixin hooks & graceful degradation
 
-To protect MCA villagers where upstream mods lack forge/neoforge events, MCA: Mob Compatibility uses **10 optional, string-targeted `@Pseudo` Mixin hooks** (`require = 0`, no refmap). Run `/mcamobcompat characters adapters` to inspect live armed status:
+To protect MCA villagers where upstream mods lack forge/neoforge events, MCA: Mob Compatibility uses **12 optional hook contracts across 9 Mixin classes** (8 MCA/Recruits/animation `@Pseudo` Mixin hooks plus client-only `EntityRenderHook` on `EntityRenderDispatcher`, all `require = 0`, no refmap). Run `/mcamobcompat characters adapters` to inspect live armed status:
 
 | Hook ID | Target | What fails gracefully if unarmed |
 |---|---|---|
@@ -94,12 +98,13 @@ To protect MCA villagers where upstream mods lack forge/neoforge events, MCA: Mo
 | `recruits.create_recruit` | Recruits `VillagerEvents` | MCA villagers lose protection from Recruits profession conversion (warned in log). |
 | `recruits.create_noble` | Recruits `VillagerEvents` | MCA villagers lose protection from becoming Recruits nobles (warned in log). |
 | `recruits.hire_from_villager` | Recruits `VillagerEvents` | Noble-hire enlistment of MCA villagers is disabled and unprotected (error in log). |
+| `minecraft.entity_render` (0.3.6) | Vanilla `EntityRenderDispatcher#render` *(client only)* | Bridged mobs rendered outside `LivingEntityRenderer` (e.g., GeckoLib Iron's Spells casters) keep their native model instead of swapping in their MCA view. |
 
 ---
 
 ## 1.20.1 Forge vs. 1.21.1 NeoForge port differences
 
-Both editions share the same version (`0.3.5`), feature set, config schema, commands, save schema (`5`), network protocol (`3`), and public API, differing only where Minecraft `1.21.1` or NeoForge requires it:
+Both editions share the same version (`0.3.7`), feature set, config schema, commands, save schema (`5`), network protocol (`3`), and public API, differing only where Minecraft `1.21.1` or NeoForge requires it:
 
 | Area | Forge 1.20.1 | NeoForge 1.21.1 |
 |---|---|---|
@@ -112,6 +117,7 @@ Both editions share the same version (`0.3.5`), feature set, config schema, comm
 | **Alex's Mobs** | Official `1.22.9` | Raguto's unofficial port (`1.22.17`) and Alex's Mobs Continued (`2.2.2`) |
 | **Better Mob Combat** | Better Mob Combat (`1.3.0` + Mob Player Animator `1.3.3`) and Reimagined (`1.1.17`–`1.1.19`) | Better Mob Combat - Reimagined (`1.1.19`–`1.1.22`) |
 | **Realm RPG: Sea Dwellers** | `2.9.9` (`11` Mermorph entity types + `seashell_of_*` replacement continuity) | `1.0.2_25.09.2026` Remastered (`seadwellers:mermorph` variants `1..12` via `DATA_variant`, `DATA_barter`, `seashell_of_random`, `ocean_dragon` untouched) |
+| **Goety - The Dark Arts** | `2.5.61.1` (`2.5.x` reflective state handles) | `3.2.3` (`3.x` reflective state handles, zero static Goety links) |
 | **Townstead scaling** | Life-stage scale + mirrored expressed genes | Life-stage scale + `Attributes.SCALE` base value copy |
 | **Datapack tag path** | `data/mcamobcompat/tags/entity_types/` (`pack_format` `15`) | `data/mcamobcompat/tags/entity_type/` (`pack_format` `48`) |
 | **Networking channel** | Forge `SimpleChannel` (`mcamobcompat:proxy_pair`, protocol `3`) | NeoForge `CustomPacketPayload` (`mcamobcompat:proxy_pair` + `mcamobcompat:proxy_policy`, registrar `"3"`) |

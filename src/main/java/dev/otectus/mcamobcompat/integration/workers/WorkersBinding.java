@@ -1,8 +1,10 @@
 package dev.otectus.mcamobcompat.integration.workers;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
+import dev.otectus.mcamobcompat.integration.recruits.RecruitsBinding;
 import dev.otectus.mcamobcompat.util.Faults;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -26,9 +28,11 @@ public final class WorkersBinding {
 
     private static volatile boolean resolved;
     private static volatile Class<?> workerClass;
+    private static volatile Class<?> workAreaClass;
     private static volatile Method isWorking;
     private static volatile Method currentWorkArea;
     private static volatile Method setBeingWorkedOn;
+    private static volatile Method canPlayerSee;
     private static volatile Method releaseHomeArea;
 
     private static final Map<String, String> FAILURES = new ConcurrentHashMap<>();
@@ -63,13 +67,25 @@ public final class WorkersBinding {
         if (currentWorkArea == null) {
             warnMissing("getCurrentWorkArea", new NoSuchMethodException("getCurrentWorkArea/0"));
         } else {
-            // Bound once, off the accessor's own return type, so the release is known to be possible before
-            // a civilian return starts rather than discovered on the work area half-way through it.
+            // Bound once, off the accessor's own return type, so the release and player-access check are known
+            // before any interaction or civilian return starts rather than discovered half-way through.
+            Class<?> workAreaType = currentWorkArea.getReturnType();
+            workAreaClass = workAreaType;
             try {
-                Method method = currentWorkArea.getReturnType().getMethod("setBeingWorkedOn", boolean.class);
+                Method method = workAreaType.getMethod("setBeingWorkedOn", boolean.class);
                 setBeingWorkedOn = method.getReturnType() == void.class ? method : null;
             } catch (ReflectiveOperationException | LinkageError t) {
                 warnMissing("setBeingWorkedOn", t);
+            }
+            try {
+                Method method = workAreaType.getMethod("canPlayerSee", Player.class);
+                if (method.getReturnType() == boolean.class) {
+                    canPlayerSee = method;
+                } else {
+                    warnMissing("canPlayerSee", new NoSuchMethodException("canPlayerSee does not return boolean"));
+                }
+            } catch (ReflectiveOperationException | LinkageError t) {
+                warnMissing("canPlayerSee", t);
             }
         }
     }
@@ -78,9 +94,11 @@ public final class WorkersBinding {
     static synchronized void resetForProbe() {
         resolved = false;
         workerClass = null;
+        workAreaClass = null;
         isWorking = null;
         currentWorkArea = null;
         setBeingWorkedOn = null;
+        canPlayerSee = null;
         releaseHomeArea = null;
         FAILURES.clear();
     }
@@ -120,6 +138,60 @@ public final class WorkersBinding {
             retire("isWorking", t);
             return false;
         }
+    }
+
+    /** Whether this worker currently holds a live, non-removed work area entity. */
+    public static boolean hasActiveWorkArea(Entity worker) {
+        Method areaAccessor = currentWorkArea;
+        if (areaAccessor == null || !isWorker(worker)) {
+            return false;
+        }
+        try {
+            Object area = areaAccessor.invoke(worker);
+            return area instanceof Entity areaEntity && !areaEntity.isRemoved();
+        } catch (Throwable t) {
+            currentWorkArea = null;
+            retire("getCurrentWorkArea", t);
+            return false;
+        }
+    }
+
+    /**
+     * Whether {@code player} is allowed to view and edit this worker's current work area through Workers' own
+     * {@code canPlayerSee} check (owner, permitted team member, or creative operator). False when no work area
+     * is assigned or removed.
+     */
+    public static boolean canPlayerAccessWorkArea(Entity worker, Player player) {
+        if (player == null || !isWorker(worker)) {
+            return false;
+        }
+        Method areaAccessor = currentWorkArea;
+        if (areaAccessor == null) {
+            return false;
+        }
+        Object area;
+        try {
+            area = areaAccessor.invoke(worker);
+        } catch (Throwable t) {
+            currentWorkArea = null;
+            retire("getCurrentWorkArea", t);
+            return false;
+        }
+        if (!(area instanceof Entity areaEntity) || areaEntity.isRemoved()) {
+            return false;
+        }
+        Method access = canPlayerSee;
+        Class<?> areaType = workAreaClass;
+        if (access != null && (areaType == null || areaType.isInstance(area))) {
+            try {
+                return Boolean.TRUE.equals(access.invoke(area, player));
+            } catch (Throwable t) {
+                canPlayerSee = null;
+                retire("canPlayerSee", t);
+                return false;
+            }
+        }
+        return RecruitsBinding.owner(worker).map(player.getUUID()::equals).orElse(false);
     }
 
     /** Whether a worker's work area and home can both be released, which a civilian return needs. */
@@ -204,6 +276,7 @@ public final class WorkersBinding {
         lines.add("AbstractWorkerEntity: " + (workerClass != null ? "ok" : "missing"));
         lines.add("isWorking: " + (isWorking != null ? "ok" : "missing"));
         lines.add("work and home area release: " + (canReleaseAssignments() ? "ok" : "missing"));
+        lines.add("work area access (canPlayerSee): " + (canPlayerSee != null ? "ok" : "missing"));
         return lines;
     }
 

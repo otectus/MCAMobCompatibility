@@ -34,16 +34,10 @@ description='''${mod_description}'''
 # its own dependency on it. A redundant mandatory=true edge here would refuse to load on any future
 # MCA that stops needing Architectury -- which MCA 7.7 already does.
 
-# Every entry below is OPTIONAL, and every version range is deliberately "[0,)" (= any version).
-#
-# "[0,)" rather than a tested floor because Forge enforces an optional dependency's versionRange when
-# the mod IS present: a floor would refuse to launch for someone running an older build, for a mod we
-# only ever touch through registry ids and datapack tags. There is nothing to be incompatible with --
-# no class of theirs is referenced anywhere in this jar -- so the correct range is "any", and any
-# genuine incompatibility is handled in Java by simply not classifying an entity.
-#
-# It must NOT be an empty string: Maven parses "" into a range with no restrictions, which contains
-# no version at all, so Forge reports "only supports <mod>" the moment that mod is installed.
+# Every entry below is OPTIONAL, and version ranges are "[0,)" (= any version) unless noted:
+# Forge/NeoForge enforces an optional dependency's versionRange when the mod IS present, so "[0,)"
+# avoids blocking older builds for registry/tag integrations while Townstead pins its bridged 0.7.5-0.8.x line.
+# It must NOT be an empty string: Maven parses "" into an empty range that matches nothing.
 #
 # ordering="AFTER" so their entity types and tags are registered before our setup runs.
 
@@ -108,9 +102,86 @@ description='''${mod_description}'''
     ordering="AFTER"
     side="BOTH"
 
-# Villager Workers -- its workers become MCA characters; audited at 2.0.3. It needs Villager Recruits.
+# Villager Workers -- its workers become MCA characters; audited at 2.0.3 and 2.1.0. It needs Villager Recruits.
 [[dependencies.${mod_id}]]
     modId="workers"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="townstead"
+    mandatory=false
+    versionRange="[0.7.5,0.9)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="seadwellers"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="vinery"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="irons_spellbooks"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="irons_artifice"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="goety"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="carryon"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="bettermobcombat"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="better_mob_combat_reimagined"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="mobplayeranimator"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="illagerinvasion"
     mandatory=false
     versionRange="[0,)"
     ordering="AFTER"

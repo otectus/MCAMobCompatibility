@@ -19,11 +19,14 @@ import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.TransitionKind;
 import dev.otectus.mcamobcompat.character.TransitionStage;
 import dev.otectus.mcamobcompat.hook.Hooks;
+import dev.otectus.mcamobcompat.integration.ModIntegrations;
+import dev.otectus.mcamobcompat.integration.recruits.RecruitsBinding;
 import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.PillagerAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.WitchAdapter;
 import dev.otectus.mcamobcompat.mca.McaBinding;
+import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,6 +44,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.entity.animal.horse.Llama;
+import net.minecraft.world.entity.animal.horse.Mule;
 import net.minecraft.world.entity.animal.horse.TraderLlama;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.Villager;
@@ -52,6 +59,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -87,6 +95,18 @@ public final class VanillaCharacterGameTests {
         for (int x = 0; x < 14; x++) {
             for (int z = 0; z < 14; z++) {
                 h.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+    }
+
+    private static void walledFloor(GameTestHelper h) {
+        floor(h);
+        for (int i = 0; i < 14; i++) {
+            for (int y = 1; y <= 2; y++) {
+                h.setBlock(new BlockPos(i, y, 0), Blocks.STONE);
+                h.setBlock(new BlockPos(i, y, 13), Blocks.STONE);
+                h.setBlock(new BlockPos(0, y, i), Blocks.STONE);
+                h.setBlock(new BlockPos(13, y, i), Blocks.STONE);
             }
         }
     }
@@ -1002,6 +1022,253 @@ public final class VanillaCharacterGameTests {
             vindicator.discard();
             evoker.discard();
             h.succeed();
+        });
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "vanilla_quiet", timeoutTicks = 40)
+    public static void ownedIllagersAreSkippedWithoutPoisoningClaimCache(GameTestHelper h) {
+        floor(h);
+        java.util.UUID ownerId = java.util.UUID.randomUUID();
+        class OwnedVindicator extends net.minecraft.world.entity.monster.Vindicator
+                implements net.minecraft.world.entity.OwnableEntity {
+            OwnedVindicator() {
+                super(EntityType.VINDICATOR, h.getLevel());
+            }
+
+            @Override
+            public java.util.UUID getOwnerUUID() {
+                return ownerId;
+            }
+
+            @Override
+            public net.minecraft.world.entity.LivingEntity getOwner() {
+                return null;
+            }
+        }
+        Villager master = spawn(h, EntityType.VILLAGER, new BlockPos(3, 1, 3), true);
+        class MasterOwnedVindicator extends net.minecraft.world.entity.monster.Vindicator {
+            MasterOwnedVindicator() {
+                super(EntityType.VINDICATOR, h.getLevel());
+            }
+
+            @SuppressWarnings("unused")
+            public net.minecraft.world.entity.LivingEntity getTrueOwner() {
+                return master;
+            }
+        }
+        OwnedVindicator ownedByUuid = new OwnedVindicator();
+        MasterOwnedVindicator masterOwned = new MasterOwnedVindicator();
+        net.minecraft.world.entity.monster.Vindicator wild = new net.minecraft.world.entity.monster.Vindicator(
+                EntityType.VINDICATOR, h.getLevel());
+        try {
+            NativeCharacterAdapters.invalidate();
+            h.assertTrue(NativeCharacterAdapters.claimant(ownedByUuid) == null
+                            && !IllagerAdapter.VINDICATORS.bridges(ownedByUuid),
+                    "OwnableEntity Vindicator with owner must not be claimed or bridged");
+            h.assertTrue(NativeCharacterAdapters.claimant(masterOwned) == null
+                            && !IllagerAdapter.VINDICATORS.bridges(masterOwned),
+                    "Goety-style getTrueOwner() Vindicator must not be claimed or bridged");
+            h.assertTrue(NativeCharacterAdapters.claimant(wild) == IllagerAdapter.VINDICATORS
+                            && IllagerAdapter.VINDICATORS.bridges(wild),
+                    "Owned illager instances poisoned CLAIMS cache for standard wild Vindicator");
+        } finally {
+            master.discard();
+        }
+        h.succeed();
+    }
+
+    // ---------------------------------------------------------------------------------- caravans
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "vanilla_caravan", timeoutTicks = 200)
+    public static void aBridgedTraderWalksAndLeadsItsCaravanAcrossReplacementsAndSettlement(GameTestHelper h) {
+        walledFloor(h);
+        WanderingTrader trader = spawn(h, EntityType.WANDERING_TRADER, new BlockPos(2, 1, 7), false);
+        trader.setDespawnDelay(48000);
+        Villager person = person(h, trader);
+
+        TraderLlama llama1 = EntityType.TRADER_LLAMA.create(h.getLevel());
+        h.assertTrue(llama1 != null, "Could not create TraderLlama");
+        llama1.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(2, 1, 5))));
+        h.getLevel().addFreshEntity(llama1);
+        llama1.setLeashedTo(trader, true);
+
+        // Reproduce WanderingTraderSpawner.tryToSpawnLlamaFor + an EntityJoinLevelEvent overhaul replacer:
+        // EntityJoinLevelEvent fires during spawn before Mojang calls setLeashedTo on the original llama.
+        TraderLlama toReplace = EntityType.TRADER_LLAMA.create(h.getLevel());
+        h.assertTrue(toReplace != null, "Could not create replacement-target TraderLlama");
+        toReplace.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(2, 1, 9))));
+        Mule[] replaced = new Mule[1];
+        Consumer<EntityJoinLevelEvent> joinReplacer = event -> {
+            if (event.getEntity() == toReplace) {
+                Mule replacement = EntityType.MULE.create(h.getLevel());
+                h.assertTrue(replacement != null, "Could not create replacement Mule");
+                replacement.moveTo(toReplace.getX(), toReplace.getY(), toReplace.getZ(),
+                        toReplace.getYRot(), toReplace.getXRot());
+                replaced[0] = replacement;
+                h.getLevel().addFreshEntity(replacement);
+                toReplace.discard();
+            }
+        };
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, EntityJoinLevelEvent.class, joinReplacer);
+        try {
+            h.getLevel().addFreshEntity(toReplace);
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(joinReplacer);
+        }
+        toReplace.setLeashedTo(trader, true);
+        Mule replacementMule = replaced[0];
+        h.assertTrue(replacementMule != null, "Replacement Mule was not created during join");
+
+        double startTraderX = trader.getX();
+        double startLlamaX = llama1.getX();
+        double startMuleX = replacementMule.getX();
+        long startTick = h.getTick();
+        BlockPos destBlock = h.absolutePos(new BlockPos(10, 1, 7));
+        Vec3 destVec = Vec3.atBottomCenterOf(destBlock);
+        boolean[] finished = new boolean[1];
+
+        h.onEachTick(() -> {
+            if (!finished[0] && trader.isAlive()) {
+                trader.setWanderTarget(destBlock);
+                if (trader.distanceToSqr(destVec) > 2.25D && trader.getNavigation().isDone()) {
+                    trader.getNavigation().moveTo(destVec.x, destVec.y, destVec.z, 0.55D);
+                }
+            }
+        });
+
+        h.succeedWhen(() -> {
+            h.assertTrue(h.getTick() > startTick, "Waiting for end-of-tick leash rescue");
+            h.assertTrue(replacementMule.getLeashHolder() == trader && !toReplace.isLeashed(),
+                    "Post-spawn replacement companion lost its Wandering Trader leash");
+            h.assertTrue(llama1.getLeashHolder() == trader,
+                    "Native TraderLlama lost its Wandering Trader leash");
+            h.assertTrue(GuardProxy.proxyOf(trader) == person && person.isInvisible()
+                            && person.distanceToSqr(trader) < 1.0D,
+                    "Hidden MCA person did not stay pinned to moving Wandering Trader");
+            h.assertTrue(trader.getX() >= startTraderX + 6.5D,
+                    "Bridged Wandering Trader has not walked far enough yet: x=" + trader.getX());
+            h.assertTrue(llama1.getX() >= startLlamaX + 2.0D,
+                    "Leashed TraderLlama has not followed trader yet: x=" + llama1.getX());
+            h.assertTrue(replacementMule.getX() >= startMuleX + 2.0D,
+                    "Leashed replacement Mule has not followed trader yet: x=" + replacementMule.getX());
+
+            AABB arena = new AABB(h.absolutePos(BlockPos.ZERO)).inflate(16.0D);
+            h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, arena,
+                    item -> item.getItem().is(Items.LEAD)).isEmpty(), "A lead dropped while leading caravan");
+
+            ServerPlayer host = player(h, "CaravanHost");
+            host.moveTo(trader.getX() + 1.0D, trader.getY(), trader.getZ());
+            CharacterSettlement.Outcome settled = CharacterSettlement.settle(host, trader, true);
+            h.assertTrue(settled.done() && settled.llamas() == 2,
+                    "Settlement did not release both caravan companions cleanly: "
+                            + settled.messageKey() + ", count=" + settled.llamas());
+            finished[0] = true;
+            h.assertTrue(!llama1.isLeashed() && !replacementMule.isLeashed(),
+                    "Settled trader left companions leashed");
+            llama1.tick();
+            replacementMule.tick();
+            h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, arena,
+                    item -> item.getItem().is(Items.LEAD)).isEmpty(), "Settlement dropped a duplicate lead");
+
+            person.discard();
+            llama1.discard();
+            replacementMule.discard();
+        });
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "vanilla_caravan", timeoutTicks = 80)
+    public static void villagerCaravanConversionPreservesIncomingLeashesAndFollowGoal(GameTestHelper h) {
+        walledFloor(h);
+        Villager vanillaVillager = EntityType.VILLAGER.create(h.getLevel());
+        h.assertTrue(vanillaVillager != null, "Could not create vanilla Villager");
+        vanillaVillager.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(5, 1, 7))));
+        vanillaVillager.finalizeSpawn(h.getLevel(),
+                h.getLevel().getCurrentDifficultyAt(vanillaVillager.blockPosition()),
+                MobSpawnType.COMMAND, null, null);
+        vanillaVillager.setNoAi(true);
+        h.assertTrue(h.getLevel().addFreshEntity(vanillaVillager), "Vanilla Villager did not enter the level");
+
+        Llama llama = EntityType.LLAMA.create(h.getLevel());
+        Horse horse = EntityType.HORSE.create(h.getLevel());
+        h.assertTrue(llama != null && horse != null, "Could not create caravan animals");
+        llama.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(3, 1, 6))));
+        horse.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(3, 1, 8))));
+        h.getLevel().addFreshEntity(llama);
+        h.getLevel().addFreshEntity(horse);
+        llama.setLeashedTo(vanillaVillager, true);
+        horse.setLeashedTo(vanillaVillager, true);
+
+        UUID leaderId = ModIntegrations.recruits().isActive() && RecruitsBinding.canTransferCaravanFollow()
+                ? UUID.randomUUID() : null;
+        if (leaderId != null) {
+            h.assertTrue(RecruitsBinding.attachCaravanFollowGoal(vanillaVillager, leaderId),
+                    "Could not attach Recruits FollowCaravanOwner goal");
+        }
+
+        // Reproduce MCA SpawnQueue.tick(): discards the fresh vanilla villager and spawns an MCA villager at its spot.
+        vanillaVillager.discard();
+        Villager mcaVillager = mcaVillager(h, new BlockPos(5, 1, 7));
+
+        // Also exercise MCA's live MixinServerWorld -> SpawnQueue intercept when active on NATURAL-reason villagers.
+        Villager queuedVillager = EntityType.VILLAGER.create(h.getLevel());
+        h.assertTrue(queuedVillager != null, "Could not create queued vanilla Villager");
+        queuedVillager.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 1, 7))));
+        UUID queuedLeaderId = ModIntegrations.recruits().isActive() && RecruitsBinding.canTransferCaravanFollow()
+                ? UUID.randomUUID() : null;
+        if (queuedLeaderId != null) {
+            h.assertTrue(RecruitsBinding.attachCaravanFollowGoal(queuedVillager, queuedLeaderId),
+                    "Could not attach FollowCaravanOwner to queued villager");
+        }
+        boolean addedDirectly = h.getLevel().addFreshEntity(queuedVillager);
+        Mule queuedMule;
+        if (!addedDirectly) {
+            queuedMule = EntityType.MULE.create(h.getLevel());
+            h.assertTrue(queuedMule != null, "Could not create queued caravan Mule");
+            queuedMule.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 1, 5))));
+            h.getLevel().addFreshEntity(queuedMule);
+            queuedMule.setLeashedTo(queuedVillager, true);
+        } else {
+            queuedMule = null;
+            queuedVillager.discard();
+        }
+
+        long minCheckTick = h.getTick() + 10;
+        h.succeedWhen(() -> {
+            h.assertTrue(h.getTick() >= minCheckTick, "Waiting 10 ticks for explicit conversion leash stability");
+            h.assertTrue(llama.isLeashed() && llama.getLeashHolder() == mcaVillager,
+                    "Caravan llama lost its leash during villager conversion");
+            h.assertTrue(horse.isLeashed() && horse.getLeashHolder() == mcaVillager,
+                    "Caravan horse lost its leash during villager conversion");
+            if (leaderId != null) {
+                h.assertTrue(leaderId.equals(RecruitsBinding.caravanLeaderUuid(mcaVillager).orElse(null)),
+                        "Recruits FollowCaravanOwner goal was not transferred across villager conversion");
+            }
+            if (queuedMule != null) {
+                h.assertTrue(queuedVillager.isRemoved(), "MCA SpawnQueue has not converted queued villager yet");
+                h.assertTrue(queuedMule.isLeashed()
+                                && queuedMule.getLeashHolder() instanceof Villager converted
+                                && McaEntities.isMcaVillager(converted),
+                        "Queued SpawnQueue villager conversion lost caravan mule leash");
+                if (queuedLeaderId != null) {
+                    h.assertTrue(queuedLeaderId.equals(
+                                    RecruitsBinding.caravanLeaderUuid((Villager) queuedMule.getLeashHolder()).orElse(null)),
+                            "Queued SpawnQueue conversion lost FollowCaravanOwner goal");
+                }
+            }
+            AABB arena = new AABB(h.absolutePos(BlockPos.ZERO)).inflate(16.0D);
+            h.assertTrue(h.getLevel().getEntitiesOfClass(ItemEntity.class, arena,
+                    item -> item.getItem().is(Items.LEAD)).isEmpty(),
+                    "Villager conversion dropped a lead on the ground");
+            mcaVillager.discard();
+            llama.discard();
+            horse.discard();
+            if (queuedMule != null) {
+                Entity converted = queuedMule.getLeashHolder();
+                if (converted != null) {
+                    converted.discard();
+                }
+                queuedMule.discard();
+            }
         });
     }
 }

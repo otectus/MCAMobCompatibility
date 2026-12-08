@@ -56,7 +56,7 @@ public final class McaEditorBridge {
     /** How far a player may be from the actor and still save: an editor screen is used standing still. */
     private static final double SAVE_RANGE = 16.0D;
 
-    private record Session(UUID identity, UUID actor, int generation, int saves, long expires) {
+    private record Session(UUID identity, UUID actor, int generation, int appearanceRevision, int saves, long expires) {
     }
 
     /** One accepted save between the hook's head and its return, so the revision moves exactly once. */
@@ -110,10 +110,11 @@ public final class McaEditorBridge {
         }
         GuardIdentityData.Entry entry = GuardIdentityStore.record(actor);
         int generation = entry == null ? 0 : entry.generation();
+        int appearanceRevision = entry == null ? 0 : entry.appearanceRevision();
         long expires = actor.level().getGameTime()
                 + 20L * 60L * ConfigAccess.integer(McaMobCompatConfig.SERVER.editorSessionMinutes, 10);
         SESSIONS.put(player.getUUID(), new Session(identity.getUUID(), actor.getUUID(), generation,
-                SAVES.getOrDefault(identity.getUUID(), 0), expires));
+                appearanceRevision, SAVES.getOrDefault(identity.getUUID(), 0), expires));
         ItemStack stack = player.getItemInHand(hand);
         return stack.interactLivingEntity(player, identity, hand);
     }
@@ -185,7 +186,7 @@ public final class McaEditorBridge {
             return false;
         }
         int saves = SAVES.getOrDefault(identity.getUUID(), 0);
-        if (saves != session.saves()) {
+        if (saves != session.saves() || entry.appearanceRevision() != session.appearanceRevision()) {
             SESSIONS.remove(player.getUUID());
             refuse(player, "message.mcamobcompat.editor.conflict", actor);
             reopen(player, actor, identity);
@@ -212,10 +213,6 @@ public final class McaEditorBridge {
         if (pending == null || player == null || player.getServer() == null) {
             return;
         }
-        int saves = SAVES.merge(pending.identity(), 1, Integer::sum);
-        SESSIONS.computeIfPresent(player.getUUID(), (id, session) -> session.identity().equals(pending.identity())
-                ? new Session(session.identity(), session.actor(), session.generation(), saves, session.expires())
-                : session);
         Mob actor = GuardIdentityStore.resolveLoaded(player.getServer(), pending.actor());
         Entity identity = player.serverLevel().getEntity(pending.identity());
         if (identity instanceof Villager villager) {
@@ -225,6 +222,12 @@ public final class McaEditorBridge {
         } else {
             CharacterSync.appearanceChanged(actor, null);
         }
+        int saves = SAVES.merge(pending.identity(), 1, Integer::sum);
+        GuardIdentityData.Entry updated = GuardIdentityStore.get(player.getServer()).findByProxy(pending.identity());
+        SESSIONS.computeIfPresent(player.getUUID(), (id, session) -> session.identity().equals(pending.identity())
+                ? new Session(session.identity(), session.actor(), session.generation(),
+                updated != null ? updated.appearanceRevision() : session.appearanceRevision(), saves, session.expires())
+                : session);
     }
 
     /** Opens MCA's editor again on the latest version, if the player still holds the editor. */

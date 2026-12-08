@@ -126,6 +126,50 @@
     {
       "id": "irons_spellbooks:cryomancer",
       "required": false
+    },
+    {
+      "id": "seadwellers:mermorph",
+      "required": false
+    },
+    {
+      "id": "seadwellers:mermorph_farmer",
+      "required": false
+    },
+    {
+      "id": "seadwellers:mermorph_blacksmith",
+      "required": false
+    },
+    {
+      "id": "seadwellers:mermorph_architect",
+      "required": false
+    },
+    {
+      "id": "seadwellers:mermorph_hunter",
+      "required": false
+    },
+    {
+      "id": "seadwellers:mermorph_collector",
+      "required": false
+    },
+    {
+      "id": "seadwellers:mermorph_coral_orange",
+      "required": false
+    },
+    {
+      "id": "seadwellers:mermorph_coral_yellow",
+      "required": false
+    },
+    {
+      "id": "seadwellers:mermorph_polar",
+      "required": false
+    },
+    {
+      "id": "seadwellers:mermorph_river",
+      "required": false
+    },
+    {
+      "id": "seadwellers:mermorph_cavern",
+      "required": false
     }
   ]
 }

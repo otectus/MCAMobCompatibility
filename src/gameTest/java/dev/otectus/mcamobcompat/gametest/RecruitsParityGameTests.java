@@ -441,7 +441,7 @@ public final class RecruitsParityGameTests {
      * Recruits' own despawn of a patrol member is a departure, never a death: a person nobody met leaves no
      * record, one somebody knew is archived with their own data.
      */
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 120)
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "recruits_despawn", timeoutTicks = 120)
     public static void aDespawnedPatrolMemberLeavesNoTraceUnlessSomebodyKnewThem(GameTestHelper h) {
         RecruitsGameTests.floor(h);
         Mob unmet = recruit(h, "recruits:bowman", new BlockPos(3, 1, 5), null);
@@ -581,7 +581,7 @@ public final class RecruitsParityGameTests {
      * A recruit's plain click is offered to the addon suite as a {@link CharacterInteractEvent} naming its
      * adapter, before MCA's screen opens -- and never as a guard's {@link GuardInteractEvent}.
      */
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 120)
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "recruits_interact", timeoutTicks = 120)
     public static void aRecruitsClickIsOfferedToTheAddonSuite(GameTestHelper h) {
         RecruitsGameTests.floor(h);
         Mob recruit = recruit(h, "recruits:recruit", new BlockPos(5, 1, 5), null);

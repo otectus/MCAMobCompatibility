@@ -123,17 +123,39 @@ public abstract class IntegrationModule {
     protected void onActivated() {
     }
 
+    /** Whether any optional mod with {@code modId} is currently loaded by the mod loader. Safe in unit tests. */
+    public static boolean isModLoaded(String modId) {
+        if (modId == null || modId.isEmpty()) {
+            return false;
+        }
+        try {
+            ModList list = ModList.get();
+            return list != null && list.isLoaded(modId);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Installed version string for {@code modId}, if loaded and reported by the mod loader. */
+    public static Optional<String> modVersion(String modId) {
+        if (modId == null || modId.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            ModList list = ModList.get();
+            return list == null ? Optional.empty()
+                    : list.getModContainerById(modId).map(c -> c.getModInfo().getVersion().toString());
+        } catch (Throwable t) {
+            return Optional.empty();
+        }
+    }
+
     /** The installed version, when the mod is present and reports one. */
     public final Optional<String> installedVersion() {
         if (!present) {
             return Optional.empty();
         }
-        try {
-            return ModList.get().getModContainerById(modId)
-                    .map(container -> container.getModInfo().getVersion().toString());
-        } catch (Throwable t) {
-            return Optional.empty();
-        }
+        return modVersion(modId);
     }
 
     final void detect() {

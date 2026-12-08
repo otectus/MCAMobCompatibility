@@ -2,6 +2,7 @@ package dev.otectus.mcamobcompat.hook.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.otectus.mcamobcompat.client.CharacterRenderHandler;
+import dev.otectus.mcamobcompat.hook.Hooks;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.world.entity.Entity;
@@ -31,6 +32,7 @@ public abstract class EntityRenderHook {
         if (entity instanceof Mob actor && CharacterRenderHandler.onRenderNonLivingMob(
                 (EntityRenderDispatcher) (Object) this, actor, x, y, z, yaw, partialTick,
                 poseStack, bufferSource, packedLight)) {
+            Hooks.called(Hooks.ENTITY_RENDER);
             callback.cancel();
         }
     }

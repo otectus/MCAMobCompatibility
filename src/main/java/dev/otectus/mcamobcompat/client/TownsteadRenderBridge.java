@@ -79,9 +79,10 @@ public final class TownsteadRenderBridge {
     private static Method rigBaseFor;
     private static Method rigIsAlternate;
 
-    // LiveryClientStore & LiveryView
+    // LiveryClientStore, LiveryView & LiveryRender
     private static Method liveryOf;
     private static Method liveryPreview;
+    private static Method liveryForget;
 
     // StateFormClient
     private static Method stateFormRig;
@@ -278,7 +279,8 @@ public final class TownsteadRenderBridge {
                 if (val instanceof UUID targetUuid) {
                     for (ProxyPairs.Pair pair : ProxyPairs.clientPairs(level).values()) {
                         if (targetUuid.equals(pair.proxy())) {
-                            return level.getEntity(pair.proxyId());
+                            Entity resolved = level.getEntity(pair.proxyId());
+                            return resolved != null && targetUuid.equals(resolved.getUUID()) ? resolved : null;
                         }
                     }
                 }
@@ -292,7 +294,6 @@ public final class TownsteadRenderBridge {
         if (dialogueLookedUp) {
             return;
         }
-        dialogueLookedUp = true;
         if (loader == null) {
             loader = TownsteadRenderBridge.class.getClassLoader();
         }
@@ -330,10 +331,11 @@ public final class TownsteadRenderBridge {
                 rpgDialogueUuidField = null;
             }
         }
+        dialogueLookedUp = true;
     }
 
-    /** Resets all cached reflection handles and failure state on logout, level unload, or test cleanup. */
-    public static void reset() {
+    /** Resets all cached reflection handles and failure state on logout or test cleanup. */
+    public static synchronized void reset() {
         clearHandles();
         bound = false;
         testBound = false;
@@ -556,6 +558,9 @@ public final class TownsteadRenderBridge {
         if (liveryPreview != null) {
             liveryPreview.invoke(null, viewId, null);
         }
+        if (liveryForget != null) {
+            liveryForget.invoke(null, viewId);
+        }
     }
 
     private static void releaseInternal(int viewId, LivingEntity view) {
@@ -576,7 +581,17 @@ public final class TownsteadRenderBridge {
         return value instanceof String s ? s : null;
     }
 
-    private static synchronized boolean ensureBound() {
+    private static boolean ensureBound() {
+        if (bound) {
+            return hasAnyTownsteadHandle();
+        }
+        if (failed || !isModuleActive()) {
+            return false;
+        }
+        return ensureBoundSync();
+    }
+
+    private static synchronized boolean ensureBoundSync() {
         if (bound) {
             return hasAnyTownsteadHandle();
         }
@@ -654,6 +669,10 @@ public final class TownsteadRenderBridge {
             liveryOf = findMethod(liveryStore, "of", int.class);
             liveryPreview = findMethod(liveryStore, "preview", int.class, liveryView);
         }
+        Class<?> liveryRender = loadClass("com.aetherianartificer.townstead.client.livery.LiveryRender", loader);
+        if (liveryRender != null) {
+            liveryForget = findDeclaredMethod(liveryRender, "forget", int.class);
+        }
 
         Class<?> stateForm = loadClass("com.aetherianartificer.townstead.client.state.StateFormClient", loader);
         if (stateForm != null) {
@@ -708,6 +727,16 @@ public final class TownsteadRenderBridge {
         }
     }
 
+    private static Method findDeclaredMethod(Class<?> owner, String name, Class<?>... params) {
+        try {
+            Method method = owner.getDeclaredMethod(name, params);
+            method.setAccessible(true);
+            return method;
+        } catch (NoSuchMethodException | RuntimeException absent) {
+            return null;
+        }
+    }
+
     private static void clearHandles() {
         rootCopy = null;
         rootStandIn = null;
@@ -734,6 +763,7 @@ public final class TownsteadRenderBridge {
         rigIsAlternate = null;
         liveryOf = null;
         liveryPreview = null;
+        liveryForget = null;
         stateFormRig = null;
         stateFormCanTalk = null;
         stateFormSet = null;

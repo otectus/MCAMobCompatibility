@@ -103,4 +103,21 @@ class GuardIdentityDataTest {
         assertEquals(1, reloaded.size());
         assertEquals("Alden", reloaded.find(GUARD_A).name());
     }
+
+    @Test
+    void filteredPurgeDeceasedRetainsNonMatchingRecords() {
+        GuardIdentityData data = new GuardIdentityData();
+        GuardIdentityData.Entry guard = data.create(GUARD_A, "Alden", GuardGender.MALE, "confident", 0L);
+        data.assignActor(guard, "mcamobcompat:guardvillagers", "guardvillagers:guard");
+        GuardIdentityData.Entry outlaw = data.create(GUARD_B, "Vesper", GuardGender.FEMALE, "odd", 0L);
+        data.assignActor(outlaw, "mcamobcompat:goety", "goety:crusher");
+        data.markDeceased(GUARD_A, 1000L);
+        data.markDeceased(GUARD_B, 1000L);
+
+        int removed = data.purgeDeceased(30000L, 24000L,
+                entry -> "mcamobcompat:guardvillagers".equals(entry.adapter()));
+        assertEquals(1, removed);
+        assertNull(data.find(GUARD_A), "Matching deceased guard record should be purged.");
+        assertNotNull(data.find(GUARD_B), "Non-matching deceased character record must be preserved.");
+    }
 }

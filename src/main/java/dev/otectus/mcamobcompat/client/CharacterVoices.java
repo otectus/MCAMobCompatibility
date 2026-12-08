@@ -35,7 +35,8 @@ public final class CharacterVoices {
         WITCH,
         ILLAGER,
         MODDED_ILLAGER,
-        SEA_DWELLER
+        SEA_DWELLER,
+        PIGLIN
     }
 
     public enum VoiceCategory {
@@ -65,6 +66,12 @@ public final class CharacterVoices {
     private static final ResourceLocation FEMALE_SNORE = McaMobCompat.location(ModIds.MCA, "villager.female.snore");
     private static final ResourceLocation MALE_CELEBRATE = McaMobCompat.location(ModIds.MCA, "villager.male.celebrate");
     private static final ResourceLocation FEMALE_CELEBRATE = McaMobCompat.location(ModIds.MCA, "villager.female.celebrate");
+    private static final ResourceLocation VANILLA_VILLAGER_AMBIENT = McaMobCompat.location("minecraft", "entity.villager.ambient");
+    private static final ResourceLocation VANILLA_VILLAGER_HURT = McaMobCompat.location("minecraft", "entity.villager.hurt");
+    private static final ResourceLocation VANILLA_VILLAGER_DEATH = McaMobCompat.location("minecraft", "entity.villager.death");
+    private static final ResourceLocation VANILLA_VILLAGER_YES = McaMobCompat.location("minecraft", "entity.villager.yes");
+    private static final ResourceLocation VANILLA_VILLAGER_NO = McaMobCompat.location("minecraft", "entity.villager.no");
+    private static final ResourceLocation VANILLA_VILLAGER_CELEBRATE = McaMobCompat.location("minecraft", "entity.villager.celebrate");
 
     private static final Map<ResourceLocation, Classification> EXACT_SOUNDS = Map.ofEntries(
             // Guard Villagers
@@ -79,6 +86,7 @@ public final class CharacterVoices {
             entry("minecraft", "entity.villager.death", SoundKind.DEATH, SoundFamily.VILLAGER, "villager"),
             entry("minecraft", "entity.villager.yes", SoundKind.YES, SoundFamily.VILLAGER, "villager"),
             entry("minecraft", "entity.villager.no", SoundKind.NO, SoundFamily.VILLAGER, "villager"),
+            entry("minecraft", "entity.villager.trade", SoundKind.AMBIENT, SoundFamily.VILLAGER, "villager"),
             entry("minecraft", "entity.generic.hurt", SoundKind.HURT, SoundFamily.GENERIC, "generic"),
             entry("minecraft", "entity.generic.death", SoundKind.DEATH, SoundFamily.GENERIC, "generic"),
             // Wandering Trader
@@ -87,6 +95,16 @@ public final class CharacterVoices {
             entry("minecraft", "entity.wandering_trader.death", SoundKind.DEATH, SoundFamily.WANDERING_TRADER, "wandering_trader"),
             entry("minecraft", "entity.wandering_trader.yes", SoundKind.YES, SoundFamily.WANDERING_TRADER, "wandering_trader"),
             entry("minecraft", "entity.wandering_trader.no", SoundKind.NO, SoundFamily.WANDERING_TRADER, "wandering_trader"),
+            entry("minecraft", "entity.wandering_trader.trade", SoundKind.AMBIENT, SoundFamily.WANDERING_TRADER, "wandering_trader"),
+            // Piglin (reused by Iron's Apothecarist) and Iron's merchant wizards
+            entry("minecraft", "entity.piglin.ambient", SoundKind.AMBIENT, SoundFamily.PIGLIN, "piglin"),
+            entry("minecraft", "entity.piglin.hurt", SoundKind.HURT, SoundFamily.PIGLIN, "piglin"),
+            entry("minecraft", "entity.piglin.death", SoundKind.DEATH, SoundFamily.PIGLIN, "piglin"),
+            entry("minecraft", "entity.piglin.admiring_item", SoundKind.YES, SoundFamily.PIGLIN, "piglin"),
+            entry("minecraft", "entity.piglin.jealous", SoundKind.NO, SoundFamily.PIGLIN, "piglin"),
+            entry("minecraft", "entity.piglin_brute.angry", SoundKind.NO, SoundFamily.PIGLIN, "piglin_brute"),
+            entry(ModIds.IRONS_SPELLBOOKS, "entity.generic.trader.yes", SoundKind.YES, SoundFamily.MODDED_ILLAGER, "trader"),
+            entry(ModIds.IRONS_SPELLBOOKS, "entity.generic.trader.no", SoundKind.NO, SoundFamily.MODDED_ILLAGER, "trader"),
             // Pillager
             entry("minecraft", "entity.pillager.ambient", SoundKind.AMBIENT, SoundFamily.PILLAGER, "pillager"),
             entry("minecraft", "entity.pillager.hurt", SoundKind.HURT, SoundFamily.PILLAGER, "pillager"),
@@ -153,6 +171,8 @@ public final class CharacterVoices {
             case "ambient", "idle" -> SoundKind.AMBIENT;
             case "hurt" -> SoundKind.HURT;
             case "death" -> SoundKind.DEATH;
+            case "yes" -> SoundKind.YES;
+            case "no" -> SoundKind.NO;
             case "celebrate" -> SoundKind.CELEBRATE;
             default -> null;
         };
@@ -179,7 +199,7 @@ public final class CharacterVoices {
             case "witches" -> VoiceCategory.WITCHES;
             case "vindicators", "evokers", "illusioners", "illager_invasion", "savage_and_ravage",
                     "it_takes_a_pillage", "friends_and_foes", "enchant_with_mob", "illage_and_spillage",
-                    "irons_spellbooks", "irons_artifice", "other_illagers" -> VoiceCategory.ILLAGERS;
+                    "irons_spellbooks", "irons_artifice", "goety", "other_illagers" -> VoiceCategory.ILLAGERS;
             case "sea_dwellers" -> VoiceCategory.SEA_DWELLERS;
             default -> null;
         };
@@ -219,6 +239,10 @@ public final class CharacterVoices {
                     && actorEntityId != null
                     && actorEntityId.getNamespace().equals(sound.namespace());
             case SEA_DWELLER -> actorCategory == VoiceCategory.SEA_DWELLERS;
+            case PIGLIN -> actorCategory == VoiceCategory.IRONS_WIZARDS
+                    && actorEntityId != null
+                    && ModIds.IRONS_SPELLBOOKS.equals(actorEntityId.getNamespace())
+                    && "apothecarist".equals(actorEntityId.getPath());
         };
     }
 
@@ -252,6 +276,21 @@ public final class CharacterVoices {
             case YES -> female ? FEMALE_YES : MALE_YES;
             case NO -> female ? FEMALE_NO : MALE_NO;
             case CELEBRATE -> female ? FEMALE_CELEBRATE : MALE_CELEBRATE;
+        };
+    }
+
+    /** Maps a voice kind to vanilla villager speech when MCA is configured to use vanilla villager voices. */
+    public static ResourceLocation vanillaVillagerSoundLocation(SoundKind kind) {
+        if (kind == null) {
+            return null;
+        }
+        return switch (kind) {
+            case AMBIENT -> VANILLA_VILLAGER_AMBIENT;
+            case HURT -> VANILLA_VILLAGER_HURT;
+            case DEATH -> VANILLA_VILLAGER_DEATH;
+            case YES -> VANILLA_VILLAGER_YES;
+            case NO -> VANILLA_VILLAGER_NO;
+            case CELEBRATE -> VANILLA_VILLAGER_CELEBRATE;
         };
     }
 }

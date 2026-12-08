@@ -132,4 +132,16 @@ class HookPluginTest {
         assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_TRADER_CONSTRAINT)));
     }
 
+    @Test
+    void theEntityRenderHookIsItsOwnAndArmedByItsOneHandler() {
+        assertFalse(Hooks.armed(Hooks.ENTITY_RENDER), "Nothing has landed yet.");
+        Hooks.recordInjections("mcamobcompat$proxyHurt", "a.VillagerEntityMCA", 1);
+        assertFalse(Hooks.armed(Hooks.ENTITY_RENDER), "The hurt hook says nothing about EntityRenderDispatcher.");
+        Hooks.recordInjections("mcamobcompat$renderNonLivingMob",
+                "net.minecraft.client.renderer.entity.EntityRenderDispatcher", 1);
+        assertTrue(Hooks.armed(Hooks.ENTITY_RENDER));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.ENTITY_RENDER)));
+        assertTrue(Hooks.describe().stream().anyMatch(line -> line.startsWith(Hooks.ENTITY_RENDER + ": armed")));
+    }
+
 }

@@ -1,6 +1,6 @@
 # MCA: Mob Compatibility documentation
 
-**MCA: Mob Compatibility** bridges modded animals, mounts, livestock, guards, recruits, workers, Wandering Traders, Witches, and vanilla or modded Illagers with **Minecraft Comes Alive: Reborn (MCA)** on **Minecraft 1.20.1 (Forge)** and **Minecraft 1.21.1 (NeoForge)**.
+**MCA: Mob Compatibility** bridges modded animals, mounts, livestock, guards, recruits, workers, Sea Dwellers, Vinery Winemakers, Iron's Spells wizards, Goety outlaws, Wandering Traders, Witches, and vanilla or modded Illagers with **Minecraft Comes Alive: Reborn (MCA)** on **Minecraft 1.20.1 (Forge)** and **Minecraft 1.21.1 (NeoForge)**.
 
 ## For players
 

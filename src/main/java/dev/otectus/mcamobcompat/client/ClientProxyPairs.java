@@ -2,11 +2,18 @@ package dev.otectus.mcamobcompat.client;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
+import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
+import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -56,7 +63,7 @@ public final class ClientProxyPairs {
             CharacterRenderViews.invalidate(pair.proxy());
         }
         Entity proxy = level.getEntity(pair.proxyId());
-        if (proxy instanceof Villager villager) {
+        if (proxy instanceof Villager villager && villager.getUUID().equals(pair.proxy())) {
             if (pair.remove()) {
                 villager.refreshDimensions();
             } else if (GuardProxy.isProxy(villager) && (changed || villager.getBbWidth() > GuardProxy.PROXY_WIDTH + 1.0E-3F)) {
@@ -139,6 +146,37 @@ public final class ClientProxyPairs {
         }
     }
 
+    /**
+     * Relabels MCA's {@code gui.button.trade} button on {@code InteractScreen} when the bridged character opens
+     * a role-specific primary GUI (such as Craftsman {@code Craft Orders} or Courier {@code Routes}).
+     */
+    @SubscribeEvent
+    public static void onScreenRender(ScreenEvent.Render.Pre event) {
+        Entity target = McaBinding.interactScreenVillager(event.getScreen()).orElse(null);
+        if (!(target instanceof Villager villager) || !(GuardProxy.isProxy(villager) || ProxyPairs.isClientProxy(villager))) {
+            return;
+        }
+        Mob actor = ProxyPairs.clientGuardOf(villager);
+        if (actor == null) {
+            actor = GuardProxy.nearbyGuardOf(villager);
+        }
+        if (actor == null) {
+            return;
+        }
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(actor);
+        String labelKey = adapter == null ? null : adapter.primaryScreenButtonKey(actor);
+        if (labelKey == null) {
+            return;
+        }
+        for (GuiEventListener child : event.getScreen().children()) {
+            if (child instanceof AbstractWidget widget
+                    && widget.getMessage().getContents() instanceof TranslatableContents contents
+                    && "gui.button.trade".equals(contents.getKey())) {
+                widget.setMessage(Component.translatable(labelKey));
+            }
+        }
+    }
+
     private static void normalizeCrosshairTarget(Minecraft mc) {
         if (mc == null || mc.level == null || mc.player == null) {
             return;
@@ -167,8 +205,6 @@ public final class ClientProxyPairs {
             ProxyPairs.clearClient(level);
             CharacterRenderViews.clear();
             CharacterRenderHandler.resetFailures();
-            AnimationBridge.reset();
-            TownsteadRenderBridge.reset();
         }
     }
 

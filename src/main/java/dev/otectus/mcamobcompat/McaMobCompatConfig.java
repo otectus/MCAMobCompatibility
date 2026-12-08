@@ -560,8 +560,12 @@ public final class McaMobCompatConfig {
                     .define("mcaCharacters", true);
             workersMcaInteraction = builder
                     .comment("A plain right-click on a worker opens MCA's screen for its person; crouch opens",
-                            "Workers' own screen. A merchant's customers -- anyone but its owner -- reach its shop",
-                            "with a crouching click, MCA's Trade or /mcamobcompat character trade.")
+                            "Workers' own management screen (or hiring when unhired). On multi-menu workers,",
+                            "MCA's primary action button and /mcamobcompat character orders (or trade) open their",
+                            "role menu directly when eligible: Merchant -> Trade stall (any customer; non-owners",
+                            "may also crouch-click), Craftsman -> Craft Orders (owner/permitted teammates once",
+                            "assigned a Workshop; permitted non-owners may also crouch-click), Courier -> Routes",
+                            "(owner only).")
                     .define("mcaInteraction", true);
             workersAppearance = builder
                     .comment("How clients draw a worker: MCA or NATIVE, as for recruits.")

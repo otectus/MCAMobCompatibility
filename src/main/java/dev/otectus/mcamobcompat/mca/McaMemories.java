@@ -35,6 +35,10 @@ public final class McaMemories {
     public static final ResourceLocation PLAYER_FOLLOWING =
             McaMobCompat.location(ModIds.MCA, "player_following_memory");
 
+    /** Set by MCA's Stay command while a villager is ordered to hold position. */
+    public static final ResourceLocation STAYING =
+            McaMobCompat.location(ModIds.MCA, "staying_memory");
+
     /** The enemy an MCA guard or archer is fighting; MCA's guard combat tasks act on it. */
     public static final ResourceLocation NEAREST_GUARD_ENEMY = McaMobCompat.location(ModIds.MCA, "nearest_guard_enemy");
 
@@ -70,6 +74,15 @@ public final class McaMemories {
         return living.getBrain().getMemory(type)
                 .filter(Player.class::isInstance)
                 .map(value -> ((Player) value).getUUID());
+    }
+
+    /** Whether MCA's brain marks this villager as staying in place. */
+    public static boolean isStaying(LivingEntity entity) {
+        if (entity == null || !McaEntities.isMcaVillager(entity)) {
+            return false;
+        }
+        MemoryModuleType<Boolean> type = type(STAYING);
+        return registers(entity, type) && entity.getBrain().getMemory(type).isPresent();
     }
 
     /**

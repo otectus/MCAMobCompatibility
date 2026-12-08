@@ -601,7 +601,22 @@ public final class CharacterTransitions {
         long now = actor.level().getGameTime();
         UUID tx = data.beginTransition(entry, TransitionKind.RETURN_TO_CIVILIAN, actor.getUUID(), null, now,
                 new CompoundTag());
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.byId(entry.adapter())
+                .orElseGet(() -> NativeCharacterAdapters.claimant(actor));
+        List<ItemStack> possessions = adapter == null ? List.of() : adapter.possessions(actor);
+        if (adapter != null && !possessions.isEmpty()) {
+            adapter.clearPossessions(actor);
+        }
         dissolve(actor.getServer(), data, entry, actor, person, tx, now, 1.0F);
+        if (!possessions.isEmpty()) {
+            SimpleContainer inventory = person.getInventory();
+            for (ItemStack stack : possessions) {
+                ItemStack rest = inventory.addItem(stack.copy());
+                if (!rest.isEmpty()) {
+                    person.spawnAtLocation(rest);
+                }
+            }
+        }
         McaMobCompat.LOGGER.info("The actor of enlisted character {} was discarded; {} went back to civilian life.",
                 entry.characterUuid(), person.getName().getString());
         return true;

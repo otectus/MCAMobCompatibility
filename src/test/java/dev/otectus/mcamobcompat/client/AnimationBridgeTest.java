@@ -2,7 +2,10 @@ package dev.otectus.mcamobcompat.client;
 
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -248,6 +251,62 @@ class AnimationBridgeTest {
             });
 
             assertTrue(AnimationBridge.active());
+        }
+    }
+
+    @Test
+    void restoresFirearmPoseBeforeBodyRenderAndCopyPropertiesWhenPackOverwritesInRenderPass() {
+        StubMcaModel model = StubMcaModel.create();
+        AnimationBridge.activateGunRenderOverrideForTest(
+                ArtificeGunPose.Kind.RIFLE, HumanoidArm.RIGHT, false, false, 0.0F, 12.0F, -10.0F);
+
+        // Simulate EMF player.jem overwriting arms and animating body.y during getCommonHeadParts()
+        model.body.y = 0.4F;
+        model.rightArm.setRotation(0.25F, 0.0F, 0.05F);
+        model.leftArm.setRotation(-0.20F, 0.0F, -0.05F);
+
+        AnimationBridge.onBeforeRenderBodyParts(model);
+        assertEquals(-1.6453292F, model.rightArm.xRot, 1.0E-4F);
+        assertEquals(0.20943952F, model.rightArm.yRot, 1.0E-4F);
+        assertEquals(4.4F, model.rightArm.y, 1.0E-4F);
+        assertEquals(3.4F, model.leftArm.y, 1.0E-4F);
+        assertTrue(model.leftArm.yRot > 0.8F);
+        assertEquals(model.rightArm.xRot, model.rightArmwear.xRot, 1.0E-5F);
+        assertEquals(model.leftArm.yRot, model.leftArmwear.yRot, 1.0E-5F);
+
+        // Simulate SkinLayer.prepareParentModel re-triggering EMF before copyPropertiesTo()
+        model.rightArm.setRotation(0.30F, 0.0F, 0.0F);
+        model.leftArm.setRotation(-0.30F, 0.0F, 0.0F);
+        AnimationBridge.onBeforeCopyProperties(model);
+        assertEquals(-1.6453292F, model.rightArm.xRot, 1.0E-4F);
+        assertEquals(model.leftArm.yRot, model.leftArmwear.yRot, 1.0E-5F);
+
+        // Clearing render state ends the override for idle frames
+        AnimationBridge.resetSetupDepth();
+        model.rightArm.setRotation(0.18F, 0.0F, 0.0F);
+        AnimationBridge.onBeforeRenderBodyParts(model);
+        assertEquals(0.18F, model.rightArm.xRot, 1.0E-5F);
+    }
+
+    private static final class StubMcaModel extends HumanoidModel<LivingEntity> {
+        final ModelPart leftArmwear = new ModelPart(List.of(), Map.of());
+        final ModelPart rightArmwear = new ModelPart(List.of(), Map.of());
+
+        private StubMcaModel(ModelPart root) {
+            super(root);
+        }
+
+        static StubMcaModel create() {
+            ModelPart root = new ModelPart(List.of(), Map.of(
+                    "head", new ModelPart(List.of(), Map.of()),
+                    "hat", new ModelPart(List.of(), Map.of()),
+                    "body", new ModelPart(List.of(), Map.of()),
+                    "right_arm", new ModelPart(List.of(), Map.of()),
+                    "left_arm", new ModelPart(List.of(), Map.of()),
+                    "right_leg", new ModelPart(List.of(), Map.of()),
+                    "left_leg", new ModelPart(List.of(), Map.of())
+            ));
+            return new StubMcaModel(root);
         }
     }
 

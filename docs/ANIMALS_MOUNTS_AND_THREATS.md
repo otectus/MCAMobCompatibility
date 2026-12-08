@@ -40,6 +40,7 @@ Every mob role corresponds to an entity-type tag under `mcamobcompat`:
 ### DragN's Livestock Overhaul (`dragnlivestock`) (`[dragn_livestock]`)
 
 - Classifies DLO's O-Animals (`o_cow`, `o_mooshroom`, mooblooms, `o_sheep`, `o_pig`, `o_chicken`, `o_llama`, `o_rabbit`, `o_goat`, `farm_goat`, `caribou`, `o_horse`, `o_donkey`, `o_mule`, `unicorn`, `o_camel`, `#dragnlivestock:draught_animals`, and Forge conventional tags) without modifying DLO's genders, genetics, or breeding.
+- **Caravan leash preservation:** When DLO (or another overhaul mod) replaces a freshly spawned `minecraft:trader_llama` inside `EntityJoinLevelEvent` before vanilla `WanderingTraderSpawner` attaches the lead, `CaravanLeashes` transfers the post-join lead onto the replacement animal at tick end, and settlement unleashes any replacement companion cleanly without dropping duplicate leads.
 
 ### Icy's Better Horses (`icys_better_horses`) (`[icys_better_horses]`)
 

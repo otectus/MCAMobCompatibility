@@ -239,7 +239,7 @@ public final class CharacterActions {
         }
         Mob actor = GuardProxy.guardOf(identity);
         NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.bridging(actor);
-        if (adapter == null || !adapter.tradesNatively(actor) || unavailable(adapter, actor, identity, player) != null) {
+        if (adapter == null || !adapter.tradesNatively(actor, player) || unavailable(adapter, actor, identity, player) != null) {
             return false;
         }
         if (!McaBinding.admitTrader(constraints)) {

@@ -81,6 +81,7 @@ class RecruitsBindingProbeTest {
             assertTrue(RecruitsBinding.isAvailable() && RecruitsBinding.canHire() && RecruitsBinding.canDisband());
             // The owner's stance and ranged-fire orders, which village defence and add-on targets respect.
             assertTrue(RecruitsBinding.canReadOrders(), "Recruits' stance or ranged-fire accessor moved");
+            assertTrue(RecruitsBinding.canTransferCaravanFollow(), "Recruits' FollowCaravanOwner goal moved");
             for (String line : RecruitsBinding.describeBindings()) {
                 assertTrue(line.endsWith(": ok"), "Unbound: " + line);
             }
@@ -91,6 +92,12 @@ class RecruitsBindingProbeTest {
             assertStatic(events.getDeclaredMethod("createNobleVillager", Villager.class));
             assertStatic(events.getDeclaredMethod("createHiredRecruitFromVillager", ServerLevel.class, Villager.class,
                     EntityType.class, Player.class, group));
+            Class<?> messenger = Class.forName(RECRUITS + "entities.MessengerEntity", false, loader);
+            assertTrue(messenger.getMethod("getMessengerState").getReturnType().isEnum(),
+                    "MessengerEntity#getMessengerState no longer returns an enum.");
+            assertEquals(net.minecraft.server.level.ServerPlayer.class,
+                    messenger.getMethod("getTargetPlayer").getReturnType(),
+                    "MessengerEntity#getTargetPlayer changed return type.");
         }
     }
 

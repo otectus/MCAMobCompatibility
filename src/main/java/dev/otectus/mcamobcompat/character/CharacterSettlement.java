@@ -5,7 +5,6 @@ import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.bridge.GuardProxySync;
-import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import dev.otectus.mcamobcompat.util.ItemStacks;
@@ -23,7 +22,6 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.horse.TraderLlama;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.world.item.ItemStack;
@@ -251,17 +249,17 @@ public final class CharacterSettlement {
     }
 
     /**
-     * Lets the trader's own caravan go: each trader llama or Vinery mule leashed to it is unleashed without a lead
-     * dropping, so no lead is duplicated and no leash names a removed trader. Nothing is tamed, re-leashed or given
-     * an owner, and an animal a player leashed or tamed is not the trader's and is never touched. Freed caravan
-     * companions keep their own timer and wander off when their caravan's time ends.
+     * Lets the trader's own caravan go: every companion leashed to the departing actor is unleashed without a lead
+     * dropping, covering vanilla trader llamas, Vinery caravan mules, and replacement animals from mods such as
+     * Genetic Animals or DragN's Livestock Overhaul alike, so no lead is duplicated and no leash names a removed
+     * trader. Nothing is tamed, re-leashed or given an owner, and an animal leashed to a player or fence is never
+     * touched. Freed caravan companions keep their own timer and wander off when their caravan's time ends.
      */
     static int releaseLlamas(Mob actor) {
         int released = 0;
         for (Mob companion : actor.level().getEntitiesOfClass(Mob.class,
                 actor.getBoundingBox().inflate(LLAMA_RANGE),
-                mob -> mob.getLeashHolder() == actor
-                        && (mob instanceof TraderLlama || WanderingTraderAdapter.isVineryMule(mob)))) {
+                mob -> mob != actor && mob.getLeashHolder() == actor)) {
             companion.dropLeash(true, false);
             released++;
         }
@@ -326,6 +324,9 @@ public final class CharacterSettlement {
             return false;
         }
         GuardIdentityData data = GuardIdentityStore.get(server);
+        if (data.isReadOnly()) {
+            return false;
+        }
         NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(actor);
         List<ItemStack> possessions = adapter == null ? List.of() : adapter.possessions(actor);
         Villager person = stalePerson(actor);
@@ -409,6 +410,9 @@ public final class CharacterSettlement {
             return false;
         }
         GuardIdentityData data = GuardIdentityStore.get(server);
+        if (data.isReadOnly()) {
+            return false;
+        }
         GuardIdentityData.Entry entry = data.findByProxy(person.getUUID());
         if (data.isReadOnly() || entry == null) {
             return false;

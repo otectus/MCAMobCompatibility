@@ -47,3 +47,9 @@ run-gametest/
 # Checked-in validation evidence; runtime worlds/JARs remain excluded.
 !docs/validation/*.log
 !docs/validation/**/*.log
+
+# Python bytecode & OS metadata
+__pycache__/
+*.py[cod]
+*$py.class
+.DS_Store

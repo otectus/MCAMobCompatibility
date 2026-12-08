@@ -147,6 +147,7 @@ public final class CrimeGameTests {
         T mob = type.create(h.getLevel());
         mob.moveTo(Vec3.atBottomCenterOf(h.absolutePos(at)));
         mob.setNoAi(true);
+        mob.setPersistenceRequired();
         mob.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
         h.getLevel().addFreshEntity(mob);
         return mob;
@@ -170,7 +171,7 @@ public final class CrimeGameTests {
         TestPlayers.leave(player);
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 120)
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "crime_players", timeoutTicks = 120)
     public static void killingABridgedPillagerIsNoCrimeToMcaCrime(GameTestHelper h) {
         floor(h);
         Mob pillager = vanilla(h, EntityType.PILLAGER, new BlockPos(8, 1, 8));
@@ -193,7 +194,7 @@ public final class CrimeGameTests {
         });
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 120)
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "crime_players", timeoutTicks = 120)
     public static void killingABridgedWitchIsNoCrimeToMcaCrime(GameTestHelper h) {
         floor(h);
         Mob witch = vanilla(h, EntityType.WITCH, new BlockPos(8, 1, 8));
@@ -216,7 +217,7 @@ public final class CrimeGameTests {
         });
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 120)
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "crime_players", timeoutTicks = 120)
     public static void strikingAVisitingTraderIsAnAssaultOnItsPersonToMcaCrime(GameTestHelper h) {
         floor(h);
         WanderingTrader trader = vanilla(h, EntityType.WANDERING_TRADER, new BlockPos(8, 1, 8));
@@ -246,7 +247,7 @@ public final class CrimeGameTests {
      * Pillager watching a player strike a villager is MCA: Crime's rule to apply, not this mod's to hide.
      * This records what it does.
      */
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 120, required = false)
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "crime_players", timeoutTicks = 120, required = false)
     public static void aRaidersHiddenPersonIsNoWitnessToMcaCrime(GameTestHelper h) {
         floor(h);
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(McaMobCompat.location("mca", "male_villager")).orElseThrow();

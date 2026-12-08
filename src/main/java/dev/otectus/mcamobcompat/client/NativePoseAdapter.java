@@ -312,8 +312,13 @@ final class NativePoseAdapter {
             return null;
         }
         HumanoidModel.ArmPose custom = ClientProxyPairs.customItemArmPose(actor, hand, stack);
-        return custom != null && custom != HumanoidModel.ArmPose.EMPTY && custom != HumanoidModel.ArmPose.ITEM
-                ? custom : null;
+        if (custom == null || custom == HumanoidModel.ArmPose.EMPTY || custom == HumanoidModel.ArmPose.ITEM) {
+            return null;
+        }
+        if (ArtificeGunPose.kindOf(custom) != null && !ArtificeGunPose.shouldRaiseGun(actor, hand, stack)) {
+            return null;
+        }
+        return custom;
     }
 
     /** The arm pose for one hand, from the actor's own item and item use, as the player renderer reads it. */
@@ -396,7 +401,7 @@ final class NativePoseAdapter {
         HumanoidModel.ArmPose main = mainCustom != null ? mainCustom
                 : (illager != null ? illager : armPose(actor, InteractionHand.MAIN_HAND));
         HumanoidModel.ArmPose off = armPose(actor, InteractionHand.OFF_HAND);
-        if (main.isTwoHanded()) {
+        if (main.isTwoHanded() || ArtificeGunPose.kindOf(main) == ArtificeGunPose.Kind.RIFLE) {
             off = actor.getOffhandItem().isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
         }
         if (actor.getMainArm() == HumanoidArm.RIGHT) {
