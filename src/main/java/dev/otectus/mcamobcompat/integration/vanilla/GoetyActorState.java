@@ -132,6 +132,18 @@ public final class GoetyActorState {
     }
 
     /**
+     * Whether a Goety entity currently belongs to a player or master owner ({@code getTrueOwner} or
+     * {@code getMasterOwner} returns non-null). Checked per instance so servants never turn into wild outlaws.
+     */
+    public static boolean isOwned(LivingEntity actor) {
+        if (actor == null) {
+            return false;
+        }
+        Handles h = handles(actor.getClass());
+        return invokeObject(h.getTrueOwner, actor) != null || invokeObject(h.getMasterOwner, actor) != null;
+    }
+
+    /**
      * Whether this Goety caster/channeler is actively in a casting, channeling, or healing state,
      * including goals that drive {@code ANIM_STATE} rather than {@code SpellcasterIllager#IS_CASTING_SPELL}.
      */
@@ -255,6 +267,17 @@ public final class GoetyActorState {
         }
     }
 
+    private static Object invokeObject(Method method, Object target) {
+        if (method == null) {
+            return null;
+        }
+        try {
+            return method.invoke(target);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return null;
+        }
+    }
+
     private static int readInt(Field field, Object target) {
         if (field == null) {
             return 0;
@@ -274,11 +297,14 @@ public final class GoetyActorState {
         final Method isBreathing;
         final Method isHealing;
         final Method isShoot;
+        final Method getTrueOwner;
+        final Method getMasterOwner;
         final Field attackTick;
         final Field healTick;
 
         private Handles(Method isStorm, Method isMeleeAttacking, Method getCurrentAnimation,
                         Method isAttacking, Method isBreathing, Method isHealing, Method isShoot,
+                        Method getTrueOwner, Method getMasterOwner,
                         Field attackTick, Field healTick) {
             this.isStorm = isStorm;
             this.isMeleeAttacking = isMeleeAttacking;
@@ -287,6 +313,8 @@ public final class GoetyActorState {
             this.isBreathing = isBreathing;
             this.isHealing = isHealing;
             this.isShoot = isShoot;
+            this.getTrueOwner = getTrueOwner;
+            this.getMasterOwner = getMasterOwner;
             this.attackTick = attackTick;
             this.healTick = healTick;
         }
@@ -300,8 +328,22 @@ public final class GoetyActorState {
                     findBoolMethod(cls, "isBreathing"),
                     findBoolMethod(cls, "isHealing"),
                     findBoolMethod(cls, "isShoot"),
+                    findObjectMethod(cls, "getTrueOwner"),
+                    findObjectMethod(cls, "getMasterOwner"),
                     findIntField(cls, "attackTick"),
                     findIntField(cls, "healTick"));
+        }
+
+        private static Method findObjectMethod(Class<?> cls, String name) {
+            try {
+                Method m = cls.getMethod(name);
+                if (!m.getReturnType().isPrimitive()) {
+                    m.setAccessible(true);
+                    return m;
+                }
+            } catch (NoSuchMethodException | SecurityException ignored) {
+            }
+            return null;
         }
 
         private static Method findBoolMethod(Class<?> cls, String name) {

@@ -119,6 +119,13 @@ public final class McaBinding {
     private static volatile Method getGenetics;
     private static volatile Method getGender;
 
+    /** {@code VillagerEntityMCA#getTraits()} and {@code Traits.LEFT_HANDED}: view arm handedness alignment. */
+    private static volatile Method getTraits;
+    private static volatile Field leftHandedTraitField;
+    private static volatile Method hasTraitMethod;
+    private static volatile Method addTraitMethod;
+    private static volatile Method removeTraitMethod;
+
     /** Residency: how a proxy gets a home village, so the addons that key a deed to one find it. */
     private static volatile Method getResidency;
     private static volatile Method seekHome;
@@ -230,11 +237,16 @@ public final class McaBinding {
     private static volatile Method familyGet;
     private static volatile Method familyLookup;
     private static volatile Method familyRemove;
+    private static volatile Method familyWillBeRemembered;
 
     /** {@code Config#getInstance()} and its {@code useMCAVoices} / {@code useVanillaVoices} flags. */
     private static volatile Method configInstance;
     private static volatile Field useMcaVoicesField;
     private static volatile Field useVanillaVoicesField;
+
+    /** Lazy client-only lookup of {@code InteractScreen#villager}; never loaded on dedicated servers. */
+    private static volatile Class<?> interactScreenClass;
+    private static volatile Field interactScreenVillagerField;
 
     /** Members that failed to bind or were retired, with the reason, for {@code /mcamobcompat mca}. */
     private static final Map<String, String> FAILURES = new ConcurrentHashMap<>();
@@ -479,6 +491,29 @@ public final class McaBinding {
             if (getGender != null && !getGender.getReturnType().isEnum()) {
                 warnMissing("getGender", new NoSuchMethodException("getGender is not an enum"));
                 getGender = null;
+            }
+        }
+
+        getTraits = findMethod(villagerClass, "getTraits", 0);
+        if (getTraits != null) {
+            Class<?> traitsClass = getTraits.getReturnType();
+            try {
+                Field field = traitsClass.getField("LEFT_HANDED");
+                if (!Modifier.isStatic(field.getModifiers())) {
+                    throw new NoSuchFieldException("Traits.LEFT_HANDED is not static");
+                }
+                Class<?> traitType = field.getType();
+                Method has = typed(traitsClass, "hasTrait", boolean.class, traitType);
+                Method add = typed(traitsClass, "addTrait", void.class, traitType);
+                Method remove = typed(traitsClass, "removeTrait", void.class, traitType);
+                if (has != null && add != null && remove != null) {
+                    leftHandedTraitField = field;
+                    hasTraitMethod = has;
+                    addTraitMethod = add;
+                    removeTraitMethod = remove;
+                }
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
+                warnMissing("Traits.LEFT_HANDED", t);
             }
         }
 
@@ -1189,6 +1224,68 @@ public final class McaBinding {
         }
     }
 
+    /** Whether left-handedness trait binding is available on this MCA jar. */
+    public static boolean canSyncLeftHanded() {
+        return getTraits != null && leftHandedTraitField != null
+                && hasTraitMethod != null && addTraitMethod != null && removeTraitMethod != null;
+    }
+
+    /** Whether {@code entity} currently carries MCA's {@code Traits.LEFT_HANDED} trait, or empty when unbound. */
+    public static Optional<Boolean> hasLeftHandedTrait(Entity entity) {
+        Method traitsAccessor = getTraits;
+        Field traitField = leftHandedTraitField;
+        Method has = hasTraitMethod;
+        if (traitsAccessor == null || traitField == null || has == null || !isBoundVillager(entity)) {
+            return Optional.empty();
+        }
+        try {
+            Object trait = traitField.get(null);
+            if (trait == null) {
+                return Optional.empty();
+            }
+            Object traits = traitsAccessor.invoke(entity);
+            return traits != null ? Optional.of(Boolean.TRUE.equals(has.invoke(traits, trait))) : Optional.empty();
+        } catch (Throwable t) {
+            hasTraitMethod = null;
+            retire("hasTrait", t);
+            return Optional.empty();
+        }
+    }
+
+    /** Sets or clears MCA's {@code Traits.LEFT_HANDED} trait on {@code entity} (intended for client render views). */
+    public static boolean setLeftHandedTrait(Entity entity, boolean leftHanded) {
+        Method traitsAccessor = getTraits;
+        Field traitField = leftHandedTraitField;
+        Method has = hasTraitMethod;
+        Method add = addTraitMethod;
+        Method remove = removeTraitMethod;
+        if (traitsAccessor == null || traitField == null || has == null || add == null || remove == null
+                || !isBoundVillager(entity)) {
+            return false;
+        }
+        try {
+            Object trait = traitField.get(null);
+            Object traits = traitsAccessor.invoke(entity);
+            if (trait == null || traits == null) {
+                return false;
+            }
+            boolean current = Boolean.TRUE.equals(has.invoke(traits, trait));
+            if (current != leftHanded) {
+                if (leftHanded) {
+                    add.invoke(traits, trait);
+                } else {
+                    remove.invoke(traits, trait);
+                }
+            }
+            return true;
+        } catch (Throwable t) {
+            addTraitMethod = null;
+            removeTraitMethod = null;
+            retire("setLeftHandedTrait", t);
+            return false;
+        }
+    }
+
     /**
      * The fields of one of MCA's editor save requests, read from the request object MCA's network
      * handed to the hook: the command, the target's UUID and the payload. Works on both request shapes
@@ -1252,6 +1349,23 @@ public final class McaBinding {
         try {
             Class.forName(root + ".network.c2s.InteractionDialogueMessage", false, McaBinding.class.getClassLoader());
             Class.forName(root + ".network.c2s.InteractionDialogueInitMessage", false, McaBinding.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError absent) {
+            return false;
+        }
+    }
+
+    /**
+     * Loads MCA 7.7+'s {@code ExtendedMeleeAttackTask} without initialising it, so the combat task hook
+     * lands (when Better Mob Combat is present) before the start-up report runs. False on MCA 7.6 or if absent.
+     */
+    public static boolean loadCombatTaskClass() {
+        String root = packageRoot;
+        if (root == null) {
+            return false;
+        }
+        try {
+            Class.forName(root + ".entity.ai.brain.tasks.ExtendedMeleeAttackTask", false, McaBinding.class.getClassLoader());
             return true;
         } catch (ClassNotFoundException | LinkageError absent) {
             return false;
@@ -1380,6 +1494,8 @@ public final class McaBinding {
             }
             return true;
         } catch (ReflectiveOperationException | RuntimeException t) {
+            setDespawnDelay = null;
+            getDespawnDelay = null;
             retire("setDespawnDelay", t);
             return false;
         }
@@ -1403,6 +1519,8 @@ public final class McaBinding {
             }
             return false;
         } catch (ReflectiveOperationException | RuntimeException t) {
+            setDespawnDelay = null;
+            getDespawnDelay = null;
             retire("setDespawnDelay", t);
             return false;
         }
@@ -1417,6 +1535,7 @@ public final class McaBinding {
         try {
             return (int) get.invoke(entity) > 0;
         } catch (ReflectiveOperationException | RuntimeException t) {
+            getDespawnDelay = null;
             retire("getDespawnDelay", t);
             return false;
         }
@@ -1433,6 +1552,7 @@ public final class McaBinding {
             leave.invoke(residency.invoke(entity));
             return true;
         } catch (ReflectiveOperationException | RuntimeException t) {
+            leaveHome = null;
             retire("leaveHome", t);
             return false;
         }
@@ -1486,6 +1606,7 @@ public final class McaBinding {
             }
             return false;
         } catch (Throwable t) {
+            getMemories = null;
             retire("getMemories", t);
             return true;
         }
@@ -1506,8 +1627,15 @@ public final class McaBinding {
             if (node == null) {
                 return false;
             }
-            return !Boolean.FALSE.equals(node.getClass().getMethod("willBeRemembered").invoke(node));
+            Method method = familyWillBeRemembered;
+            if (method == null) {
+                method = node.getClass().getMethod("willBeRemembered");
+                familyWillBeRemembered = method;
+            }
+            return !Boolean.FALSE.equals(method.invoke(node));
         } catch (Throwable t) {
+            familyLookup = null;
+            familyWillBeRemembered = null;
             retire("FamilyTreeNode.willBeRemembered", t);
             return true;
         }
@@ -1536,6 +1664,8 @@ public final class McaBinding {
         try {
             return Optional.of(test.test(person, player));
         } catch (RuntimeException t) {
+            villageSpaceRule = null;
+            villageSpaceField = null;
             retire("Constraint.VILLAGE_HAS_SPACE", t);
             return Optional.empty();
         }
@@ -1701,6 +1831,7 @@ public final class McaBinding {
             return value instanceof Optional<?> optional && optional.orElse(null) instanceof Player found
                     ? Optional.of(found) : Optional.empty();
         } catch (ReflectiveOperationException | RuntimeException t) {
+            getInteractingPlayer = null;
             retire("getInteractingPlayer", t);
             return Optional.empty();
         }
@@ -1720,6 +1851,7 @@ public final class McaBinding {
             stop.invoke(handler.invoke(entity));
             return true;
         } catch (ReflectiveOperationException | RuntimeException t) {
+            stopInteracting = null;
             retire("stopInteracting", t);
             return false;
         }
@@ -1768,6 +1900,7 @@ public final class McaBinding {
         lines.add("getMoveState: " + state(getMoveState != null));
         lines.add("setMoveState: " + state(setMoveState != null));
         lines.add("getGenetics/getGender: " + state(getGenetics != null && getGender != null));
+        lines.add("getTraits/LEFT_HANDED (handedness): " + state(canSyncLeftHanded()));
         lines.add("getHearts: " + state(getHearts != null));
         lines.add("modHearts: " + state(modHearts != null));
         lines.add("setHearts: " + state(setHearts != null));
@@ -1794,7 +1927,7 @@ public final class McaBinding {
     }
 
     /** How many lines {@link #describeBindings} always returns, bound or not. */
-    public static final int BINDING_LINES = 31;
+    public static final int BINDING_LINES = 32;
 
     /** Members that failed to bind or were retired this session, with the reason. */
     public static Map<String, String> failures() {
@@ -1860,6 +1993,11 @@ public final class McaBinding {
         setMoveState = null;
         getGenetics = null;
         getGender = null;
+        getTraits = null;
+        leftHandedTraitField = null;
+        hasTraitMethod = null;
+        addTraitMethod = null;
+        removeTraitMethod = null;
         getResidency = null;
         seekHome = null;
         getHomeVillage = null;
@@ -1871,6 +2009,7 @@ public final class McaBinding {
         familyGet = null;
         familyLookup = null;
         familyRemove = null;
+        familyWillBeRemembered = null;
         commandHandlerEntity = null;
         getClothes = null;
         setClothes = null;
@@ -1900,7 +2039,61 @@ public final class McaBinding {
         configInstance = null;
         useMcaVoicesField = null;
         useVanillaVoicesField = null;
+        interactScreenClass = null;
+        interactScreenVillagerField = null;
         FAILURES.clear();
+    }
+
+    /**
+     * Reads MCA's {@code InteractScreen#villager} lazily without loading any client screen class during common
+     * setup, so dedicated servers and {@code McaBindingProbeTest} remain clean. Returns empty for any other screen.
+     */
+    public static Optional<Entity> interactScreenVillager(Object screen) {
+        if (screen == null) {
+            return Optional.empty();
+        }
+        Class<?> cls = screen.getClass();
+        Field field = interactScreenVillagerField;
+        if (interactScreenClass != cls) {
+            String name = cls.getName();
+            if (!name.endsWith(".client.gui.InteractScreen") || !isMcaPackageClass(name)) {
+                return Optional.empty();
+            }
+            field = resolveInteractScreenVillagerField(cls);
+        }
+        if (field == null) {
+            return Optional.empty();
+        }
+        try {
+            Object value = field.get(screen);
+            return value instanceof Entity entity ? Optional.of(entity) : Optional.empty();
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    private static boolean isMcaPackageClass(String name) {
+        for (String root : PACKAGE_ROOTS) {
+            if (name.startsWith(root + ".")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static synchronized Field resolveInteractScreenVillagerField(Class<?> cls) {
+        if (interactScreenClass == cls) {
+            return interactScreenVillagerField;
+        }
+        Field resolvedField = null;
+        try {
+            resolvedField = cls.getDeclaredField("villager");
+            resolvedField.setAccessible(true);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        }
+        interactScreenVillagerField = resolvedField;
+        interactScreenClass = cls;
+        return resolvedField;
     }
 
     /** Registry-id gate first -- cheap, and authoritative -- then the bound class. */
@@ -1932,9 +2125,10 @@ public final class McaBinding {
 
     /** One warning, then the member is gone for the session, so a broken call cannot spam the log. */
     private static void retire(String member, Throwable t) {
-        FAILURES.putIfAbsent(member, "retired: " + t);
-        McaMobCompat.LOGGER.warn("MCA binding: '{}' threw and has been disabled for this session.",
-                member, t);
+        if (FAILURES.putIfAbsent(member, "retired: " + t) == null) {
+            McaMobCompat.LOGGER.warn("MCA binding: '{}' threw and has been disabled for this session.",
+                    member, t);
+        }
     }
 
     private static String state(boolean ok) {

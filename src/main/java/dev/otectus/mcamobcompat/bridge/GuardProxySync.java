@@ -195,16 +195,18 @@ public final class GuardProxySync {
             proxy.stopRiding();
         }
         pin(guard, proxy);
-        if (proxy.getAirSupply() < proxy.getMaxAirSupply()) {
+        if (proxy.getAirSupply() < proxy.getMaxAirSupply() - 20) {
             proxy.setAirSupply(proxy.getMaxAirSupply());
         }
 
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(guard);
         NativeCharacterAdapter owner = adapter != null ? adapter : NativeCharacterAdapters.claimant(guard);
-        boolean suspended = adapter == null && owner != null && owner.claimsExclusively();
+        boolean readOnly = level.getServer() != null && GuardIdentityStore.get(level.getServer()).isReadOnly();
+        boolean suspended = adapter == null
+                && (owner != null || (level.getServer() != null && GuardIdentityStore.hasRecord(level.getServer(), guard.getUUID())));
         boolean isolated = owner != null && owner.isolatesIdentity();
         GuardProxy.isolate(proxy, owner);
-        GuardProxy.markHostile(proxy, owner != null && owner.hostileRole());
+        GuardProxy.markHostile(proxy, owner != null && owner.isCurrentlyHostile(guard));
         boolean mirroring = adapter != null && adapter.opensMcaInteraction();
         if (isolated) {
             // An isolated person never holds a target: nothing of MCA may read it as attacking anybody.
@@ -250,7 +252,7 @@ public final class GuardProxySync {
         }
 
         if (proxy.tickCount % SLOW_INTERVAL == 0) {
-            if (!suspended) {
+            if (!suspended && !readOnly) {
                 reassertProfession(guard, proxy);
                 if (adapter != null) {
                     adapter.maintainIdentity(guard, proxy);
@@ -259,7 +261,7 @@ public final class GuardProxySync {
             if (mirroring) {
                 CharacterCommandRouter.reconcileMovement(guard, proxy, adapter);
             }
-            if (!suspended) {
+            if (!suspended && !readOnly) {
                 reconcileNames(guard, proxy, owner);
             }
             GuardIdentityStore.synchronize(guard);
@@ -396,7 +398,7 @@ public final class GuardProxySync {
         proxy.moveTo(guard.getX(), guard.getY(), guard.getZ(), guard.getYRot(), guard.getXRot());
         proxy.setYHeadRot(guard.getYHeadRot());
         proxy.setYBodyRot(guard.yBodyRot);
-        GuardProxy.hide(proxy);
+        GuardProxy.hide(proxy, guard);
     }
 
     private static void sendPairingIfChanged(Mob guard, Villager proxy) {

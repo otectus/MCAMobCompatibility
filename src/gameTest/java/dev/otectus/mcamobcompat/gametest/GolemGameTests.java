@@ -43,6 +43,7 @@ public final class GolemGameTests {
                 "Golems Kill Creepers' gamerules are missing: " + before);
         Villager villager = ProxyGameTests.mcaVillager(h, new BlockPos(6, 1, 8));
         Creeper creeper = h.spawnWithNoFreeWill(EntityType.CREEPER, new BlockPos(9, 1, 8));
+        creeper.setPersistenceRequired();
         creeper.setTarget(villager);
         h.runAtTickTime(30, () -> {
             try {

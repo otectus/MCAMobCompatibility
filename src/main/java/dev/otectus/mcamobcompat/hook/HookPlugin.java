@@ -83,6 +83,35 @@ public final class HookPlugin implements IMixinConfigPlugin {
         }
     }
 
+    /** Whether the current environment is a dedicated server. Safe in uninitialized test harnesses. */
+    static boolean isDedicatedServer() {
+        try {
+            Object dist = net.neoforged.fml.loading.FMLEnvironment.dist;
+            return dist != null && "DEDICATED_SERVER".equals(String.valueOf(dist));
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Whether {@code ownerModId} is loaded in this runtime; returns {@code true} when undecidable in tests. */
+    static boolean isOwnerLoaded(String ownerModId) {
+        try {
+            net.neoforged.fml.ModList modList = net.neoforged.fml.ModList.get();
+            if (modList != null) {
+                return modList.isLoaded(ownerModId);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            LoadingModList mods = LoadingModList.get();
+            if (mods != null) {
+                return mods.getModFileById(ownerModId) != null;
+            }
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
     @Override
     public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
     }

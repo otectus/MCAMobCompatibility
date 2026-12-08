@@ -30,7 +30,37 @@ import java.util.UUID;
  */
 public final class MobCompatibilityAPI {
 
+    /** Scoreboard tag placed on hidden MCA identity proxy villagers. */
+    public static final String PROXY_TAG = GuardProxy.TAG_PROXY;
+
+    /** Scoreboard tag placed on hidden MCA identity proxies while their actor's role is hostile. */
+    public static final String HOSTILE_TAG = GuardProxy.TAG_HOSTILE;
+
     private MobCompatibilityAPI() {
+    }
+
+    /**
+     * Whether {@code entity} is a hidden MCA villager identity standing in for a native actor
+     * (side-agnostic, null-safe). External mods (e.g. witness/crime scans) should ignore proxies.
+     */
+    public static boolean isProxy(Entity entity) {
+        try {
+            return entity != null && GuardProxy.isProxy(entity);
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether {@code entity} is an isolated hidden proxy (invulnerable to mob targeting and social
+     * assault propagation, such as an outlaw Pillager or provoked wizard's identity).
+     */
+    public static boolean isIsolatedProxy(Entity entity) {
+        try {
+            return entity != null && GuardProxy.isProxy(entity) && entity.isInvulnerable();
+        } catch (RuntimeException failure) {
+            return false;
+        }
     }
 
     /** A farmed animal -- a cow, sheep, pig, chicken, or any mod's replacement for one. */

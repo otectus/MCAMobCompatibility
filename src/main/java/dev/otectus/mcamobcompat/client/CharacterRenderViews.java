@@ -4,6 +4,7 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.character.CharacterRole;
 import dev.otectus.mcamobcompat.mca.McaBinding;
+import dev.otectus.mcamobcompat.mca.VillagerDataIds;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -13,7 +14,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.Villager;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -59,8 +62,20 @@ public final class CharacterRenderViews {
     /** How often a view in use is reconciled with its identity, in client ticks. */
     private static final int RECONCILE_INTERVAL = 10;
 
-    /** The data ids every entity shares; a person's appearance lives above them. */
-    private static final int FIRST_SUBCLASS_ID = 16;
+    /** Minimum client ticks between retries when Townstead mirror data was not yet available. */
+    private static final long TOWNSTEAD_RETRY_INTERVAL = 20L;
+
+    /** Maximum number of released synthetic view IDs kept for reuse across view replacements. */
+    private static final int RECYCLED_VIEW_ID_LIMIT = 512;
+
+    /**
+     * Synthetic negative entity IDs for detached preview views, guaranteed disjoint from all server-assigned
+     * positive entity IDs on dedicated servers so {@link TownsteadRenderBridge} never collides with live villagers.
+     */
+    private static final java.util.concurrent.atomic.AtomicInteger SYNTHETIC_VIEW_IDS =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    private static final Deque<Integer> RECYCLED_VIEW_IDS = new ArrayDeque<>();
 
     /** Identity UUID to its view. Access-ordered, so the eldest is the least recently drawn. */
     private static final Map<UUID, View> VIEWS = new LinkedHashMap<>(64, 0.75F, true);
@@ -96,6 +111,8 @@ public final class CharacterRenderViews {
         boolean townsteadSynced;
         /** Client clock of the last Townstead sync check, capping retries to once per tick. */
         long townsteadCheckedAt = Long.MIN_VALUE;
+        /** Cached left-handed trait alignment state matching {@code actor.getMainArm()}. */
+        Boolean leftHanded;
 
         View(Villager villager, int identityId) {
             this.villager = villager;
@@ -114,7 +131,7 @@ public final class CharacterRenderViews {
         View view = VIEWS.get(identity.getUUID());
         if (view == null || view.identityId != identity.getId() || view.villager.level() != level
                 || view.villager.getType() != identity.getType()) {
-            release(view);
+            dispose(view);
             view = create(identity, level);
             if (view == null) {
                 return null;
@@ -124,7 +141,7 @@ public final class CharacterRenderViews {
                 Iterator<Map.Entry<UUID, View>> eldest = VIEWS.entrySet().iterator();
                 View evicted = eldest.next().getValue();
                 eldest.remove();
-                release(evicted);
+                dispose(evicted);
             }
         }
         view.lastUsed = clock;
@@ -154,10 +171,12 @@ public final class CharacterRenderViews {
                 syncTownstead(identity, view);
             }
         }
-        if (!view.townsteadSynced && clock != view.townsteadCheckedAt && TownsteadRenderBridge.anyOptionEnabled()) {
+        if (!view.townsteadSynced
+                && (view.townsteadCheckedAt == Long.MIN_VALUE || clock - view.townsteadCheckedAt >= TOWNSTEAD_RETRY_INTERVAL)
+                && TownsteadRenderBridge.anyOptionEnabled()) {
             syncTownstead(identity, view);
         } else if (view.townsteadMirrored && !TownsteadRenderBridge.anyOptionEnabled()) {
-            release(view);
+            releaseTownstead(view);
         }
         String outfit = outfitFor(view, actor, pair);
         if (!Objects.equals(outfit, view.outfit)) {
@@ -174,12 +193,36 @@ public final class CharacterRenderViews {
             }
             dress(view, outfit);
         }
+        alignHandedness(view, actor);
         return view.villager;
+    }
+
+    private static void alignHandedness(View view, LivingEntity actor) {
+        if (actor == null || !McaBinding.canSyncLeftHanded()) {
+            return;
+        }
+        boolean wantLeft = actor.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT;
+        if (Objects.equals(view.leftHanded, wantLeft)) {
+            return;
+        }
+        Boolean current = McaBinding.hasLeftHandedTrait(view.villager).orElse(null);
+        if (current != null && current.booleanValue() != wantLeft) {
+            Map<Integer, Object> before = values(view.villager);
+            if (McaBinding.setLeftHandedTrait(view.villager, wantLeft)) {
+                Map<Integer, Object> after = values(view.villager);
+                for (Map.Entry<Integer, Object> entry : after.entrySet()) {
+                    if (!Objects.equals(entry.getValue(), before.get(entry.getKey()))) {
+                        view.outfitIds.add(entry.getKey());
+                    }
+                }
+            }
+        }
+        view.leftHanded = wantLeft;
     }
 
     /** Drops this identity's view for a fresh, exact copy of the person. */
     private static View replace(Villager identity, ClientLevel level) {
-        release(VIEWS.remove(identity.getUUID()));
+        dispose(VIEWS.remove(identity.getUUID()));
         View fresh = create(identity, level);
         if (fresh == null) {
             return null;
@@ -258,6 +301,16 @@ public final class CharacterRenderViews {
         return values;
     }
 
+    static int nextSyntheticViewId() {
+        synchronized (RECYCLED_VIEW_IDS) {
+            Integer recycled = RECYCLED_VIEW_IDS.pollFirst();
+            if (recycled != null) {
+                return recycled;
+            }
+        }
+        return -100_000 - (SYNTHETIC_VIEW_IDS.incrementAndGet() & 0x3FFF_FFFF);
+    }
+
     private static View create(Villager identity, ClientLevel level) {
         try {
             EntityType<?> type = identity.getType();
@@ -265,6 +318,7 @@ public final class CharacterRenderViews {
             if (!(created instanceof Villager villager)) {
                 throw new IllegalStateException(EntityType.getKey(type) + " did not create a villager");
             }
+            villager.setId(nextSyntheticViewId());
             View view = new View(villager, identity.getId());
             copyAppearance(identity, view);
             view.fingerprint = fingerprint(identity);
@@ -286,30 +340,48 @@ public final class CharacterRenderViews {
      * when the view holds a value the identity no longer does, which only a fresh view can undo.
      */
     private static boolean copyAppearance(Villager identity, View view) {
+        view.leftHanded = null;
         List<SynchedEntityData.DataValue<?>> source = identity.getEntityData().getNonDefaultValues();
-        List<SynchedEntityData.DataValue<?>> copied = new ArrayList<>();
-        Set<Integer> ids = new HashSet<>();
-        if (source != null) {
-            for (SynchedEntityData.DataValue<?> value : source) {
-                if (value.id() >= FIRST_SUBCLASS_ID) {
-                    copied.add(value);
-                    ids.add(value.id());
-                }
-            }
-        }
         List<SynchedEntityData.DataValue<?>> held = view.villager.getEntityData().getNonDefaultValues();
         if (held != null) {
-            for (SynchedEntityData.DataValue<?> value : held) {
-                if (value.id() >= FIRST_SUBCLASS_ID && !ids.contains(value.id()) && !view.outfitIds.contains(value.id())) {
+            for (int i = 0, n = held.size(); i < n; i++) {
+                int id = held.get(i).id();
+                if (VillagerDataIds.isAppearanceDataId(id)
+                        && !view.outfitIds.contains(id)
+                        && !containsDataId(source, id)) {
                     return false;
                 }
             }
         }
-        if (!copied.isEmpty()) {
-            view.villager.getEntityData().assignValues(copied);
+        if (source != null && !source.isEmpty()) {
+            List<SynchedEntityData.DataValue<?>> copied = null;
+            for (int i = 0, n = source.size(); i < n; i++) {
+                SynchedEntityData.DataValue<?> value = source.get(i);
+                if (VillagerDataIds.isAppearanceDataId(value.id())) {
+                    if (copied == null) {
+                        copied = new ArrayList<>();
+                    }
+                    copied.add(value);
+                }
+            }
+            if (copied != null) {
+                view.villager.getEntityData().assignValues(copied);
+            }
         }
         view.villager.refreshDimensions();
         return true;
+    }
+
+    private static boolean containsDataId(List<SynchedEntityData.DataValue<?>> values, int id) {
+        if (values == null) {
+            return false;
+        }
+        for (int i = 0, n = values.size(); i < n; i++) {
+            if (values.get(i).id() == id) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A cheap hash of the identity's synced appearance: ids and values, no allocation of NBT. */
@@ -319,10 +391,11 @@ public final class CharacterRenderViews {
             return 0;
         }
         int hash = 1;
-        for (SynchedEntityData.DataValue<?> value : values) {
-            if (value.id() >= FIRST_SUBCLASS_ID) {
+        for (int i = 0, n = values.size(); i < n; i++) {
+            SynchedEntityData.DataValue<?> value = values.get(i);
+            if (VillagerDataIds.isAppearanceDataId(value.id())) {
                 hash = 31 * hash + value.id();
-                hash = 31 * hash + (value.value() == null ? 0 : value.value().hashCode());
+                hash = 31 * hash + Objects.hashCode(value.value());
             }
         }
         return hash;
@@ -331,14 +404,16 @@ public final class CharacterRenderViews {
     private static void syncTownstead(Villager identity, View view) {
         if (TownsteadRenderBridge.anyOptionEnabled()) {
             view.townsteadSynced = TownsteadRenderBridge.sync(identity, view.villager);
-            view.townsteadMirrored = true;
+            if (view.townsteadSynced) {
+                view.townsteadMirrored = true;
+            }
             view.townsteadCheckedAt = clock;
         } else if (view.townsteadMirrored) {
-            release(view);
+            releaseTownstead(view);
         }
     }
 
-    private static void release(View view) {
+    private static void releaseTownstead(View view) {
         if (view != null && view.townsteadMirrored) {
             TownsteadRenderBridge.release(view.villager);
             view.townsteadMirrored = false;
@@ -346,10 +421,25 @@ public final class CharacterRenderViews {
         }
     }
 
+    private static void dispose(View view) {
+        if (view == null) {
+            return;
+        }
+        releaseTownstead(view);
+        int viewId = view.villager.getId();
+        if (viewId <= -100_001) {
+            synchronized (RECYCLED_VIEW_IDS) {
+                if (RECYCLED_VIEW_IDS.size() < RECYCLED_VIEW_ID_LIMIT) {
+                    RECYCLED_VIEW_IDS.offerLast(viewId);
+                }
+            }
+        }
+    }
+
     /** Forgets one identity's view and failure, after its association changed. */
     public static void invalidate(UUID identity) {
         if (identity != null) {
-            release(VIEWS.remove(identity));
+            dispose(VIEWS.remove(identity));
             FAILED.remove(identity);
         }
     }
@@ -365,7 +455,7 @@ public final class CharacterRenderViews {
             View view = it.next();
             if (clock - view.lastUsed > IDLE_TICKS || view.villager.level() != level) {
                 it.remove();
-                release(view);
+                dispose(view);
             }
         }
         if (clock % 1200 == 0) {
@@ -376,11 +466,16 @@ public final class CharacterRenderViews {
     /** Drops every view, on logout and level change. */
     public static void clear() {
         for (View view : VIEWS.values()) {
-            release(view);
+            releaseTownstead(view);
         }
         VIEWS.clear();
         FAILED.clear();
+        synchronized (RECYCLED_VIEW_IDS) {
+            RECYCLED_VIEW_IDS.clear();
+        }
+        SYNTHETIC_VIEW_IDS.set(0);
         NativePoseAdapter.clear();
+        ArtificeGunPose.clear();
     }
 
     /** How many views are cached, for diagnostics and the profiling notes. */

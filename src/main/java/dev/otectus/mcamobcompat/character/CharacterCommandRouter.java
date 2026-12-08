@@ -140,7 +140,7 @@ public final class CharacterCommandRouter {
             return CharacterActions.onCommand(deciding, owner, identity, player, command);
         }
         if (deciding != null && owner != null && "trade".equals(command.trim().toLowerCase(Locale.ROOT))
-                && deciding.tradesNatively(owner)) {
+                && deciding.tradesNatively(owner, player)) {
             // MCA's Trade on the person of an actor with a shop of its own -- a Workers merchant, a noble -- is that
             // shop, never the person's: checked for this sender as every vanilla character's actions are.
             Hooks.called(Hooks.MCA_COMMAND);

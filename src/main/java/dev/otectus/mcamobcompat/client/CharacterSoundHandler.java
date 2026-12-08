@@ -8,6 +8,7 @@ import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
+import dev.otectus.mcamobcompat.util.ModIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -18,6 +19,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
@@ -77,26 +79,34 @@ public final class CharacterSoundHandler {
             return;
         }
 
-        if (!McaBinding.usesMcaVoices()) {
-            if (!McaBinding.usesVanillaVoices()) {
-                event.setSound(null);
-            }
-            return;
-        }
-
         Villager identity = ProxyPairs.clientIdentityOf(match.actor());
         if (identity == null) {
             return;
         }
-        boolean female = "FEMALE".equals(McaBinding.gender(identity).orElse("MALE"));
-        ResourceLocation targetId = CharacterVoices.mcaSoundLocation(sound.kind(), female, match.actor().isSleeping());
-        if (targetId == null) {
-            // Normal adult MCA villagers are silent on ambient ticks.
-            event.setSound(null);
-            return;
-        }
-        if (!BuiltInRegistries.SOUND_EVENT.containsKey(targetId)) {
-            return;
+        ResourceLocation targetId;
+        if (!McaBinding.usesMcaVoices()) {
+            if (!McaBinding.usesVanillaVoices()) {
+                event.setSound(null);
+                return;
+            }
+            if (sound.family() == CharacterVoices.SoundFamily.VILLAGER) {
+                return;
+            }
+            targetId = CharacterVoices.vanillaVillagerSoundLocation(sound.kind());
+            if (targetId == null || !BuiltInRegistries.SOUND_EVENT.containsKey(targetId)) {
+                return;
+            }
+        } else {
+            boolean female = "FEMALE".equals(McaBinding.gender(identity).orElse("MALE"));
+            targetId = CharacterVoices.mcaSoundLocation(sound.kind(), female, match.actor().isSleeping());
+            if (targetId == null) {
+                // Normal adult MCA villagers are silent on ambient ticks.
+                event.setSound(null);
+                return;
+            }
+            if (!BuiltInRegistries.SOUND_EVENT.containsKey(targetId)) {
+                return;
+            }
         }
         float pitch = identity.getVoicePitch();
         event.setSound(new SimpleSoundInstance(
@@ -127,8 +137,11 @@ public final class CharacterSoundHandler {
                 continue;
             }
             Entity entity = level.getEntity(pair.guardId());
-            if (!(entity instanceof Mob mob) || !mob.getUUID().equals(pair.guard())
-                    || NativeRenderTypes.drawnNatively(mob.getType())) {
+            if (!(entity instanceof Mob mob) || !mob.getUUID().equals(pair.guard())) {
+                continue;
+            }
+            double distSq = distanceSq(mob, x, y, z);
+            if (distSq > bestDistSq || NativeRenderTypes.drawnNatively(mob.getType())) {
                 continue;
             }
             NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(mob);
@@ -137,11 +150,8 @@ public final class CharacterSoundHandler {
                     || !CharacterVoices.isCategoryEnabled(category)) {
                 continue;
             }
-            double distSq = distanceSq(mob, x, y, z);
-            if (distSq <= bestDistSq) {
-                bestDistSq = distSq;
-                best = mob;
-            }
+            bestDistSq = distSq;
+            best = mob;
         }
         return best == null ? null : new MatchedActor(best, bestDistSq);
     }
@@ -155,7 +165,8 @@ public final class CharacterSoundHandler {
                                                   Mob pairedActor, double x, double y, double z, double bestDistSq) {
         if (sound.family() != CharacterVoices.SoundFamily.VILLAGER
                 && sound.family() != CharacterVoices.SoundFamily.GENERIC
-                && sound.family() != CharacterVoices.SoundFamily.SEA_DWELLER) {
+                && sound.family() != CharacterVoices.SoundFamily.SEA_DWELLER
+                && sound.family() != CharacterVoices.SoundFamily.PIGLIN) {
             return false;
         }
         AABB box = new AABB(x - 2.0D, y - 2.0D, z - 2.0D, x + 2.0D, y + 2.0D, z + 2.0D);
@@ -164,7 +175,18 @@ public final class CharacterSoundHandler {
                 continue;
             }
             ProxyPairs.Pair candidatePair = ProxyPairs.clientPairOfActor(candidate);
-            if (sound.family() == CharacterVoices.SoundFamily.SEA_DWELLER) {
+            if (sound.family() == CharacterVoices.SoundFamily.PIGLIN) {
+                boolean nativePiglin = candidate instanceof AbstractPiglin;
+                if (!nativePiglin) {
+                    if (!isApothecarist(candidate)) {
+                        continue;
+                    }
+                    if (candidatePair != null && candidatePair.mcaAppearance()
+                            && !NativeRenderTypes.drawnNatively(candidate.getType())) {
+                        continue;
+                    }
+                }
+            } else if (sound.family() == CharacterVoices.SoundFamily.SEA_DWELLER) {
                 if (candidatePair != null && candidatePair.mcaAppearance()) {
                     continue;
                 }
@@ -186,6 +208,12 @@ public final class CharacterSoundHandler {
             }
         }
         return false;
+    }
+
+    private static boolean isApothecarist(Mob candidate) {
+        ResourceLocation key = EntityType.getKey(candidate.getType());
+        return key != null && ModIds.IRONS_SPELLBOOKS.equals(key.getNamespace())
+                && "apothecarist".equals(key.getPath());
     }
 
     private static double distanceSq(Mob mob, double x, double y, double z) {

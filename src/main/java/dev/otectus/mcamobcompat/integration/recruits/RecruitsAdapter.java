@@ -69,7 +69,7 @@ public class RecruitsAdapter extends NativeCharacterAdapter {
     /** Recruits' default names: labels, not names, so an adopted recruit gets an MCA name instead. */
     private static final List<String> GENERIC = List.of("Recruit", "Shieldman", "Bowman", "Crossbowman", "Horseman",
             "Nomad", "Scout", "Messenger", "Captain", "Commander", "Patrol Leader", "Noble", "Villager Noble",
-            "Siege Engineer", "Assassin", "Village Guard", "Village Guard Leader");
+            "Siege Engineer", "Assassin", "Governor", "Village Guard", "Village Guard Leader");
 
     protected RecruitsAdapter() {
         this("recruits", ModIntegrations.recruits());
@@ -434,10 +434,60 @@ public class RecruitsAdapter extends NativeCharacterAdapter {
         return RecruitsPolicy.departure(RecruitsBinding.owned(actor), RecruitsBinding.despawnTimer(actor).orElse(-1));
     }
 
-    /** A noble's hiring is its shop: its every click opens it, whoever clicks. */
+    private static boolean hasRecruitRole(Mob actor, String path) {
+        ResourceLocation id = EntityType.getKey(actor.getType());
+        return ModIds.RECRUITS.equals(id.getNamespace()) && path.equals(id.getPath());
+    }
+
+    private static boolean messenger(Mob actor) {
+        return hasRecruitRole(actor, "messenger");
+    }
+
+    private static boolean governor(Mob actor) {
+        return hasRecruitRole(actor, "governor");
+    }
+
+    private static boolean ownedBy(Mob actor, ServerPlayer player) {
+        return player != null && RecruitsBinding.owned(actor)
+                && RecruitsBinding.owner(actor).map(player.getUUID()::equals).orElse(false);
+    }
+
+    /**
+     * A noble's hiring is its shop; a hired governor also exposes its governor screen via MCA's primary button
+     * and {@code character trade} / {@code orders}, while delivering messengers expose their answer screen per
+     * recipient via {@link #tradesNatively(Mob, ServerPlayer)}.
+     */
     @Override
     public boolean tradesNatively(Mob actor) {
-        return RecruitsBinding.isNoble(actor);
+        return RecruitsBinding.isNoble(actor) || (governor(actor) && RecruitsBinding.owned(actor));
+    }
+
+    @Override
+    public boolean tradesNatively(Mob actor, ServerPlayer player) {
+        if (player == null) {
+            return false;
+        }
+        if (RecruitsBinding.isNoble(actor)) {
+            return true;
+        }
+        if (governor(actor)) {
+            return ownedBy(actor, player);
+        }
+        if (messenger(actor)) {
+            return RecruitsBinding.isDeliveringMessengerTo(actor, player);
+        }
+        return false;
+    }
+
+    @Override
+    public String primaryScreenButtonKey(Mob actor) {
+        if (messenger(actor)) {
+            return "gui.mcamobcompat.button.message";
+        }
+        if (governor(actor)) {
+            return "gui.mcamobcompat.button.govern";
+        }
+        return null;
     }
 
     @Override

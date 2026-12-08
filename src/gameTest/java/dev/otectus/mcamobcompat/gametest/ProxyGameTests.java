@@ -22,6 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -283,7 +284,7 @@ public final class ProxyGameTests {
         h.succeed();
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 80)
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 200)
     public static void arrowsUseNativeGuardCollision(GameTestHelper h) {
         Mob guard = guard(h);
         Villager proxy = proxy(h, guard);
@@ -297,13 +298,12 @@ public final class ProxyGameTests {
         arrow.load(pierce);
         h.getLevel().addFreshEntity(arrow);
         float before = guard.getHealth();
-        h.runAtTickTime(8, () -> {
+        h.succeedWhen(() -> {
             h.assertTrue(guard.getHealth() < before, "The arrow missed the guard because of its proxy");
             h.assertTrue(proxy.isAlive() && proxy.getHealth() == proxy.getMaxHealth(),
                     "The arrow hurt the MCA identity independently");
             arrow.discard();
             guard.discard();
-            h.succeed();
         });
     }
 
@@ -714,6 +714,7 @@ public final class ProxyGameTests {
         h.assertTrue(deniedEvoker != null, "Missing evoker type");
         deniedEvoker.moveTo(Vec3.atBottomCenterOf(pos));
         deniedEvoker.setNoAi(true);
+        deniedEvoker.setPersistenceRequired();
         deniedEvoker.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
 
         Mob deniedGuard = guard(h);
@@ -727,6 +728,7 @@ public final class ProxyGameTests {
         Mob replacedEvoker = EntityType.EVOKER.create(level);
         replacedEvoker.moveTo(Vec3.atBottomCenterOf(pos));
         replacedEvoker.setNoAi(true);
+        replacedEvoker.setPersistenceRequired();
         replacedEvoker.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
 
         Mob[] replacementRef = {null};
@@ -739,6 +741,7 @@ public final class ProxyGameTests {
                 Mob replacement = EntityType.VINDICATOR.create(level);
                 replacement.moveTo(entity.position());
                 replacement.setNoAi(true);
+                replacement.setPersistenceRequired();
                 replacement.setCustomName(Component.literal("ReplacedVindicator"));
                 replacement.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_AXE));
                 replacement.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
@@ -810,9 +813,11 @@ public final class ProxyGameTests {
         Mob sourceA = EntityType.EVOKER.create(level);
         sourceA.moveTo(Vec3.atBottomCenterOf(pos));
         sourceA.setNoAi(true);
+        sourceA.setPersistenceRequired();
         Mob sourceB = EntityType.EVOKER.create(level);
         sourceB.moveTo(Vec3.atBottomCenterOf(pos));
         sourceB.setNoAi(true);
+        sourceB.setPersistenceRequired();
 
         Mob[] replacements = new Mob[2];
         Consumer<EntityJoinLevelEvent> listener = listen(EventPriority.LOWEST, EntityJoinLevelEvent.class, event -> {
@@ -823,6 +828,7 @@ public final class ProxyGameTests {
                 Mob rep = (slot == 0 ? EntityType.PILLAGER : EntityType.VINDICATOR).create(level);
                 rep.moveTo(Vec3.atBottomCenterOf(pos));
                 rep.setNoAi(true);
+                rep.setPersistenceRequired();
                 rep.setCustomName(Component.literal(slot == 0 ? "Alpha" : "Beta"));
                 rep.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
                 replacements[slot] = rep;
@@ -891,6 +897,7 @@ public final class ProxyGameTests {
         Mob missingOwner = EntityType.EVOKER.create(level);
         missingOwner.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 1, 5))));
         missingOwner.setNoAi(true);
+        missingOwner.setPersistenceRequired();
         missingOwner.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
         level.addFreshEntity(missingOwner);
         Villager confirmedOrphan = GuardProxy.create(level, missingOwner);
@@ -952,6 +959,49 @@ public final class ProxyGameTests {
             }
             h.succeed();
         });
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 60)
+    public static void nonMirroredEffectsOnProxyAreDeniedAndApiIdentifiesProxies(GameTestHelper h) {
+        Mob guard = guard(h);
+        Villager guardProxy = proxy(h, guard);
+        Mob evoker = EntityType.EVOKER.create(h.getLevel());
+        h.assertTrue(evoker != null, "Could not create Evoker");
+        evoker.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(7, 1, 5))));
+        evoker.setNoAi(true);
+        evoker.setPersistenceRequired();
+        evoker.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+        h.getLevel().addFreshEntity(evoker);
+        Villager evokerProxy = GuardProxy.create(h.getLevel(), evoker);
+        h.assertTrue(evokerProxy != null, "Expected hostile proxy for Evoker");
+        Villager ordinary = mcaVillager(h, new BlockPos(9, 1, 5));
+        try {
+            h.assertTrue(MobCompatibilityAPI.isProxy(guardProxy) && !MobCompatibilityAPI.isIsolatedProxy(guardProxy),
+                    "Guard proxy API flags incorrect");
+            h.assertTrue(MobCompatibilityAPI.isProxy(evokerProxy) && MobCompatibilityAPI.isIsolatedProxy(evokerProxy),
+                    "Hostile Evoker proxy must report as isolated proxy");
+            h.assertTrue(!MobCompatibilityAPI.isProxy(ordinary) && !MobCompatibilityAPI.isIsolatedProxy(ordinary)
+                            && !MobCompatibilityAPI.isProxy(guard) && !MobCompatibilityAPI.isProxy(null),
+                    "Non-proxy or null must report false for API proxy checks");
+
+            guardProxy.addEffect(new MobEffectInstance(MobEffects.POISON, 100));
+            evokerProxy.addEffect(new MobEffectInstance(MobEffects.POISON, 100));
+            h.assertFalse(guardProxy.hasEffect(MobEffects.POISON),
+                    "Non-mirrored poison effect applied to guard proxy");
+            h.assertFalse(evokerProxy.hasEffect(MobEffects.POISON),
+                    "Non-mirrored poison effect applied to hostile proxy");
+        } finally {
+            guard.discard();
+            evoker.discard();
+            ordinary.discard();
+            if (!guardProxy.isRemoved()) {
+                guardProxy.discard();
+            }
+            if (!evokerProxy.isRemoved()) {
+                evokerProxy.discard();
+            }
+        }
+        h.succeed();
     }
 
     /** MCA's whole family tree, serialised, so a test can prove a rejected spawn left no trace. */

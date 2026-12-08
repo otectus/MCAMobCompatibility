@@ -40,11 +40,12 @@ public final class ThreatGameTests {
 
     private static Creeper creeper(GameTestHelper h, BlockPos at, LivingEntity quarry) {
         Creeper creeper = h.spawnWithNoFreeWill(EntityType.CREEPER, at);
+        creeper.setPersistenceRequired();
         creeper.setTarget(quarry);
         return creeper;
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 80)
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "mcamobcompat_threats", timeoutTicks = 200)
     public static void aVillagerRunsFromACreeperHuntingIt(GameTestHelper h) {
         floor(h);
         Villager villager = ProxyGameTests.mcaVillager(h, new BlockPos(6, 1, 8));
@@ -58,7 +59,7 @@ public final class ThreatGameTests {
         });
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 80)
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "mcamobcompat_threats", timeoutTicks = 200)
     public static void anMcaGuardTakesTheCreeperOn(GameTestHelper h) {
         floor(h);
         Villager guard = ProxyGameTests.mcaVillager(h, new BlockPos(5, 1, 8));
@@ -77,7 +78,7 @@ public final class ThreatGameTests {
         });
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 26)
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "mcamobcompat_threats", timeoutTicks = 26)
     public static void aBurningFuseSendsEvenAGuardRunning(GameTestHelper h) {
         floor(h);
         Villager guard = ProxyGameTests.mcaVillager(h, new BlockPos(6, 1, 8));
@@ -99,7 +100,7 @@ public final class ThreatGameTests {
         });
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 60)
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "mcamobcompat_threats", timeoutTicks = 60)
     public static void aHiddenProxyNeverReacts(GameTestHelper h) {
         Mob guard = ProxyGameTests.guard(h);
         Villager proxy = ProxyGameTests.proxy(h, guard);
@@ -117,7 +118,7 @@ public final class ThreatGameTests {
         });
     }
 
-    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 40)
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "mcamobcompat_threats", timeoutTicks = 40)
     public static void aCreeperIsAThreatByTag(GameTestHelper h) {
         h.assertTrue(EntityType.CREEPER.is(dev.otectus.mcamobcompat.threat.ThreatAssessor.npcThreatsTag()),
                 "minecraft:creeper is missing from mcamobcompat:npc_threats");

@@ -1,0 +1,91 @@
+{
+  "project_slug": "mca-mob-compatibility",
+  "project_title": "MCA: Mob Compatibility",
+  "mod_id": "mcamobcompat",
+  "publish_to_site": true,
+  "versions": ["1.20.1", "1.21.1"],
+  "loaders": ["Forge", "NeoForge"],
+  "guides": [
+    {
+      "file": "GETTING_STARTED.md",
+      "slug": "mca-mob-compatibility-getting-started",
+      "title": "MCA: Mob Compatibility: Getting Started",
+      "nav_title": "Getting Started",
+      "section": "players",
+      "order": 1,
+      "summary": "Installing MCA: Mob Compatibility on Forge 1.20.1 or NeoForge 1.21.1, mod requirements, click gestures, and your first steps in an MCA world."
+    },
+    {
+      "file": "COMPANIONS_AND_RECRUITMENT.md",
+      "slug": "mca-mob-compatibility-companions-and-recruitment",
+      "title": "MCA: Mob Compatibility: Companions & Recruitment",
+      "nav_title": "Companions & Recruitment",
+      "section": "players",
+      "order": 2,
+      "summary": "How Guard Villagers, Villager Recruits, and Villager Workers receive MCA identities, safe enlistment, civilian return, orders, outfits, and voices."
+    },
+    {
+      "file": "VANILLA_NPCS_AND_ILLAGERS.md",
+      "slug": "mca-mob-compatibility-vanilla-npcs-and-illagers",
+      "title": "MCA: Mob Compatibility: Wandering Traders & Illagers",
+      "nav_title": "Wandering Traders & Illagers",
+      "section": "players",
+      "order": 3,
+      "summary": "Visiting Wandering Traders and Vinery Winemakers, Sea Dwellers Mermorphs, Iron's Spells wizards, Goety outlaws, hostile Pillagers and Witches, supported Illager mods, and the 11 Illager archetype outfits."
+    },
+    {
+      "file": "ANIMALS_MOUNTS_AND_THREATS.md",
+      "slug": "mca-mob-compatibility-animals-mounts-and-threats",
+      "title": "MCA: Mob Compatibility: Animals, Mounts & Threats",
+      "nav_title": "Animals, Mounts & Threats",
+      "section": "players",
+      "order": 4,
+      "summary": "Semantic mob roles, SWEM, Genetic Animals, DragN's Livestock, Icy's Better Horses, Alex's Mobs, safer hunting chores, riding policy, and creepers."
+    },
+    {
+      "file": "COMMANDS.md",
+      "slug": "mca-mob-compatibility-commands",
+      "title": "MCA: Mob Compatibility: Commands",
+      "nav_title": "Commands",
+      "section": "pack-makers",
+      "order": 5,
+      "summary": "All player /mcamobcompat character commands and operator diagnostics for characters, guards, entity classification, mounts, threats, and mod dumps."
+    },
+    {
+      "file": "CONFIGURATION.md",
+      "slug": "mca-mob-compatibility-configuration",
+      "title": "MCA: Mob Compatibility: Configuration",
+      "nav_title": "Configuration",
+      "section": "pack-makers",
+      "order": 6,
+      "summary": "Complete reference for mcamobcompat-common.toml, mcamobcompat-server.toml, and mcamobcompat-client.toml options, defaults, ranges, and reload rules."
+    },
+    {
+      "file": "COMPATIBILITY.md",
+      "slug": "mca-mob-compatibility-compatibility",
+      "title": "MCA: Mob Compatibility: Compatibility & Ports",
+      "nav_title": "Compatibility & Ports",
+      "section": "pack-makers",
+      "order": 7,
+      "summary": "MCA addon suite integration, Townstead and Better Mob Combat bridging, Carry On transport, optional Mixin hooks, and 1.21.1 NeoForge port notes."
+    },
+    {
+      "file": "PACK_AUTHORS.md",
+      "slug": "mca-mob-compatibility-pack-authors",
+      "title": "MCA: Mob Compatibility: Pack Authors & API",
+      "nav_title": "Pack Authors & API",
+      "section": "pack-makers",
+      "order": 8,
+      "summary": "Datapack entity-type tags, Illager outfit tags, resource pack clothing/dialogue overrides, save schema 5 migration, and the MobCompatibilityAPI and event reference."
+    },
+    {
+      "file": "FAQ.md",
+      "slug": "mca-mob-compatibility-faq",
+      "title": "MCA: Mob Compatibility: FAQ & Troubleshooting",
+      "nav_title": "FAQ & Troubleshooting",
+      "section": "players",
+      "order": 9,
+      "summary": "Troubleshooting installation, guards, recruits, Wandering Traders, mounts, Better Mob Combat visuals, common chat messages, and bug-report steps."
+    }
+  ]
+}

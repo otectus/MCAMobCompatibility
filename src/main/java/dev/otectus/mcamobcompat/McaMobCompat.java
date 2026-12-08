@@ -157,16 +157,17 @@ public final class McaMobCompat {
                 if (adapter.platformProblem().isPresent()) {
                     // Said whether or not the mod is installed: this platform has no build of it to support.
                     LOGGER.info("Character adapter {}: {}", adapter.id(), adapter.platformProblem().get());
-                } else if (adapter.module().isPresent()) {
+                } else if (adapter.isTargetModPresent()) {
                     LOGGER.info("Character adapter {}: {}{}{}", adapter.id(), adapter.isActive() ? "active" : "switched off",
                             adapter.module().activationProblem().map(problem -> " -- activation failed: " + problem).orElse(""),
                             adapter.bindingProblem().map(problem -> " -- binding incomplete: " + problem).orElse(""));
                 }
             }
-            // A hook lands as its target class loads; load MCA's editor request now, so the report below
-            // is the truth rather than "not yet".
+            // A hook lands as its target class loads; load MCA's editor, dialogue, and combat classes now, so the
+            // report below is the truth rather than "not yet".
             McaBinding.loadEditorRequestClass();
             McaBinding.loadDialogueRequestClasses();
+            McaBinding.loadCombatTaskClass();
             LOGGER.info("Hooks: {}", Hooks.describe());
             if (ModIntegrations.recruits().isActive()) {
                 for (String hook : new String[]{Hooks.RECRUITS_CREATE_RECRUIT, Hooks.RECRUITS_CREATE_NOBLE}) {
@@ -185,6 +186,11 @@ public final class McaMobCompat {
             if (!Hooks.armed(Hooks.MCA_EDITOR_SAVE)) {
                 LOGGER.warn("MCA's editor-save hook did not land on this MCA build; MCA's editor is refused on "
                         + "bridged characters rather than left unchecked.");
+            }
+            if (!Hooks.armed(Hooks.MCA_PROXY_HURT)) {
+                LOGGER.warn("MCA's villager-hurt hook ({}) did not land on this MCA build; direct attacks against "
+                        + "hidden proxies are still cancelled, but AoE damage may reach MCA's hurt reaction first.",
+                        Hooks.MCA_PROXY_HURT);
             }
 
             // A tamed horse is a mount whatever mod it came from -- a fact about the animal rather

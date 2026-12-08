@@ -70,15 +70,17 @@ Version numbers live only in `gradle.properties`; `processResources` expands the
                 (who is whose ally or enemy), VillageDefender (an adapter's village-defence contract)
 .command        /mcamobcompat command; CharacterCommands (`characters` for operators, `character` for players)
 
-.hook           Hooks (contracts, armed state), HookPlugin (skips absent targets, counts injected call sites)
-.hook.mixin     the optional hooks: McaEditorSaveHook, McaCommandHook, McaDialogueHook (dialogue requests, and MCA's
+.hook           Hooks (12 contracts, armed & skipped state), HookPlugin (skips absent targets, counts injected call sites)
+.hook.mixin     9 optional Mixin classes: McaEditorSaveHook, McaCommandHook, McaDialogueHook (dialogue requests, and MCA's
                 answer list: mca.dialogue_answers), RecruitsConversionHook, McaModelAnimationHook (client only:
                 MCA's villager models under combat animations), McaCombatTaskHook (MCA's melee task to
                 Better Mob Combat, in parity: the unaudited NeoForge fork, Better Mob Combat Neo 1.3.4, lacks
                 `setDelayedUpswing`, so the bridge switches itself off there with one warning), McaProxyHurtHook
                 (0.3.4: MCA's villager hurt, so a hidden person takes only this mod's relay before MCA reacts),
                 McaTraderConstraintHook (0.3.5: MCA's constraint matching, so the person of an actor with a shop
-                shows MCA's Trade button: mca.trader_constraint)
+                shows MCA's Trade button: mca.trader_constraint), EntityRenderHook (0.3.6, client only:
+                EntityRenderDispatcher#render for non-LivingEntityRenderer bridged characters such as GeckoLib
+                casters: minecraft.entity_render)
 .event          NeoForge-bus handlers: reload, conversion guard and recruit, village defence (GuardDefenseHandler) and
                 GuardAlerts (each adapter's defenders, by its own VillageDefender), chore safety,
                 GuardBridgeHandler (the interaction router), GuardProxyHandler (proxy lifecycle and redirects),
@@ -135,19 +137,19 @@ parity and is never enabled).
   `[workers]`: `mcaCharacters`, `mcaInteraction`, `appearance`, `preventFriendlyFire`, `showNameTag` (the section exists for parity and
   does nothing here). `[pillagers]`: `enabled`, `appearance`. `[witches]`: `enabled`, `appearance`, `includeSpecialMobs`.
   `[illagers]` (0.3.2): `enabled`, `appearance`, `vindicators`, `evokers`, `illusioners`, `illagerInvasion`,
-  `savageAndRavage`, `itTakesAPillage`, `friendsAndFoes`, `enchantWithMob`, `illageAndSpillage`,
+  `savageAndRavage`, `itTakesAPillage`, `friendsAndFoes`, `enchantWithMob`, `illageAndSpillage`, `ironsSpellbooks`, `ironsArtifice`, `goety`,
   `otherModdedIllagers`, `autoDetectModdedIllagers`, and from 0.3.4 `archetypeOutfits` (each kind of Illager
   dressed for its kind: `integration/vanilla/IllagerOutfit`). `[wandering_traders]`:
-  `enabled`, `appearance`, `allowSettlement`. `[sea_dwellers]` (0.3.5): `mcaCharacters`, `mcaInteraction`,
-  `useAquaticMcaAppearance` (default `false`), `blockVillagerConversion`, `showNameTag`. `[characters]`: `editorPermission`, `editorAdminPermissionLevel`,
+  `enabled`, `appearance`, `allowSettlement`, `includeVinery`. `[sea_dwellers]` (0.3.5): `mcaCharacters`, `mcaInteraction`,
+  `useAquaticMcaAppearance` (default `false`), `blockVillagerConversion`, `showNameTag`. `[irons_spellbooks]` (0.3.6): `wizardMerchants`, `appearance`. `[characters]`: `editorPermission`, `editorAdminPermissionLevel`,
   `editorSessionMinutes`, `playerEnlistment`, `playerCivilianReturn`, `forwardMcaCommands`,
   `socialPause`, `roleOutfits`, `roleDialogue`. `[carry_on]`: `carryCharacters`. Other sections: `[chores]` (hunting restraint, five options), `[threats]` (creeper
   awareness, five options), `[mounts] npcRidingPolicy`, `[combat]` (`protectAlliedFire`,
   `protectNeutralCivilians`), and the per-mod recognitions `[swem]`, `[genetic_animals]`,
-  `[dragn_livestock]`, `[icys_better_horses]`, `[alexs_mobs]`. COMMON `[modules]` also includes `seaDwellers`, `carryOn`,
+  `[dragn_livestock]`, `[icys_better_horses]`, `[alexs_mobs]`. COMMON `[modules]` also includes `seaDwellers`, `vinery`, `carryOn`,
   `townstead` and `betterMobCombat`; CLIENT `[rendering]` also includes `animationBridge`, `roleOutfits`,
   `townsteadLayers`, `townsteadScale` and `townsteadLivery`, and CLIENT `[voices]` holds `mcaVoices` and one
-  switch per kind of character (including `seaDwellers`).
+  switch per kind of character (including `ironsWizards` and `seaDwellers`). Also `MobCompatibilityAPI` exposes `isProxy`, `isIsolatedProxy`, `PROXY_TAG`, and `HOSTILE_TAG`.
 - **A guard's behaviours go through the actor's adapter**, so each mod's characters follow their own rules
   and options: village defence (`villageDefender()`, which `GuardAlerts` asks), being defended as a civilian
   (`defendedAsCivilian`), the friendly-fire veto (`vetoesVillagerTarget`), MCA: Crime's restraint
@@ -242,7 +244,7 @@ parity and is never enabled).
 - **Never import a class from MCA or an optional mod.** Detect with `ModList.get().isLoaded(...)`
   during `FMLCommonSetupEvent.enqueueWork`; refer to their content by registry-id string or `TagKey`.
   `checkJarContents` and `NoOptionalModStaticLinkTest` fail the build if this rule is broken.
-  **Exception:** fourteen classes may name a foreign root as dot-form string literals, for reflection or as
+  **Exception:** fourteen exact classes in `NoOptionalModStaticLinkTest.DOTTED_ALLOWLIST` / `checkJarContents` may name a foreign root as dot-form string literals, for reflection or as
   a Mixin target, each for its own roots only: `mca/McaBinding` and `hook/mixin/` `McaEditorSaveHook`,
   `McaCommandHook`, `McaDialogueHook`, `McaModelAnimationHook`, `McaCombatTaskHook`, `McaProxyHurtHook` and
   `McaTraderConstraintHook` (MCA's three roots);
@@ -250,6 +252,7 @@ parity and is never enabled).
   `integration/workers/WorkersBinding` (`com.talhanation.workers`); `client/TownsteadRenderBridge`
   (`com.aetherianartificer.townstead`); `client/AnimationBridge` (`bmc_re.better_mob_combat`, `dev.kosmx.playerAnim`);
   and `integration/bettermobcombat/BetterMobCombatBridge` (`me.Thelnfamous1.bettermobcombat`, `net.bettercombat`).
+  (`EntityRenderHook` targets vanilla `EntityRenderDispatcher`, so it needs no foreign root.)
   Both build-time guards hold the same allowlist, matched exactly by class file name so it cannot
   widen silently, and fail on an allowlisted class that disappears. The no-static-import rule itself
   is unchanged.

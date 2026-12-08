@@ -82,17 +82,20 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 ## Current focus
 
-_What you are working on right now. One or two lines._
+**0.3.7** — NeoForge 1.21.1 port (`neoforge/1.21.1`): Client render-view churn & spawn/unload lifecycle memory fixes, Iron's Arms 'n Artifice firearm poses (including Fresh Animations Player Extensions/Compats render-pass compatibility), MCA Apothecarist & wizard merchant voice routing, caravan leash continuity (`CaravanLeashes`), plus 0.3.5–0.3.6 Sea Dwellers, Vinery, In Control!, Iron's Spells & Artifice, and Goety support, kept in step with Forge 1.20.1 by `scripts/parity.py`. Player and operator docs live in `docs/README.md`, `docs/COMPATIBILITY.md`, and `docs/PACK_AUTHORS.md`.
 
 ## Roadmap
 
-- [ ] …
+- [x] 0.3.0–0.3.7: Guard Villagers, Villager Recruits (1.21.1), Pillagers/Witches/Traders, complete Illagers & 11 archetypes, MCA Trade button (`mca.trader_constraint`), `mca.proxy_hurt` stray-hit shield, Sea Dwellers & Vinery, In Control! spawn safety, Iron's Spells & Artifice (with CEM pack-safe gun poses & Apothecarist voices), `EntityRenderHook` (`minecraft.entity_render`), Goety outlaws, caravan leash continuity & render-view/lifecycle memory hardening
+- [ ] Next: MCA farmer/livestock chores on modded animals
 
 ## Decisions
 
-_Choices that should not be re-litigated every session (why a system was built a
-certain way, APIs deliberately avoided, balance rules, naming rules)._
+- 14 exact allowlisted classes in `NoOptionalModStaticLinkTest.DOTTED_ALLOWLIST` / `checkJarContents` hold dotted foreign roots (`EntityRenderHook` targets vanilla `EntityRenderDispatcher`, 12 optional hook contracts across 9 Mixin classes).
+- `WorkersAdapter` exists for parity and reports unavailable on NeoForge 1.21.1 (no upstream Workers release).
+- Native/optional integrations (Guard Villagers, Icy's Better Horses, Sea Dwellers, Goety) use zero static links.
 
 ## Known issues
 
-_Bugs you know about but have not fixed, with the symptom and any lead._
+- `/mcamobcompat guards rebuild` skips `ENLISTED_PERSON`, open-transition, and civilian guards; never kill an enlisted person's proxy by hand (`character release` instead).
+- See `docs/COMPATIBILITY.md` for upstream MCA & MCA: Crime boundaries.

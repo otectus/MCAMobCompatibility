@@ -78,6 +78,25 @@ public abstract class NativeCharacterAdapter {
     // ------------------------------------------------------------------------------ policy seams
 
     /**
+     * Optional third-party mod id this adapter specifically bridges when hosted on {@code minecraft}
+     * (e.g. {@code goety} or {@code irons_spellbooks}), or empty when the target content is built-in.
+     */
+    public Optional<String> targetModId() {
+        return module.isBuiltIn() ? Optional.empty() : Optional.of(module.modId());
+    }
+
+    /** Whether the target mod for this adapter is installed (always true for built-in vanilla adapters). */
+    public boolean isTargetModPresent() {
+        return targetModId().map(IntegrationModule::isModLoaded).orElseGet(module::isPresent);
+    }
+
+    /** Installed version of this adapter's target mod, or {@code "built in"} / version when built-in. */
+    public Optional<String> targetModVersion() {
+        Optional<String> target = targetModId();
+        return target.isPresent() ? IntegrationModule.modVersion(target.get()) : module.installedVersion();
+    }
+
+    /**
      * Whether this adapter's claim is exclusive: an actor of a type it supports is never offered to a later
      * adapter, whether this one is switched on or not. Structural ownership is kept apart from activation,
      * so a switched-off integration never falls through to another adapter -- a datapack that tags a
@@ -165,6 +184,14 @@ public abstract class NativeCharacterAdapter {
         return false;
     }
 
+    /**
+     * Whether this specific live actor is hostile right now (used for {@code mcamobcompat_hostile} sync).
+     * Defaults to {@link #hostileRole()}; neutral-but-provocable adapters override this.
+     */
+    public boolean isCurrentlyHostile(Mob actor) {
+        return hostileRole();
+    }
+
     /** What this actor is in a crossfire decision ({@code combat.CombatPolicy}). */
     public dev.otectus.mcamobcompat.combat.CombatPolicy.Kind combatKind(Mob actor) {
         return dev.otectus.mcamobcompat.combat.CombatPolicy.Kind.NATIVE_COMBATANT;
@@ -222,11 +249,29 @@ public abstract class NativeCharacterAdapter {
     }
 
     /**
-     * Whether the actor keeps a shop of its own for its customers -- a Wandering Trader's offers, a Workers
-     * merchant's stall, a noble's hiring -- reached through {@link #openNativeTrade}.
+     * Whether the actor keeps a shop or role screen of its own for players -- a Wandering Trader's offers, a Workers
+     * merchant's stall, a Craftsman's workshop orders, a Courier's routes, or a noble's hiring -- reached through
+     * {@link #openNativeTrade}.
      */
     public boolean tradesNatively(Mob actor) {
         return false;
+    }
+
+    /**
+     * Whether {@code player} may open this actor's primary native role screen right now via MCA's screen button or
+     * {@code /mcamobcompat character trade} / {@code orders}. Defaults to {@link #tradesNatively(Mob)}.
+     */
+    public boolean tradesNatively(Mob actor, ServerPlayer player) {
+        return player != null && tradesNatively(actor);
+    }
+
+    /**
+     * Optional translation key replacing MCA's {@code gui.button.trade} label on {@code InteractScreen} when this
+     * actor's primary native screen is a role menu rather than a shop (for example {@code Craft Orders} on a
+     * Craftsman or {@code Routes} on a Courier). Null keeps MCA's own {@code Trade} label.
+     */
+    public String primaryScreenButtonKey(Mob actor) {
+        return null;
     }
 
     /** Opens the actor's own shop for this player, through the actor's own interaction. */
@@ -318,6 +363,11 @@ public abstract class NativeCharacterAdapter {
         return hintKey();
     }
 
+    /** The one-time hint for this player and actor: defaults to {@link #hintKey(Mob)}. */
+    public String hintKey(Mob actor, ServerPlayer player) {
+        return hintKey(actor);
+    }
+
     /** Whether this adapter's visitors may settle down as residents (the settlement transition). */
     public boolean allowsSettlement() {
         return false;
@@ -346,9 +396,19 @@ public abstract class NativeCharacterAdapter {
      */
     public abstract boolean supports(Mob actor);
 
-    /** Whether the actor is one this adapter can bridge right now: active, enabled and supported. */
+    /**
+     * Per-instance eligibility checked on every lookup AFTER type-level matching in
+     * {@link NativeCharacterAdapters}, so instance-mutable state (e.g., player/master ownership or baby
+     * state) can veto bridging without poisoning the per-{@code EntityType} claim cache.
+     */
+    public boolean acceptsInstance(Mob actor) {
+        return actor != null;
+    }
+
+    /** Whether the actor is one this adapter can bridge right now: active, enabled, supported and eligible. */
     public final boolean bridges(Mob actor) {
-        return isActive() && bridgesActors() && bindingProblem().isEmpty() && supports(actor);
+        return isActive() && bindingProblem().isEmpty() && supports(actor) && acceptsInstance(actor)
+                && bridgesActor(actor);
     }
 
     /** What the adapter can do for this actor on this build. */

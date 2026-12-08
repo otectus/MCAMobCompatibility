@@ -6,6 +6,8 @@ import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.bridge.GuardProxySync;
+import dev.otectus.mcamobcompat.bridge.ProxyEffects;
+import dev.otectus.mcamobcompat.character.CaravanLeashes;
 import dev.otectus.mcamobcompat.character.CharacterBridge;
 import dev.otectus.mcamobcompat.character.CharacterDepartures;
 import dev.otectus.mcamobcompat.character.CharacterOrigin;
@@ -40,6 +42,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.MobDespawnEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
@@ -48,6 +51,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -95,7 +99,7 @@ public final class GuardProxyHandler {
     /** Upper bound on fresh spawns queued per level for same-tick identity creation. */
     private static final int PENDING_LIMIT = 1024;
 
-    private static final Map<ServerLevel, Queue<Mob>> PENDING_IMMEDIATE =
+    private static final Map<ServerLevel, Queue<WeakReference<Mob>>> PENDING_IMMEDIATE =
             Collections.synchronizedMap(new WeakHashMap<>());
 
     /** Actor UUIDs currently queued in {@link #PENDING_IMMEDIATE} (prevents duplicate queueing on repeat notifications). */
@@ -112,6 +116,25 @@ public final class GuardProxyHandler {
         PENDING_IMMEDIATE.clear();
         PENDING_ACTORS.clear();
         UNLOADED_ACTORS.clear();
+        CaravanLeashes.clear();
+    }
+
+    /** Clears pending immediate-creation queues belonging to an unloading server level. */
+    public static void clearLevel(ServerLevel level) {
+        if (level == null) {
+            return;
+        }
+        Queue<WeakReference<Mob>> queue = PENDING_IMMEDIATE.remove(level);
+        if (queue != null) {
+            WeakReference<Mob> ref;
+            while ((ref = queue.poll()) != null) {
+                Mob queued = ref.get();
+                if (queued != null) {
+                    PENDING_ACTORS.remove(queued.getUUID());
+                }
+            }
+        }
+        CaravanLeashes.clearLevel(level);
     }
 
     /** Clears the in-memory unloaded-chunk marker for {@code actorId} (used when simulating a fresh server start in tests). */
@@ -145,10 +168,10 @@ public final class GuardProxyHandler {
             // read before its own countdown runs (see VanillaDepartures).
             VanillaDepartures.onTickStart(mob);
         }
-        if (claimant == null && !GuardIdentityStore.hasRecord(level.getServer(), mob.getUUID())) {
+        boolean linked = mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY);
+        if (claimant == null && !linked && !GuardIdentityStore.hasRecord(level.getServer(), mob.getUUID())) {
             return;
         }
-        boolean linked = mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY);
         NativeCharacterAdapter adapter = CharacterBridge.adapterOf(mob);
         if (!linked && adapter == null) {
             return;
@@ -200,11 +223,11 @@ public final class GuardProxyHandler {
         if (proxy.tickCount % CREATE_INTERVAL == 0 && CharacterDepartures.onStalePerson(proxy)) {
             return;
         }
-        GuardProxy.hide(proxy);
+        Mob guard = GuardProxy.guardOf(proxy);
+        GuardProxy.hide(proxy, guard);
         if (proxy.getPersistentData().contains(LEGACY_ORPHAN_KEY)) {
             proxy.getPersistentData().remove(LEGACY_ORPHAN_KEY);
         }
-        Mob guard = GuardProxy.guardOf(proxy);
         if (guard != null && guard.level() == proxy.level() && guard.isAlive()) {
             if (proxy.isPassenger()) {
                 proxy.stopRiding();
@@ -321,6 +344,23 @@ public final class GuardProxyHandler {
         return null;
     }
 
+    /** Prevents underwater proxies from consuming air and dirtying SynchedEntityData every tick. */
+    @SubscribeEvent
+    public static void onProxyBreathe(LivingBreatheEvent event) {
+        if (GuardProxy.isProxy(event.getEntity())) {
+            event.setCanBreathe(true);
+        }
+    }
+
+    /** Blocks splash/lingering potion effects on hidden proxies unless mirrored by MCA: Crime. */
+    @SubscribeEvent
+    public static void onEffectApplicable(MobEffectEvent.Applicable event) {
+        if (event.getEntity() instanceof Villager proxy && GuardProxy.isProxy(proxy)
+                && !ProxyEffects.isMirroredEffect(event.getEffectInstance(), proxy)) {
+            event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+        }
+    }
+
     /**
      * A person's effects changed. Vanilla works out its invisibility again in the person's own tick, after the
      * start of tick that hides it, so the person is hidden again once its level has ticked: see
@@ -346,6 +386,7 @@ public final class GuardProxyHandler {
     public static void onLevelTickEnd(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level) {
             drainImmediate(level);
+            CaravanLeashes.drain(level);
             GuardProxySync.endOfLevelTick(level);
         }
     }
@@ -356,6 +397,7 @@ public final class GuardProxyHandler {
      */
     @SubscribeEvent
     public static void onServerTickEnd(ServerTickEvent.Post event) {
+        CaravanLeashes.onServerTickEnd();
         List<ServerLevel> levels;
         synchronized (PENDING_IMMEDIATE) {
             if (PENDING_IMMEDIATE.isEmpty()) {
@@ -365,6 +407,15 @@ public final class GuardProxyHandler {
         }
         for (ServerLevel level : levels) {
             drainImmediate(level);
+        }
+    }
+
+    /** Opens a spawn-join tracking frame so replacement spawns can inherit post-join leashes. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
+    public static void onMobJoinStart(EntityJoinLevelEvent event) {
+        if (!event.loadedFromDisk() && event.getLevel() instanceof ServerLevel level
+                && event.getEntity() instanceof Mob mob) {
+            CaravanLeashes.onJoinStart(level, mob);
         }
     }
 
@@ -384,21 +435,26 @@ public final class GuardProxyHandler {
             return;
         }
         UNLOADED_ACTORS.remove(mob.getUUID());
-        Queue<Mob> queue = PENDING_IMMEDIATE.computeIfAbsent(level, ignored -> new ConcurrentLinkedQueue<>());
+        Queue<WeakReference<Mob>> queue = PENDING_IMMEDIATE.computeIfAbsent(level, ignored -> new ConcurrentLinkedQueue<>());
         if (queue.size() < PENDING_LIMIT && PENDING_ACTORS.add(mob.getUUID())) {
-            queue.add(mob);
+            queue.add(new WeakReference<>(mob));
         }
     }
 
     private static void drainImmediate(ServerLevel level) {
-        Queue<Mob> queue = PENDING_IMMEDIATE.get(level);
+        Queue<WeakReference<Mob>> queue = PENDING_IMMEDIATE.get(level);
         if (queue == null || queue.isEmpty()) {
+            PENDING_IMMEDIATE.remove(level);
             return;
         }
         int processed = 0;
-        Mob mob;
-        while (processed < PENDING_LIMIT && (mob = queue.poll()) != null) {
+        WeakReference<Mob> ref;
+        while (processed < PENDING_LIMIT && (ref = queue.poll()) != null) {
             processed++;
+            Mob mob = ref.get();
+            if (mob == null) {
+                continue;
+            }
             PENDING_ACTORS.remove(mob.getUUID());
             if (!GuardProxy.isPresentInLevel(level, mob)
                     || CharacterTransitions.isLeavingForTransition(mob)
@@ -413,6 +469,25 @@ public final class GuardProxyHandler {
             NativeCharacterAdapter adapter = CharacterBridge.adapterOf(mob);
             if (adapter != null && adapter.createsIdentity(mob)) {
                 GuardProxy.createImmediate(level, mob);
+            }
+        }
+        if (queue.isEmpty()) {
+            PENDING_IMMEDIATE.remove(level);
+        }
+    }
+
+    private static void removePending(ServerLevel level, Mob mob) {
+        if (level == null || mob == null || !PENDING_ACTORS.remove(mob.getUUID())) {
+            return;
+        }
+        Queue<WeakReference<Mob>> queue = PENDING_IMMEDIATE.get(level);
+        if (queue != null) {
+            queue.removeIf(ref -> {
+                Mob queued = ref.get();
+                return queued == null || queued == mob;
+            });
+            if (queue.isEmpty()) {
+                PENDING_IMMEDIATE.remove(level);
             }
         }
     }
@@ -457,15 +532,16 @@ public final class GuardProxyHandler {
      */
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onReplacementJoin(EntityJoinLevelEvent event) {
-        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob
-                && !McaEntities.isMcaVillager(mob)) {
-            if (event.isCanceled() && PENDING_ACTORS.remove(mob.getUUID())) {
-                Queue<Mob> queue = PENDING_IMMEDIATE.get(level);
-                if (queue != null) {
-                    queue.remove(mob);
-                }
+        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof Mob mob) {
+            if (!event.loadedFromDisk()) {
+                CaravanLeashes.onJoinEnd(level, mob, event.isCanceled());
             }
-            CharacterTransitions.onActorJoined(mob, event.isCanceled());
+            if (!McaEntities.isMcaVillager(mob)) {
+                if (event.isCanceled()) {
+                    removePending(level, mob);
+                }
+                CharacterTransitions.onActorJoined(mob, event.isCanceled());
+            }
         }
     }
 
@@ -493,6 +569,7 @@ public final class GuardProxyHandler {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof Mob mob)) {
             return;
         }
+        removePending(level, mob);
         Entity.RemovalReason reason = mob.getRemovalReason();
         if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK
                 || reason == Entity.RemovalReason.CHANGED_DIMENSION
@@ -515,6 +592,9 @@ public final class GuardProxyHandler {
         }
         if (McaEntities.isMcaVillager(mob)) {
             if (GuardProxy.isProxy(mob)) {
+                if (mob.getServer() != null && GuardIdentityStore.get(mob.getServer()).isReadOnly()) {
+                    return;
+                }
                 Mob guard = GuardProxy.guardOf(mob);
                 if (guard != null) {
                     GuardProxy.unlink(guard);
@@ -526,7 +606,15 @@ public final class GuardProxyHandler {
             }
             return;
         }
+        if (reason == Entity.RemovalReason.DISCARDED && mob instanceof Villager vanillaVillager) {
+            CaravanLeashes.onVanillaVillagerDiscarded(level, vanillaVillager);
+        }
         if (!mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY) && !CharacterBridge.isBridgedActor(mob)) {
+            return;
+        }
+        if (GuardIdentityStore.get(level.getServer()).isReadOnly()) {
+            GuardProxySync.forget(mob);
+            VanillaDepartures.forget(mob);
             return;
         }
         if (reason == Entity.RemovalReason.KILLED) {
@@ -534,7 +622,7 @@ public final class GuardProxyHandler {
         } else if (!CharacterTransitions.onActorDiscarded(mob) && !CharacterDepartures.onActorDiscarded(mob)) {
             // 0.2's rule, for an adapter whose actors never leave natively: the person made for it goes with it.
             Villager proxy = GuardProxy.proxyOf(mob);
-            if (proxy != null) {
+            if (proxy != null && !proxy.getPersistentData().contains(CharacterTransitions.KEY_CIVILIAN)) {
                 GuardProxy.discard(proxy);
             }
         }

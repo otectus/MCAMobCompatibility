@@ -245,7 +245,17 @@ public final class BetterMobCombatBridge {
         return result instanceof LivingEntity living ? living : null;
     }
 
-    private static synchronized boolean ensureBetterCombatBound() {
+    private static boolean ensureBetterCombatBound() {
+        if (betterCombatBound) {
+            return !betterCombatFailed && weaponRegistryGetAttributes != null;
+        }
+        if (betterCombatFailed) {
+            return false;
+        }
+        return ensureBetterCombatBoundSync();
+    }
+
+    private static synchronized boolean ensureBetterCombatBoundSync() {
         if (betterCombatBound) {
             return !betterCombatFailed && weaponRegistryGetAttributes != null;
         }
@@ -282,9 +292,19 @@ public final class BetterMobCombatBridge {
         }
     }
 
-    private static synchronized boolean ensureBound() {
+    private static boolean ensureBound() {
         if (bound) {
-            return mobCombatSetDelayedUpswing != null;
+            return !failed && mobCombatSetDelayedUpswing != null;
+        }
+        if (failed) {
+            return false;
+        }
+        return ensureBoundSync();
+    }
+
+    private static synchronized boolean ensureBoundSync() {
+        if (bound) {
+            return !failed && mobCombatSetDelayedUpswing != null;
         }
         if (failed) {
             return false;
@@ -341,7 +361,7 @@ public final class BetterMobCombatBridge {
     }
 
     /** Clears resolved handles for tests or session resets. */
-    public static void reset() {
+    public static synchronized void reset() {
         betterCombatBound = false;
         betterCombatFailed = false;
         bound = false;

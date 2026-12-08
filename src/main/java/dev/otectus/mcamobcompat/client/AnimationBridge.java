@@ -3,6 +3,7 @@ package dev.otectus.mcamobcompat.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
+import dev.otectus.mcamobcompat.integration.IntegrationModule;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.integration.bettermobcombat.BetterMobCombatModule;
 import dev.otectus.mcamobcompat.integration.bettermobcombatreimagined.BetterMobCombatReimaginedModule;
@@ -10,15 +11,18 @@ import dev.otectus.mcamobcompat.integration.mobplayeranimator.MobPlayerAnimatorM
 import dev.otectus.mcamobcompat.integration.vanilla.GoetyActorState;
 import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
+import dev.otectus.mcamobcompat.util.ModIds;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.monster.SpellcasterIllager;
+import net.minecraft.world.item.ItemStack;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -97,9 +101,12 @@ public final class AnimationBridge {
 
     private static final ThreadLocal<SetupSnapshot> SETUP_SNAPSHOT =
             ThreadLocal.withInitial(SetupSnapshot::new);
+    private static final ThreadLocal<RenderOverride> RENDER_OVERRIDE =
+            ThreadLocal.withInitial(RenderOverride::new);
     private static final Map<Class<?>, McaModelLayout> MODEL_LAYOUTS = new ConcurrentHashMap<>();
 
     private static volatile boolean bound;
+    private static volatile boolean hasBackend;
     private static volatile boolean testBound;
     private static volatile boolean failed;
 
@@ -132,8 +139,16 @@ public final class AnimationBridge {
 
     /** Whether the animation bridge is enabled in config and has not failed this session. */
     public static boolean isEnabled() {
-        return !failed
-                && ConfigAccess.bool(McaMobCompatConfig.COMMON.betterMobCombatModule, true)
+        if (failed) {
+            return false;
+        }
+        if (!testBound
+                && !IntegrationModule.isModLoaded(ModIds.MOB_PLAYER_ANIMATOR)
+                && !IntegrationModule.isModLoaded(ModIds.BETTER_MOB_COMBAT)
+                && !IntegrationModule.isModLoaded(ModIds.BETTER_MOB_COMBAT_REIMAGINED)) {
+            return false;
+        }
+        return ConfigAccess.bool(McaMobCompatConfig.COMMON.betterMobCombatModule, true)
                 && ConfigAccess.bool(McaMobCompatConfig.CLIENT.animationBridge, true);
     }
 
@@ -267,11 +282,22 @@ public final class AnimationBridge {
      * Captures the combat-animated or custom-posed arm rotations immediately after {@code HumanoidModel#setupAnim}
      * finishes, before MCA's {@code isPanicking()} block runs.
      */
+    /** Tracks nested {@code setupAnim} entry on MCA villager models so overrides fire once at outermost exit. */
+    public static void onEnterMcaSetupAnim() {
+        SETUP_SNAPSHOT.get().setupDepth++;
+    }
+
+    /** Clears thread-local {@code setupAnim} nesting state after a substituted character render completes. */
+    public static void resetSetupDepth() {
+        SetupSnapshot snapshot = SETUP_SNAPSHOT.get();
+        snapshot.setupDepth = 0;
+        snapshot.clear();
+        RENDER_OVERRIDE.get().clear();
+    }
+
     public static void onPostSuperSetupAnim(HumanoidModel<?> model, LivingEntity entity) {
         SetupSnapshot snapshot = SETUP_SNAPSHOT.get();
-        snapshot.active = false;
-        snapshot.casting = false;
-        snapshot.goetyActor = null;
+        snapshot.clear();
         if (model == null) {
             return;
         }
@@ -283,13 +309,53 @@ public final class AnimationBridge {
         boolean bmc = !goetyPose && isAnimating(entity);
         boolean worldEligible = !bmc && worldUsable;
         boolean casting = worldEligible && !goetyPose && isActorCastingSpell(worldActor);
-        boolean customArm = worldEligible && hasCustomArmPose(worldActor);
+
+        ArtificeGunPose.Kind gunKind = null;
+        HumanoidArm gunArm = null;
+        boolean gunReloading = false;
+        float gunReloadPercent = 0.0F;
+        boolean gunBayonet = false;
+        boolean gunScoping = false;
+        if (worldEligible && !goetyPose) {
+            InteractionHand gunHand = null;
+            ItemStack mainStack = worldActor.getMainHandItem();
+            gunKind = ArtificeGunPose.kindOf(NativePoseAdapter.customArmPose(worldActor, InteractionHand.MAIN_HAND));
+            if (gunKind != null) {
+                gunHand = InteractionHand.MAIN_HAND;
+            } else {
+                gunKind = ArtificeGunPose.kindOf(NativePoseAdapter.customArmPose(worldActor, InteractionHand.OFF_HAND));
+                if (gunKind != null) {
+                    gunHand = InteractionHand.OFF_HAND;
+                }
+            }
+            if (gunHand != null) {
+                ItemStack gunStack = gunHand == InteractionHand.MAIN_HAND ? mainStack : worldActor.getOffhandItem();
+                gunArm = gunHand == InteractionHand.MAIN_HAND
+                        ? worldActor.getMainArm() : worldActor.getMainArm().getOpposite();
+                gunReloading = ArtificeGunPose.isReloading(gunStack);
+                if (gunReloading) {
+                    gunReloadPercent = ArtificeGunPose.reloadPercent(gunStack, CharacterRenderHandler.currentPartialTick());
+                } else {
+                    gunBayonet = ArtificeGunPose.hasBayonetUsePose(worldActor, gunHand, gunStack);
+                    gunScoping = !gunBayonet && ArtificeGunPose.hasScopingUsePose(worldActor, gunHand, gunStack);
+                }
+            }
+        }
+
+        boolean customArm = gunKind != null || (worldEligible && hasCustomArmPose(worldActor));
         if (!bmc && !goetyPose && !casting && !customArm) {
             return;
         }
         snapshot.active = true;
         snapshot.casting = casting;
         snapshot.goetyActor = goetyPose ? worldActor : null;
+        snapshot.gunActor = gunKind != null ? worldActor : null;
+        snapshot.gunKind = gunKind;
+        snapshot.gunArm = gunArm;
+        snapshot.gunReloading = gunReloading;
+        snapshot.gunReloadPercent = gunReloadPercent;
+        snapshot.gunBayonet = gunBayonet;
+        snapshot.gunScoping = gunScoping;
         snapshot.leftX = model.leftArm.xRot;
         snapshot.leftY = model.leftArm.yRot;
         snapshot.leftZ = model.leftArm.zRot;
@@ -301,42 +367,55 @@ public final class AnimationBridge {
 
     /**
      * Finishes MCA's {@code setupAnim} when a combat animation, firearm aim, Goety ability pose, or
-     * spellcasting pose is active: restores arm rotations clobbered by MCA panic waving, applies Goety
-     * or spellcasting poses, keeps mounted legs seated, anchors child heads, and aligns female breast
-     * and {@code *wear} geometry.
+     * spellcasting pose is active: restores arm rotations clobbered by MCA panic waving, applies Goety,
+     * Artifice firearm, or spellcasting poses after animation packs, keeps mounted legs seated, anchors
+     * child heads, and aligns female breast and {@code *wear} geometry.
      */
-    public static void onPostMcaSetupAnim(HumanoidModel<?> model, LivingEntity entity) {
+    public static void onPostMcaSetupAnim(HumanoidModel<?> model, LivingEntity entity,
+                                            float netHeadYaw, float headPitch) {
         SetupSnapshot snapshot = SETUP_SNAPSHOT.get();
+        if (snapshot.setupDepth > 0 && --snapshot.setupDepth > 0) {
+            return;
+        }
+        RENDER_OVERRIDE.get().clear();
         if (!snapshot.active || model == null || entity == null) {
+            snapshot.clear();
             return;
         }
         boolean casting = snapshot.casting;
         LivingEntity goetyActor = snapshot.goetyActor;
-        snapshot.active = false;
-        snapshot.casting = false;
-        snapshot.goetyActor = null;
+        LivingEntity gunActor = snapshot.gunActor;
+        ArtificeGunPose.Kind gunKind = snapshot.gunKind;
+        HumanoidArm gunArm = snapshot.gunArm;
+        boolean gunReloading = snapshot.gunReloading;
+        float gunReloadPercent = snapshot.gunReloadPercent;
+        boolean gunBayonet = snapshot.gunBayonet;
+        boolean gunScoping = snapshot.gunScoping;
+        float leftX = snapshot.leftX;
+        float leftY = snapshot.leftY;
+        float leftZ = snapshot.leftZ;
+        float rightX = snapshot.rightX;
+        float rightY = snapshot.rightY;
+        float rightZ = snapshot.rightZ;
+        boolean riding = snapshot.riding;
+        snapshot.clear();
 
-        model.leftArm.setRotation(snapshot.leftX, snapshot.leftY, snapshot.leftZ);
-        model.rightArm.setRotation(snapshot.rightX, snapshot.rightY, snapshot.rightZ);
+        model.leftArm.setRotation(leftX, leftY, leftZ);
+        model.rightArm.setRotation(rightX, rightY, rightZ);
 
         float partialTick = CharacterRenderHandler.currentPartialTick();
-        if (goetyActor != null) {
-            applyGoetyPose(model, goetyActor, partialTick);
-        } else if (casting) {
-            float age = entity.tickCount + partialTick;
-            model.rightArm.z = 0.0F;
-            model.rightArm.x = -5.0F;
-            model.leftArm.z = 0.0F;
-            model.leftArm.x = 5.0F;
-            model.rightArm.xRot = Mth.cos(age * 0.6662F) * 0.25F;
-            model.leftArm.xRot = Mth.cos(age * 0.6662F) * 0.25F;
-            model.rightArm.zRot = 2.3561945F;
-            model.leftArm.zRot = -2.3561945F;
-            model.rightArm.yRot = 0.0F;
-            model.leftArm.yRot = 0.0F;
+        boolean actorCrouching = gunActor != null && gunActor.isCrouching();
+        applyActivePoseOverride(model, entity.tickCount, partialTick, goetyActor, gunKind, gunArm,
+                actorCrouching, gunReloading, gunReloadPercent, gunBayonet, gunScoping, casting,
+                netHeadYaw, headPitch);
+        if (CharacterRenderHandler.currentRenderedActor() != null
+                && (goetyActor != null || (gunKind != null && gunActor != null) || casting)) {
+            RENDER_OVERRIDE.get().set(entity.tickCount, actorCrouching, casting, goetyActor,
+                    gunKind, gunArm, gunReloading, gunReloadPercent, gunBayonet, gunScoping,
+                    netHeadYaw, headPitch);
         }
 
-        if (snapshot.riding) {
+        if (riding) {
             model.leftLeg.setRotation(SITTING_LEG_X, -SITTING_LEG_Y, -SITTING_LEG_Z);
             model.rightLeg.setRotation(SITTING_LEG_X, SITTING_LEG_Y, SITTING_LEG_Z);
             model.leftLeg.y = 12.0F;
@@ -355,6 +434,10 @@ public final class AnimationBridge {
         }
 
         McaModelLayout layout = layoutOf(model.getClass());
+        ModelPart breasts = layout.breasts(model);
+        if (!layout.hasSyncWearParts && breasts != null) {
+            alignBreastsToBody(model.body, breasts);
+        }
         ModelPart leftArmwear = layout.leftArmwear(model);
         if (leftArmwear != null) {
             leftArmwear.copyFrom(model.leftArm);
@@ -367,10 +450,72 @@ public final class AnimationBridge {
         if (bodyWear != null && (model.body.xRot != 0.0F || model.body.yRot != 0.0F || model.body.zRot != 0.0F)) {
             bodyWear.copyFrom(model.body);
         }
-        ModelPart breasts = layout.breasts(model);
-        if (!layout.hasSyncWearParts && breasts != null) {
-            alignBreastsToBody(model.body, breasts);
+    }
+
+    /**
+     * Re-applies active firearm, Goety, or spellcasting arm overrides and syncs {@code *wear}
+     * parts right before MCA renders body/arm geometry in {@code renderCommon}, counteracting
+     * render-phase custom entity model animations (such as EMF {@code player.jem}).
+     */
+    public static void onBeforeRenderBodyParts(HumanoidModel<?> model) {
+        if (model == null) {
+            return;
         }
+        RenderOverride override = RENDER_OVERRIDE.get();
+        if (!override.active) {
+            return;
+        }
+        override.applyTo(model, CharacterRenderHandler.currentPartialTick());
+        syncMcaWearParts(model);
+    }
+
+    /**
+     * Restores active arm overrides (when present) and re-copies {@code *wear} overlays onto
+     * {@code source} before {@code copyPropertiesTo} runs, counteracting MCA's skin-layer parent
+     * animation pass when render-phase model packs overwrite parent arms.
+     */
+    public static void onBeforeCopyProperties(HumanoidModel<?> source) {
+        if (source == null) {
+            return;
+        }
+        RenderOverride override = RENDER_OVERRIDE.get();
+        if (override.active) {
+            override.applyTo(source, CharacterRenderHandler.currentPartialTick());
+        }
+        syncMcaWearParts(source);
+    }
+
+    private static void applyActivePoseOverride(HumanoidModel<?> model, int tickCount, float partialTick,
+                                                LivingEntity goetyActor, ArtificeGunPose.Kind gunKind,
+                                                HumanoidArm gunArm, boolean actorCrouching,
+                                                boolean gunReloading, float gunReloadPercent,
+                                                boolean gunBayonet, boolean gunScoping, boolean casting,
+                                                float netHeadYaw, float headPitch) {
+        if (goetyActor != null) {
+            applyGoetyPose(model, goetyActor, partialTick);
+        } else if (gunKind != null) {
+            ArtificeGunPose.applyPostSetupAnim(model, actorCrouching, gunKind, gunArm,
+                    gunReloading, gunReloadPercent, gunBayonet, gunScoping, netHeadYaw, headPitch);
+        } else if (casting) {
+            float age = tickCount + partialTick;
+            model.rightArm.z = 0.0F;
+            model.rightArm.x = -5.0F;
+            model.leftArm.z = 0.0F;
+            model.leftArm.x = 5.0F;
+            model.rightArm.xRot = Mth.cos(age * 0.6662F) * 0.25F;
+            model.leftArm.xRot = Mth.cos(age * 0.6662F) * 0.25F;
+            model.rightArm.zRot = 2.3561945F;
+            model.leftArm.zRot = -2.3561945F;
+            model.rightArm.yRot = 0.0F;
+            model.leftArm.yRot = 0.0F;
+        }
+    }
+
+    static void activateGunRenderOverrideForTest(ArtificeGunPose.Kind kind, HumanoidArm arm,
+                                                 boolean actorCrouching, boolean reloading,
+                                                 float reloadPercent, float netHeadYaw, float headPitch) {
+        RENDER_OVERRIDE.get().set(0, actorCrouching, false, null, kind, arm, reloading,
+                reloadPercent, false, false, netHeadYaw, headPitch);
     }
 
     static void applyGoetyPosePartsForTest(String path, Object actor, ModelPart rightArm, ModelPart leftArm,
@@ -585,7 +730,9 @@ public final class AnimationBridge {
      * propagate cleanly to MCA's clothing, skin, hair, and face layers.
      */
     public static void syncMcaWearParts(HumanoidModel<?> model) {
-        if (model == null || (!isEnabled() && CharacterRenderHandler.currentRenderedActor() == null)) {
+        if (model == null || (!isEnabled()
+                && CharacterRenderHandler.currentRenderedActor() == null
+                && !RENDER_OVERRIDE.get().active)) {
             return;
         }
         McaModelLayout layout = layoutOf(model.getClass());
@@ -872,12 +1019,28 @@ public final class AnimationBridge {
         return Math.abs(right) > 1.0E-4F;
     }
 
-    private static synchronized boolean ensureBound() {
+    private static boolean ensureBound() {
+        if (failed) {
+            return false;
+        }
+        if (bound) {
+            return hasBackend;
+        }
+        if (!testBound
+                && !IntegrationModule.isModLoaded(ModIds.MOB_PLAYER_ANIMATOR)
+                && !IntegrationModule.isModLoaded(ModIds.BETTER_MOB_COMBAT)
+                && !IntegrationModule.isModLoaded(ModIds.BETTER_MOB_COMBAT_REIMAGINED)) {
+            return false;
+        }
+        return ensureBoundSync();
+    }
+
+    private static synchronized boolean ensureBoundSync() {
         if (failed) {
             return false;
         }
         if (testBound) {
-            return bound && (leasedFields.length > 0 || rangedReleaseStates != null);
+            return bound && hasBackend;
         }
         boolean mpaWanted = MobPlayerAnimatorModule.isModuleActive() || BetterMobCombatModule.isModuleActive();
         boolean bmcrWanted = BetterMobCombatReimaginedModule.isModuleActive();
@@ -885,19 +1048,21 @@ public final class AnimationBridge {
             return false;
         }
         if (bound) {
-            return leasedFields.length > 0 || rangedReleaseStates != null;
+            return hasBackend;
         }
         bindFrom(Mob.class, AnimationBridge.class.getClassLoader(), mpaWanted, bmcrWanted);
+        hasBackend = leasedFields.length > 0 || rangedReleaseStates != null;
         bound = true;
-        return leasedFields.length > 0 || rangedReleaseStates != null;
+        return hasBackend;
     }
 
-    static boolean bindForTest(Class<?> mobClass, ClassLoader loader, boolean mpaWanted, boolean bmcrWanted) {
+    static synchronized boolean bindForTest(Class<?> mobClass, ClassLoader loader, boolean mpaWanted, boolean bmcrWanted) {
         reset();
         testBound = true;
         bindFrom(mobClass, loader, mpaWanted, bmcrWanted);
+        hasBackend = leasedFields.length > 0 || rangedReleaseStates != null;
         bound = true;
-        return leasedFields.length > 0 || rangedReleaseStates != null;
+        return hasBackend;
     }
 
     @SuppressWarnings("unchecked")
@@ -1146,13 +1311,15 @@ public final class AnimationBridge {
     }
 
     /** Forgets resolved handles and failure state so a new session or test resolves cleanly. */
-    static void reset() {
+    static synchronized void reset() {
         bound = false;
+        hasBackend = false;
         testBound = false;
         failed = false;
         clearBindings();
         MODEL_LAYOUTS.clear();
         SETUP_SNAPSHOT.remove();
+        RENDER_OVERRIDE.remove();
     }
 
     private static void clearBindings() {
@@ -1179,9 +1346,17 @@ public final class AnimationBridge {
     }
 
     private static final class SetupSnapshot {
+        int setupDepth;
         boolean active;
         boolean casting;
         LivingEntity goetyActor;
+        LivingEntity gunActor;
+        ArtificeGunPose.Kind gunKind;
+        HumanoidArm gunArm;
+        boolean gunReloading;
+        float gunReloadPercent;
+        boolean gunBayonet;
+        boolean gunScoping;
         float leftX;
         float leftY;
         float leftZ;
@@ -1189,6 +1364,77 @@ public final class AnimationBridge {
         float rightY;
         float rightZ;
         boolean riding;
+
+        void clear() {
+            active = false;
+            casting = false;
+            goetyActor = null;
+            gunActor = null;
+            gunKind = null;
+            gunArm = null;
+            gunReloading = false;
+            gunReloadPercent = 0.0F;
+            gunBayonet = false;
+            gunScoping = false;
+            riding = false;
+        }
+    }
+
+    private static final class RenderOverride {
+        boolean active;
+        int tickCount;
+        boolean actorCrouching;
+        boolean casting;
+        LivingEntity goetyActor;
+        ArtificeGunPose.Kind gunKind;
+        HumanoidArm gunArm;
+        boolean gunReloading;
+        float gunReloadPercent;
+        boolean gunBayonet;
+        boolean gunScoping;
+        float netHeadYaw;
+        float headPitch;
+
+        void set(int tickCount, boolean actorCrouching, boolean casting, LivingEntity goetyActor,
+                 ArtificeGunPose.Kind gunKind, HumanoidArm gunArm, boolean gunReloading,
+                 float gunReloadPercent, boolean gunBayonet, boolean gunScoping,
+                 float netHeadYaw, float headPitch) {
+            this.active = true;
+            this.tickCount = tickCount;
+            this.actorCrouching = actorCrouching;
+            this.casting = casting;
+            this.goetyActor = goetyActor;
+            this.gunKind = gunKind;
+            this.gunArm = gunArm;
+            this.gunReloading = gunReloading;
+            this.gunReloadPercent = gunReloadPercent;
+            this.gunBayonet = gunBayonet;
+            this.gunScoping = gunScoping;
+            this.netHeadYaw = netHeadYaw;
+            this.headPitch = headPitch;
+        }
+
+        void applyTo(HumanoidModel<?> model, float partialTick) {
+            applyActivePoseOverride(model, tickCount, partialTick, goetyActor, gunKind, gunArm,
+                    actorCrouching, gunReloading, gunReloadPercent, gunBayonet, gunScoping, casting,
+                    netHeadYaw, headPitch);
+        }
+
+        void clear() {
+            active = false;
+            tickCount = 0;
+            actorCrouching = false;
+            casting = false;
+            goetyActor = null;
+            gunKind = null;
+            gunArm = null;
+            gunReloading = false;
+            gunReloadPercent = 0.0F;
+            gunBayonet = false;
+            gunScoping = false;
+            netHeadYaw = 0.0F;
+            headPitch = 0.0F;
+        }
     }
 
     private static final class McaModelLayout {

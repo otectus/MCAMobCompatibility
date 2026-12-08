@@ -54,6 +54,8 @@ public final class CharacterTransport {
     private static final String KEY_DEST_X = "DestinationX";
     private static final String KEY_DEST_Y = "DestinationY";
     private static final String KEY_DEST_Z = "DestinationZ";
+    private static final String KEY_MISSING_TICKS = "MissingCarrierTicks";
+    private static final int ABANDONED_TRANSPORT_TICKS = 3;
 
     /** How often active carriers are synced with the person they carry, in server ticks. */
     private static final int CARRIER_SYNC_INTERVAL = 5;
@@ -236,21 +238,74 @@ public final class CharacterTransport {
             return;
         }
         CompoundTag evidence = operation.data();
-        if (evidence.hasUUID(KEY_CARRIER)) {
+        if (evidence.hasUUID(KEY_CARRIER) && operation.actor() != null) {
             ServerPlayer carrier = server.getPlayerList().getPlayer(evidence.getUUID(KEY_CARRIER));
-            if (carrier != null && operation.actor() != null
-                    && operation.actor().equals(CarryOnState.carriedEntity(carrier))) {
-                Villager person = operation.identity() == null ? null
-                        : resolveOrLoadPerson(server, operation.identity(), evidence, now);
-                if (person != null && person.isAlive()) {
-                    followCarrier(person, carrier);
-                    GuardIdentityData.Entry entry = data.find(operation.actor());
-                    if (entry != null) {
-                        ProxyPairs.broadcastCarried(entry, person);
+            if (carrier != null) {
+                if (operation.actor().equals(CarryOnState.carriedEntity(carrier))) {
+                    if (evidence.contains(KEY_MISSING_TICKS)) {
+                        evidence.remove(KEY_MISSING_TICKS);
+                        data.updateOperation(operation, evidence, null, now);
+                    }
+                    Villager person = operation.identity() == null ? null
+                            : resolveOrLoadPerson(server, operation.identity(), evidence, now);
+                    if (person != null && person.isAlive()) {
+                        followCarrier(person, carrier);
+                        GuardIdentityData.Entry entry = data.find(operation.actor());
+                        if (entry != null) {
+                            ProxyPairs.broadcastCarried(entry, person);
+                        }
+                    }
+                    return;
+                }
+                ServerPlayer reboundCarrier = findCarrier(server, operation.actor());
+                if (reboundCarrier != null) {
+                    evidence.putUUID(KEY_CARRIER, reboundCarrier.getUUID());
+                    evidence.remove(KEY_MISSING_TICKS);
+                    data.updateOperation(operation, evidence, "carrier changed", now);
+                    return;
+                }
+                int missing = evidence.getInt(KEY_MISSING_TICKS) + 1;
+                if (missing == 1) {
+                    ensureSourceLoaded(server, evidence, now);
+                    Mob reloaded = GuardIdentityStore.resolveLoaded(server, operation.actor());
+                    if (reloaded != null && reloaded.isAlive()) {
+                        reunite(server, data, operation, reloaded);
+                        return;
                     }
                 }
+                if (missing >= ABANDONED_TRANSPORT_TICKS) {
+                    releaseTicketFor(server, evidence);
+                    data.settleOperation(operation,
+                            "carrier no longer holds actor and actor did not appear; transport closed", now);
+                    GuardIdentityData.Entry entry = data.find(operation.actor());
+                    if (entry != null && entry.origin() == CharacterOrigin.ENLISTED_PERSON) {
+                        Villager person = operation.identity() == null ? null
+                                : RecoveryOperations.resolvePerson(server, operation.identity());
+                        if (person != null && person.isAlive() && carrier.level() instanceof ServerLevel dest) {
+                            if (person.level() != dest) {
+                                person.teleportTo(dest, carrier.getX(), carrier.getY(), carrier.getZ(),
+                                        Set.of(), carrier.getYRot(), carrier.getXRot());
+                            } else {
+                                person.moveTo(carrier.getX(), carrier.getY(), carrier.getZ(),
+                                        carrier.getYRot(), carrier.getXRot());
+                            }
+                        }
+                        data.setState(entry, CharacterState.AWAITING_ACTOR);
+                        McaMobCompat.LOGGER.warn("Carry On transport for enlisted character {} ended without placing "
+                                + "its actor; see /mcamobcompat characters repair.", entry.characterUuid());
+                    }
+                    return;
+                }
+                evidence.putInt(KEY_MISSING_TICKS, missing);
+                data.updateOperation(operation, evidence, null, now);
             }
         }
+    }
+
+    /** Server side: whether an online player currently holds this transport operation's actor. */
+    public static boolean isActivelyCarried(MinecraftServer server, GuardIdentityData.Operation operation) {
+        return server != null && operation != null && operation.actor() != null
+                && ModIntegrations.carryOn().isPresent() && findCarrier(server, operation.actor()) != null;
     }
 
     /**

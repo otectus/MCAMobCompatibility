@@ -21,12 +21,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.trading.Merchant;
@@ -63,6 +65,11 @@ public final class IronsWizardAdapter extends NativeCharacterAdapter {
     @Override
     public String displayName() {
         return "Iron's Spells 'n Spellbooks Wizards";
+    }
+
+    @Override
+    public Optional<String> targetModId() {
+        return Optional.of(dev.otectus.mcamobcompat.util.ModIds.IRONS_SPELLBOOKS);
     }
 
     @Override
@@ -152,6 +159,21 @@ public final class IronsWizardAdapter extends NativeCharacterAdapter {
     }
 
     @Override
+    public boolean isCurrentlyHostile(Mob actor) {
+        return isAngryOrHostile(actor, null);
+    }
+
+    @Override
+    public boolean relaysSocialConsequences(Mob actor, Entity attacker) {
+        Entity source = attacker instanceof Projectile projectile && projectile.getOwner() != null
+                ? projectile.getOwner() : attacker;
+        if (!(source instanceof LivingEntity living)) {
+            return true;
+        }
+        return !isHostileTowardCombatant(actor, living);
+    }
+
+    @Override
     public Residency residency(Mob actor) {
         return Residency.VISITOR;
     }
@@ -183,7 +205,7 @@ public final class IronsWizardAdapter extends NativeCharacterAdapter {
 
     @Override
     public CombatPolicy.Kind combatKind(Mob actor) {
-        return CombatPolicy.Kind.NATIVE_CIVILIAN;
+        return isAngryOrHostile(actor, null) ? CombatPolicy.Kind.OTHER : CombatPolicy.Kind.NATIVE_CIVILIAN;
     }
 
     @Override
@@ -271,14 +293,24 @@ public final class IronsWizardAdapter extends NativeCharacterAdapter {
             return true;
         }
         if (actor instanceof NeutralMob neutral) {
-            if (neutral.isAngry()) {
-                return true;
-            }
-            if (player != null && neutral.isAngryAt(player)) {
+            if (player != null ? neutral.isAngryAt(player) : neutral.isAngry()) {
                 return true;
             }
         }
         return player != null && isReflectivelyHostileTowards(actor, player);
+    }
+
+    private static boolean isHostileTowardCombatant(Mob actor, LivingEntity combatant) {
+        if (actor == null || combatant == null) {
+            return false;
+        }
+        if (actor.getTarget() == combatant) {
+            return true;
+        }
+        if (actor instanceof NeutralMob neutral && neutral.isAngryAt(combatant)) {
+            return true;
+        }
+        return isReflectivelyHostileTowards(actor, combatant);
     }
 
     private static boolean isReflectivelyHostileTowards(Mob actor, LivingEntity target) {

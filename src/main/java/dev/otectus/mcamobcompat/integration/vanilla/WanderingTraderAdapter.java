@@ -70,7 +70,12 @@ public final class WanderingTraderAdapter extends VanillaCharacterAdapter {
     public static final int OUTFITS = 4;
 
     /** Persons already checked once this session for upgrading generic trader outfits on Winemakers. */
-    private static final Set<Villager> DRESSED = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<Villager> DRESSED = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
+    /** Drops per-session outfit-migration tracking on server stop. */
+    public static void clear() {
+        DRESSED.clear();
+    }
 
     /** How long a social pause may hold a trader: ten seconds, and never while it is in danger or trading. */
     private static final int PAUSE_TICKS = 200;

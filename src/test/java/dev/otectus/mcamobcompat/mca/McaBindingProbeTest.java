@@ -265,6 +265,9 @@ class McaBindingProbeTest {
             }
             assertTrue(trade, jar + ": MCA's Trade button no longer asks for the trader constraint the hook admits");
         }
+        Class<?> interactScreen = Class.forName(root + ".client.gui.InteractScreen", false, loader);
+        assertNotNull(interactScreen.getDeclaredField("villager"),
+                jar + ": InteractScreen#villager is missing, so role button labels cannot resolve the person");
         return "trader hook target allMatching(" + villagerLike.getSimpleName() + ", ServerPlayer)";
     }
 

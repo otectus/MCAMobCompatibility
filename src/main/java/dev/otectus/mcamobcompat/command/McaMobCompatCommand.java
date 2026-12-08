@@ -13,8 +13,11 @@ import dev.otectus.mcamobcompat.bridge.GuardBridge;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
+import dev.otectus.mcamobcompat.character.CharacterOrigin;
+import dev.otectus.mcamobcompat.character.CharacterTransitions;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
 import dev.otectus.mcamobcompat.classification.ProviderRegistry;
+import dev.otectus.mcamobcompat.hook.Hooks;
 import dev.otectus.mcamobcompat.integration.IntegrationModule;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter;
@@ -167,6 +170,35 @@ public final class McaMobCompatCommand {
             }
             line(source, colour, "    " + module.displayName() + " (" + module.modId() + "): " + state);
         }
+        boolean illagersOn = ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersEnabled, true);
+        reportOptionalCharacterMod(source, ModIds.GOETY, "Goety - The Dark Arts",
+                illagersOn && ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersGoety, true));
+        reportOptionalCharacterMod(source, ModIds.IRONS_SPELLBOOKS, "Iron's Spells 'n Spellbooks",
+                ConfigAccess.bool(McaMobCompatConfig.SERVER.ironsWizardMerchants, true)
+                        || (illagersOn && ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersIronsSpellbooks, true)));
+        reportOptionalCharacterMod(source, ModIds.IRONS_ARTIFICE, "Iron's Arms 'n Artifice",
+                illagersOn && ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersIronsArtifice, true));
+        reportOptionalCharacterMod(source, ModIds.SPECIAL_MOBS, "Special Mobs",
+                ConfigAccess.bool(McaMobCompatConfig.SERVER.witchesEnabled, true)
+                        && ConfigAccess.bool(McaMobCompatConfig.SERVER.witchesIncludeSpecialMobs, true));
+        reportOptionalCharacterMod(source, ModIds.ILLAGER_INVASION, "Illager Invasion",
+                illagersOn && ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersIllagerInvasion, true));
+        reportOptionalCharacterMod(source, ModIds.SAVAGE_AND_RAVAGE, "Savage & Ravage",
+                illagersOn && ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersSavageAndRavage, true));
+        reportOptionalCharacterMod(source, ModIds.IT_TAKES_A_PILLAGE, "It Takes a Pillage",
+                illagersOn && ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersItTakesAPillage, true));
+        reportOptionalCharacterMod(source, ModIds.FRIENDS_AND_FOES, "Friends & Foes",
+                illagersOn && ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersFriendsAndFoes, true));
+        reportOptionalCharacterMod(source, ModIds.ENCHANT_WITH_MOB, "Enchant with Mob",
+                illagersOn && ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersEnchantWithMob, true));
+        reportOptionalCharacterMod(source, ModIds.ILLAGE_AND_SPILLAGE, "Illage and Spillage",
+                illagersOn && ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersIllageAndSpillage, true));
+        List<String> gaps = unprotectedConversionMods();
+        if (!gaps.isEmpty()) {
+            line(source, ChatFormatting.YELLOW,
+                    "    WARNING: MCA villager conversion protection is currently inactive for: "
+                            + String.join(", ", gaps));
+        }
 
         line(source, ChatFormatting.GOLD, "  Roles");
         int[] counts = new int[MobRole.VALUES.size()];
@@ -209,7 +241,14 @@ public final class McaMobCompatCommand {
             line(source, roles.isEmpty() ? ChatFormatting.DARK_GRAY : ChatFormatting.GREEN,
                     "  roles: " + (roles.isEmpty() ? "none" : describe(roles)));
             if (McaEntities.isMcaVillager(entity)) {
-                line(source, ChatFormatting.AQUA, "  recognised as an MCA villager (protected)");
+                List<String> gaps = unprotectedConversionMods();
+                if (gaps.isEmpty()) {
+                    line(source, ChatFormatting.AQUA, "  recognised as an MCA villager (protected)");
+                } else {
+                    line(source, ChatFormatting.YELLOW,
+                            "  recognised as an MCA villager (conversion protection inactive for: "
+                                    + String.join(", ", gaps) + ")");
+                }
                 // Only from the reflective binding, so it is absent rather than wrong when MCA has
                 // moved its packages again -- which is the point of printing it here.
                 McaBinding.currentChore(entity).ifPresent(chore ->
@@ -482,9 +521,16 @@ public final class McaMobCompatCommand {
      * alternative is guards nobody can talk to.
      */
     private static int rebuild(CommandSourceStack source) {
-        line(source, ChatFormatting.RED, "Rebuilding: every loaded guard's proxy is replaced by a new MCA "
+        GuardIdentityData data = GuardIdentityStore.get(source.getServer());
+        if (data.isReadOnly()) {
+            source.sendFailure(Component.literal(
+                    "Character identities use a newer schema (read-only mode); refusing to rebuild proxies."));
+            return 0;
+        }
+        line(source, ChatFormatting.RED, "Rebuilding: every loaded non-enlisted guard's proxy is replaced by a new MCA "
                 + "villager. The old ones' memories, hearts and family-tree nodes are gone.");
         int rebuilt = 0;
+        int skippedEnlisted = 0;
         for (ServerLevel level : source.getServer().getAllLevels()) {
             List<Entity> guards = new ArrayList<>();
             for (Entity entity : level.getAllEntities()) {
@@ -496,7 +542,14 @@ public final class McaMobCompatCommand {
             // iterated while it changes.
             for (Entity entity : guards) {
                 Mob guard = (Mob) entity;
+                GuardIdentityData.Entry entry = data.find(guard.getUUID());
                 Villager existing = GuardProxy.proxyOf(guard);
+                if ((entry != null && (entry.origin() == CharacterOrigin.ENLISTED_PERSON
+                        || entry.openTransition() != null || data.blocksPairing(guard.getUUID())))
+                        || (existing != null && existing.getPersistentData().contains(CharacterTransitions.KEY_CIVILIAN))) {
+                    skippedEnlisted++;
+                    continue;
+                }
                 if (existing != null) {
                     GuardProxy.discard(existing);
                 }
@@ -508,6 +561,11 @@ public final class McaMobCompatCommand {
             }
         }
         line(source, ChatFormatting.WHITE, "Rebuilt " + rebuilt + " guard proxy(ies).");
+        if (skippedEnlisted > 0) {
+            line(source, ChatFormatting.YELLOW, "Skipped " + skippedEnlisted
+                    + " enlisted/transitioning guard(s) to preserve their civilian MCA identity "
+                    + "(use '/mcamobcompat characters repair' or '/mcamobcompat character release').");
+        }
         return rebuilt;
     }
 
@@ -567,8 +625,13 @@ public final class McaMobCompatCommand {
 
     private static int purge(CommandSourceStack source, int days) {
         GuardIdentityData data = GuardIdentityStore.get(source.getServer());
+        if (data.isReadOnly()) {
+            source.sendFailure(Component.literal(
+                    "Character identities use a newer schema (read-only mode); refusing to purge records."));
+            return 0;
+        }
         long now = source.getLevel().getGameTime();
-        int removed = data.purgeDeceased(now, days * TICKS_PER_DAY);
+        int removed = data.purgeDeceased(now, days * TICKS_PER_DAY, McaMobCompatCommand::guardRecord);
         line(source, ChatFormatting.WHITE, "Purged " + removed + " deceased guard identity(ies) older than "
                 + days + " in-game day(s); " + data.size() + " remain.");
         return removed;
@@ -670,6 +733,35 @@ public final class McaMobCompatCommand {
             }
         }
         return String.join(", ", names);
+    }
+
+    private static void reportOptionalCharacterMod(CommandSourceStack source, String modId, String name, boolean active) {
+        if (!IntegrationModule.isModLoaded(modId)) {
+            return;
+        }
+        String ver = IntegrationModule.modVersion(modId).orElse("?");
+        line(source, active ? ChatFormatting.GREEN : ChatFormatting.YELLOW,
+                "    " + name + " (" + modId + "): " + ver + (active ? " -- active" : " -- installed, disabled in config"));
+    }
+
+    private static List<String> unprotectedConversionMods() {
+        List<String> gaps = new ArrayList<>();
+        if (ModIntegrations.guardVillagers().isPresent() && !ModIntegrations.guardVillagers().blocksConversion()) {
+            gaps.add("Guard Villagers");
+        }
+        if (ModIntegrations.recruits().isPresent()) {
+            boolean safePolicy = ModIntegrations.recruits().isActive()
+                    && Hooks.armed(Hooks.RECRUITS_CREATE_RECRUIT)
+                    && Hooks.armed(Hooks.RECRUITS_CREATE_NOBLE)
+                    && Hooks.armed(Hooks.RECRUITS_HIRE_FROM_VILLAGER);
+            if (!safePolicy) {
+                gaps.add("Villager Recruits");
+            }
+        }
+        if (ModIntegrations.seaDwellers().isPresent() && !ModIntegrations.seaDwellers().blocksVillagerConversion()) {
+            gaps.add("Sea Dwellers");
+        }
+        return gaps;
     }
 
     private static void line(CommandSourceStack source, ChatFormatting colour, String text) {

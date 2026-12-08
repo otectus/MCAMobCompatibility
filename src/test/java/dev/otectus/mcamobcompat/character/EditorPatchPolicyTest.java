@@ -73,6 +73,20 @@ class EditorPatchPolicyTest {
         CompoundTag state = current();
         state.putInt("ageState", 3);
         assertFalse(EditorPatchPolicy.rebuild("sync", state, current(), true).allowed());
+        CompoundTag stringChild = current();
+        stringChild.putString("ageState", "child");
+        assertEquals("message.mcamobcompat.editor.age",
+                EditorPatchPolicy.rebuild("sync", stringChild, current(), true).reasonKey());
+        CompoundTag childCurrent = current();
+        childCurrent.putInt("ageState", 3);
+        CompoundTag adultInt = childCurrent.copy();
+        adultInt.putInt("ageState", 5);
+        assertTrue(EditorPatchPolicy.rebuild("sync", adultInt, childCurrent, true).allowed(),
+                "Promoting a character to adult ageState (5) must be allowed.");
+        CompoundTag adultName = childCurrent.copy();
+        adultName.putString("ageState", "adult");
+        assertTrue(EditorPatchPolicy.rebuild("sync", adultName, childCurrent, true).allowed(),
+                "Promoting a character to adult ageState (\"adult\") must be allowed.");
         CompoundTag cooldown = current();
         cooldown.putInt("Age", 1200);
         assertTrue(EditorPatchPolicy.rebuild("sync", cooldown, current(), true).allowed(),

@@ -5,13 +5,18 @@ import dev.otectus.mcamobcompat.util.Faults;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.WrappedGoal;
+import net.minecraft.world.entity.npc.AbstractVillager;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -50,6 +55,7 @@ public final class RecruitsBinding {
     private static volatile Class<?> recruitClass;
     private static volatile Class<?> nobleClass;
     private static volatile Class<?> companionClass;
+    private static volatile Class<?> messengerClass;
     private static volatile Class<?> groupClass;
     private static volatile Class<?> promotedEvent;
     private static volatile Class<?> hiredEvent;
@@ -91,6 +97,11 @@ public final class RecruitsBinding {
     private static volatile Method getShouldRanged;
     private static volatile Method getProtectUuid;
     private static volatile Field despawnTimer;
+    private static volatile Method messengerTargetPlayer;
+    private static volatile Method messengerState;
+    private static volatile Class<?> followCaravanClass;
+    private static volatile Constructor<?> followCaravanCtor;
+    private static volatile Field followCaravanUuid;
 
     /** Members that threw once and are not trusted again this session, by the name they were called by. */
     private static final Set<String> RETIRED = ConcurrentHashMap.newKeySet();
@@ -117,6 +128,7 @@ public final class RecruitsBinding {
         }
         nobleClass = load(loader, "entities.VillagerNobleEntity");
         companionClass = load(loader, "entities.ICompanion");
+        messengerClass = load(loader, "entities.MessengerEntity");
         groupClass = load(loader, "world.RecruitsGroup");
         promotedEvent = load(loader, "RecruitEvent$Promoted");
         hiredEvent = load(loader, "RecruitEvent$Hired");
@@ -244,6 +256,41 @@ public final class RecruitsBinding {
                 warnMissing("recruitsDiplomacyManager.getRelation", t);
             }
         }
+        messengerTargetPlayer = typed(messengerClass, "getTargetPlayer", ServerPlayer.class);
+        if (messengerClass != null) {
+            try {
+                Method stateMethod = messengerClass.getMethod("getMessengerState");
+                if (stateMethod.getReturnType().isEnum()) {
+                    messengerState = stateMethod;
+                } else {
+                    warnMissing("getMessengerState", new NoSuchMethodException("getMessengerState does not return an enum"));
+                }
+            } catch (ReflectiveOperationException | LinkageError t) {
+                warnMissing("getMessengerState", t);
+            }
+        }
+
+        Class<?> caravanGoal = load(loader, "entities.ai.villager.FollowCaravanOwner");
+        if (caravanGoal != null && Goal.class.isAssignableFrom(caravanGoal)) {
+            followCaravanClass = caravanGoal;
+            try {
+                followCaravanCtor = caravanGoal.getConstructor(AbstractVillager.class, UUID.class);
+            } catch (ReflectiveOperationException | LinkageError t) {
+                warnMissing("FollowCaravanOwner.<init>", t);
+            }
+            try {
+                Field uuidField = caravanGoal.getField("uuid");
+                if (!Modifier.isStatic(uuidField.getModifiers()) && UUID.class.isAssignableFrom(uuidField.getType())) {
+                    followCaravanUuid = uuidField;
+                } else {
+                    warnMissing("FollowCaravanOwner.uuid", new NoSuchFieldException("uuid is not an instance UUID"));
+                }
+            } catch (ReflectiveOperationException | LinkageError t) {
+                warnMissing("FollowCaravanOwner.uuid", t);
+            }
+        } else if (caravanGoal != null) {
+            warnMissing("FollowCaravanOwner", new NoSuchMethodException("FollowCaravanOwner is not a Goal"));
+        }
     }
 
     /**
@@ -285,6 +332,7 @@ public final class RecruitsBinding {
         recruitClass = null;
         nobleClass = null;
         companionClass = null;
+        messengerClass = null;
         groupClass = null;
         promotedEvent = null;
         hiredEvent = null;
@@ -325,6 +373,11 @@ public final class RecruitsBinding {
         getShouldRanged = null;
         getProtectUuid = null;
         despawnTimer = null;
+        messengerTargetPlayer = null;
+        messengerState = null;
+        followCaravanClass = null;
+        followCaravanCtor = null;
+        followCaravanUuid = null;
         FAILURES.clear();
         RETIRED.clear();
     }
@@ -400,6 +453,40 @@ public final class RecruitsBinding {
     public static boolean isCompanion(Entity entity) {
         Class<?> type = companionClass;
         return type != null && type.isInstance(entity);
+    }
+
+    /**
+     * Whether {@code recruit} is a Villager Recruits messenger actively waiting on or traveling to
+     * {@code player} as the non-owner recipient of a message or treaty delivery.
+     */
+    public static boolean isDeliveringMessengerTo(Entity recruit, Player player) {
+        Class<?> messenger = messengerClass;
+        Method targetAccessor = messengerTargetPlayer;
+        Method stateAccessor = messengerState;
+        if (player == null || messenger == null || !messenger.isInstance(recruit)
+                || targetAccessor == null || stateAccessor == null) {
+            return false;
+        }
+        if (owner(recruit).map(player.getUUID()::equals).orElse(false)) {
+            return false;
+        }
+        try {
+            Object target = targetAccessor.invoke(recruit);
+            if (!(target instanceof Player targetPlayer) || !player.getUUID().equals(targetPlayer.getUUID())) {
+                return false;
+            }
+            Object state = stateAccessor.invoke(recruit);
+            if (!(state instanceof Enum<?> enumState)) {
+                return false;
+            }
+            String name = enumState.name();
+            return "ARRIVED".equals(name) || "WAITING".equals(name) || "MOVING_TO_TARGET_PLAYER".equals(name);
+        } catch (Throwable t) {
+            messengerTargetPlayer = null;
+            messengerState = null;
+            retire("messengerDelivery", t);
+            return false;
+        }
     }
 
     public static Optional<UUID> owner(Entity recruit) {
@@ -738,6 +825,67 @@ public final class RecruitsBinding {
         return value instanceof Player player ? player : null;
     }
 
+    /** Whether Recruits' caravan villager {@code FollowCaravanOwner} goal bound cleanly. */
+    public static boolean canTransferCaravanFollow() {
+        return followCaravanClass != null && followCaravanCtor != null && followCaravanUuid != null
+                && !RETIRED.contains("followCaravanOwner");
+    }
+
+    /** Returns the patrol-owner UUID held by a villager's {@code FollowCaravanOwner} goal, if present. */
+    public static Optional<UUID> caravanLeaderUuid(Villager villager) {
+        if (villager == null || !canTransferCaravanFollow()) {
+            return Optional.empty();
+        }
+        Class<?> cls = followCaravanClass;
+        Field uuidField = followCaravanUuid;
+        if (cls == null || uuidField == null) {
+            return Optional.empty();
+        }
+        try {
+            for (WrappedGoal wrapped : villager.goalSelector.getAvailableGoals()) {
+                if (wrapped != null && cls.isInstance(wrapped.getGoal())) {
+                    Object value = uuidField.get(wrapped.getGoal());
+                    return value instanceof UUID id ? Optional.of(id) : Optional.empty();
+                }
+            }
+            return Optional.empty();
+        } catch (Throwable t) {
+            followCaravanClass = null;
+            followCaravanCtor = null;
+            followCaravanUuid = null;
+            retire("followCaravanOwner", t);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Attaches Recruits' {@code FollowCaravanOwner} goal to {@code villager} for {@code leaderUuid} when not
+     * already present, preserving caravan walking behavior after a vanilla villager is converted by MCA.
+     */
+    public static boolean attachCaravanFollowGoal(Villager villager, UUID leaderUuid) {
+        if (villager == null || leaderUuid == null || !canTransferCaravanFollow()) {
+            return false;
+        }
+        if (caravanLeaderUuid(villager).isPresent()) {
+            return true;
+        }
+        Constructor<?> ctor = followCaravanCtor;
+        if (ctor == null) {
+            return false;
+        }
+        try {
+            Goal goal = (Goal) ctor.newInstance(villager, leaderUuid);
+            villager.goalSelector.addGoal(0, goal);
+            return true;
+        } catch (Throwable t) {
+            followCaravanClass = null;
+            followCaravanCtor = null;
+            followCaravanUuid = null;
+            retire("followCaravanOwner", t);
+            return false;
+        }
+    }
+
     /** One line per member, ok or missing, for the adapters report. */
     public static List<String> describeBindings() {
         List<String> lines = new ArrayList<>();
@@ -760,6 +908,9 @@ public final class RecruitsBinding {
         lines.add("stance and ranged fire (village defence, add-on targets): " + state(canReadOrders()));
         lines.add("protect order: " + state(getProtectUuid != null));
         lines.add("despawn timer (patrol departures): " + state(despawnTimer != null && !RETIRED.contains("despawnTimer")));
+        lines.add("messenger delivery state: " + state(messengerClass != null && messengerTargetPlayer != null
+                && messengerState != null && !RETIRED.contains("messengerDelivery")));
+        lines.add("caravan villager follow goal: " + state(canTransferCaravanFollow()));
         if (!RETIRED.isEmpty()) {
             lines.add("retired this session: " + RETIRED);
         }

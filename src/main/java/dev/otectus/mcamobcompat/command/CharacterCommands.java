@@ -18,6 +18,7 @@ import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.NativeRoleState;
+import dev.otectus.mcamobcompat.character.OperationKind;
 import dev.otectus.mcamobcompat.character.RoleDialogue;
 import dev.otectus.mcamobcompat.character.TransitionRecovery;
 import dev.otectus.mcamobcompat.hook.Hooks;
@@ -99,7 +100,8 @@ public final class CharacterCommands {
                                 .executes(context -> repair(context.getSource(), EntityArgument.getEntity(context, "target"), null))
                                 .then(Commands.argument("action", StringArgumentType.word())
                                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(
-                                                List.of("relink", "clear-stale-link", "restore-civilian", "settle"), builder))
+                                                List.of("relink", "clear-stale-link", "restore-civilian", "settle",
+                                                        "settle-transport"), builder))
                                         .executes(context -> repair(context.getSource(),
                                                 EntityArgument.getEntity(context, "target"),
                                                 StringArgumentType.getString(context, "action"))))));
@@ -111,6 +113,7 @@ public final class CharacterCommands {
                 .then(Commands.literal("info").executes(context -> info(context.getSource())))
                 .then(Commands.literal("controls").executes(context -> controls(context.getSource())))
                 .then(Commands.literal("trade").executes(context -> trade(context.getSource())))
+                .then(Commands.literal("orders").executes(context -> trade(context.getSource())))
                 .then(Commands.literal("release").executes(context -> release(context.getSource())))
                 .then(Commands.literal("settle")
                         .executes(context -> settle(context.getSource(), lookedAt(context.getSource()), false))
@@ -182,7 +185,7 @@ public final class CharacterCommands {
             player.displayClientMessage(Component.translatable("message.mcamobcompat.character.not_bridged"), false);
             return 0;
         }
-        if (!adapter.tradesNatively(actor)) {
+        if (!adapter.tradesNatively(actor, player)) {
             player.displayClientMessage(Component.translatable("message.mcamobcompat.character.no_shop", actor.getName()), false);
             return 0;
         }
@@ -323,7 +326,7 @@ public final class CharacterCommands {
                 + " hidden identit(ies), " + waiting + " actor(s) awaiting an identity, " + stale
                 + " actor(s) naming a person not here (kept; see 'characters repair')");
         for (String hook : Hooks.describe()) {
-            line(source, hook.contains(": armed") ? ChatFormatting.GRAY : ChatFormatting.YELLOW, "  hook " + hook);
+            line(source, hookColour(hook, ChatFormatting.GRAY), "  hook " + hook);
         }
         line(source, ChatFormatting.GRAY, "  role outfits: " + (McaBinding.canDress() ? "bound" : "unavailable")
                 + ", role dialogue: " + (RoleDialogue.available() ? "registered" : "unavailable")
@@ -343,17 +346,18 @@ public final class CharacterCommands {
                         + unavailable.get());
                 continue;
             }
-            String version = adapter.module().installedVersion().orElse("not installed");
-            ChatFormatting colour = !adapter.module().isPresent() ? ChatFormatting.DARK_GRAY
+            boolean present = adapter.isTargetModPresent();
+            String version = present ? adapter.targetModVersion().orElse("installed") : "not installed";
+            ChatFormatting colour = !present ? ChatFormatting.DARK_GRAY
                     : adapter.isActive() && adapter.bindingProblem().isEmpty() ? ChatFormatting.GREEN : ChatFormatting.YELLOW;
             line(source, colour, "  " + adapter.id() + " -- " + adapter.displayName() + " " + version
-                    + (adapter.module().isPresent() && !adapter.isActive() ? " (module switched off)" : ""));
-            if (!adapter.module().isPresent()) {
+                    + (present && !adapter.isActive() ? " (module switched off)" : ""));
+            if (!present) {
                 continue;
             }
             line(source, ChatFormatting.WHITE, "    characters " + onOff(adapter.bridgesActors()) + ", MCA interaction "
                     + onOff(adapter.opensMcaInteraction()) + ", appearance " + adapter.appearanceMode()
-                    + (adapter.module().isBuiltIn() ? " (built in)" : ""));
+                    + (adapter.targetModId().isEmpty() && adapter.module().isBuiltIn() ? " (built in)" : ""));
             if (adapter.decidesMcaActions()) {
                 // The vanilla roles: what the person is to the world, and what each guarantee rests on.
                 line(source, ChatFormatting.WHITE, "    role " + (adapter.hostileRole() ? "hostile" : "visitor")
@@ -395,7 +399,7 @@ public final class CharacterCommands {
             }
         }
         for (String hook : Hooks.describe()) {
-            line(source, hook.contains(": armed") ? ChatFormatting.GREEN : ChatFormatting.YELLOW, "  hook " + hook);
+            line(source, hookColour(hook, ChatFormatting.GREEN), "  hook " + hook);
         }
         return NativeCharacterAdapters.all().size();
     }
@@ -510,11 +514,21 @@ public final class CharacterCommands {
      */
     private static int repair(CommandSourceStack source, Entity target, String action) {
         GuardIdentityData data = GuardIdentityStore.get(source.getServer());
+        if (data.isReadOnly()) {
+            source.sendFailure(Component.literal(
+                    "Character identities use a newer schema (read-only mode); refusing to repair records."));
+            return 0;
+        }
         Mob actor = actorOf(target);
         Villager identity = target instanceof Villager villager && McaEntities.isMcaVillager(villager) ? villager
                 : actor == null ? null : GuardProxy.proxyOf(actor);
         GuardIdentityData.Entry entry = actor != null ? data.find(actor.getUUID())
                 : identity == null ? null : data.findByProxy(identity.getUUID());
+        GuardIdentityData.Operation transport = actor != null
+                ? data.pendingOperation(OperationKind.TRANSPORT, actor.getUUID()) : null;
+        if (transport == null && identity != null) {
+            transport = data.pendingOperation(OperationKind.TRANSPORT, identity.getUUID());
+        }
         List<String> applicable = new ArrayList<>();
         UUID named = actor == null || !actor.getPersistentData().hasUUID(GuardProxy.KEY_PROXY) ? null
                 : actor.getPersistentData().getUUID(GuardProxy.KEY_PROXY);
@@ -533,13 +547,17 @@ public final class CharacterCommands {
         if (entry != null && entry.openTransition() != null) {
             applicable.add("settle");
         }
+        if (transport != null && !CharacterTransport.isActivelyCarried(source.getServer(), transport)) {
+            applicable.add("settle-transport");
+        }
         if (action == null) {
             line(source, ChatFormatting.GOLD, "Repair preview for " + target.getName().getString());
             line(source, applicable.isEmpty() ? ChatFormatting.GREEN : ChatFormatting.YELLOW,
                     applicable.isEmpty() ? "  nothing to repair" : "  applicable: " + applicable);
             line(source, ChatFormatting.GRAY, "  relink: record the pair the entities agree on (never re-rolls); "
                     + "clear-stale-link: forget a person this actor names who names another body; restore-civilian: "
-                    + "bring back a hidden person whose actor is gone; settle: close an open transition.");
+                    + "bring back a hidden person whose actor is gone; settle: close an open transition; "
+                    + "settle-transport: close a stuck Carry On transport operation.");
             return applicable.size();
         }
         if (!applicable.contains(action)) {
@@ -560,6 +578,8 @@ public final class CharacterCommands {
                 data.advanceTransition(entry, open.id(), TransitionRecovery.settle(open.stage()), null,
                         target.level().getGameTime(), "settled by an operator", null);
             }
+            case "settle-transport" -> data.settleOperation(transport, "settled by an operator",
+                    target.level().getGameTime());
             default -> {
                 return 0;
             }
@@ -567,6 +587,13 @@ public final class CharacterCommands {
         ProxyPairs.broadcast(actor, identity);
         line(source, ChatFormatting.GREEN, "Applied '" + action + "' to " + target.getName().getString() + ".");
         return 1;
+    }
+
+    private static ChatFormatting hookColour(String hook, ChatFormatting armedColour) {
+        if (hook.contains(": armed")) {
+            return armedColour;
+        }
+        return hook.contains(": skipped") ? ChatFormatting.DARK_GRAY : ChatFormatting.YELLOW;
     }
 
     // ------------------------------------------------------------------------------------- helpers

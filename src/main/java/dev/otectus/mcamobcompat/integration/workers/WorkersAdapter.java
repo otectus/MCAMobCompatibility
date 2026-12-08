@@ -45,7 +45,7 @@ public final class WorkersAdapter extends RecruitsAdapter {
     static final int WORKING = 6;
 
     private static final List<String> GENERIC = List.of("Farmer", "Lumberjack", "Miner", "Builder", "Merchant",
-            "Fisherman", "Animal Farmer", "Courier", "Cook", "Worker");
+            "Fisherman", "Animal Farmer", "Courier", "Cook", "Craftsman", "Storekeeper", "Worker");
 
     private WorkersAdapter() {
         super("workers", ModIntegrations.workers());
@@ -142,29 +142,98 @@ public final class WorkersAdapter extends RecruitsAdapter {
         return ModIntegrations.workers().showsNameTag();
     }
 
-    /** Workers' merchant: its stall opens on a click that does not crouch. */
     private static final String MERCHANT = "merchant";
+    private static final String CRAFTSMAN = "craftsman";
+    private static final String COURIER = "courier";
+
+    private static boolean hasWorkerRole(Mob actor, String path) {
+        ResourceLocation id = EntityType.getKey(actor.getType());
+        return ModIds.WORKERS.equals(id.getNamespace()) && path.equals(id.getPath());
+    }
 
     private static boolean merchant(Mob actor) {
-        ResourceLocation id = EntityType.getKey(actor.getType());
-        return ModIds.WORKERS.equals(id.getNamespace()) && MERCHANT.equals(id.getPath());
+        return hasWorkerRole(actor, MERCHANT);
     }
 
-    /** A merchant's customers are told where its stall is: the plain click that opens it natively is MCA's. */
+    static boolean craftsman(Mob actor) {
+        return hasWorkerRole(actor, CRAFTSMAN);
+    }
+
+    static boolean courier(Mob actor) {
+        return hasWorkerRole(actor, COURIER);
+    }
+
+    private static boolean ownedBy(Mob actor, ServerPlayer player) {
+        return player != null && RecruitsBinding.owned(actor)
+                && RecruitsBinding.owner(actor).map(player.getUUID()::equals).orElse(false);
+    }
+
+    /** Multi-menu workers get role-specific hints explaining how to reach both native menus and MCA. */
     @Override
     public String hintKey(Mob actor) {
-        return merchant(actor) ? "message.mcamobcompat.workers.merchant_hint" : hintKey();
+        if (merchant(actor)) {
+            return "message.mcamobcompat.workers.merchant_hint";
+        }
+        if (craftsman(actor)) {
+            return "message.mcamobcompat.workers.craftsman_hint";
+        }
+        if (courier(actor)) {
+            return "message.mcamobcompat.workers.courier_hint";
+        }
+        return hintKey();
     }
 
-    /** A merchant keeps a stall for its customers. */
+    /** Whether this worker exposes a primary role screen or stall beyond standard Recruits management. */
     @Override
     public boolean tradesNatively(Mob actor) {
-        return merchant(actor);
+        if (merchant(actor)) {
+            return true;
+        }
+        if (craftsman(actor)) {
+            return RecruitsBinding.owned(actor) && WorkersBinding.hasActiveWorkArea(actor);
+        }
+        if (courier(actor)) {
+            return RecruitsBinding.owned(actor);
+        }
+        return false;
     }
 
     /**
-     * A merchant's stall, through the merchant's own interaction: Workers opens it on a click that does not
-     * crouch and keeps one customer at a time, so the click is replayed without the crouch.
+     * Per-player access check for MCA's screen button and {@code /mcamobcompat character trade} / {@code orders}:
+     * merchants trade with anyone, craftsmen open Crafting Orders for players permitted by their assigned
+     * {@code WorkshopArea}, and couriers open their delivery routes screen for their owner.
+     */
+    @Override
+    public boolean tradesNatively(Mob actor, ServerPlayer player) {
+        if (player == null) {
+            return false;
+        }
+        if (merchant(actor)) {
+            return true;
+        }
+        if (craftsman(actor)) {
+            return RecruitsBinding.owned(actor) && WorkersBinding.canPlayerAccessWorkArea(actor, player);
+        }
+        if (courier(actor)) {
+            return ownedBy(actor, player);
+        }
+        return false;
+    }
+
+    @Override
+    public String primaryScreenButtonKey(Mob actor) {
+        if (craftsman(actor)) {
+            return "gui.mcamobcompat.button.craft_orders";
+        }
+        if (courier(actor)) {
+            return "gui.mcamobcompat.button.routes";
+        }
+        return null;
+    }
+
+    /**
+     * Opens the worker's plain-click role screen (merchant stall, craftsman workshop orders, courier routes) by
+     * replaying the native interaction with crouch cleared.
      */
     @Override
     public InteractionResult openNativeTrade(ServerPlayer player, Mob actor) {
@@ -174,14 +243,17 @@ public final class WorkersAdapter extends RecruitsAdapter {
     }
 
     /**
-     * A crouching click opens Workers' own management for the worker's owner, as Recruits does. On a merchant,
-     * anybody else's crouching click -- which Recruits would answer with nothing -- opens the merchant's stall
-     * instead: the plain click that opens it natively is MCA's, so this is where a customer finds the shop.
+     * A crouching click opens Workers' own management for the worker's owner (or Recruits' hire screen when unhired),
+     * matching Recruits. When a hired worker is crouch-clicked by a non-owner: on a merchant, opens the stall for
+     * customers; on a craftsman, opens Workshop Crafting Orders for teammates or operators permitted by the assigned
+     * {@code WorkshopArea}; otherwise delegates to Recruits' native handling (including faction takeover or no-op).
      */
     @Override
     public InteractionResult openNativeInterface(ServerPlayer player, Mob actor, net.minecraft.world.InteractionHand hand) {
-        if (merchant(actor) && !RecruitsBinding.owner(actor).map(player.getUUID()::equals).orElse(false)) {
-            return openNativeTrade(player, actor);
+        if (RecruitsBinding.owned(actor) && !ownedBy(actor, player)) {
+            if (merchant(actor) || (craftsman(actor) && WorkersBinding.canPlayerAccessWorkArea(actor, player))) {
+                return openNativeTrade(player, actor);
+            }
         }
         return super.openNativeInterface(player, actor, hand);
     }
@@ -244,7 +316,7 @@ public final class WorkersAdapter extends RecruitsAdapter {
         boolean release = base.returnToCivilian() && WorkersBinding.canReleaseAssignments()
                 && RecruitsBinding.canReadInventory();
         return new TransitionSupport(base.enlist(), base.enlistReason(), release,
-                release ? "" : "message.mcamobcompat.release.unavailable_build", false,
+                release ? "" : "message.mcamobcompat.release.unavailable_mod_build", false,
                 "message.mcamobcompat.transition.unavailable");
     }
 

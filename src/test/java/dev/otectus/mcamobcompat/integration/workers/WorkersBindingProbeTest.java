@@ -89,6 +89,17 @@ class WorkersBindingProbeTest {
                 assertEquals(6, WorkersAdapter.WORKING, "The adapter's working follow state drifted from Workers.");
                 // The merchant's stall opens on a click that does not crouch: its entity is still the merchant.
                 Class.forName("com.talhanation.workers.entities.MerchantEntity", false, loader);
+                // Work area access checks must bind cleanly across both 2.0.3 and 2.1.0, and 2.1.0's Craftsman must
+                // inherit AbstractWorkerEntity so currentWorkshopArea / getCurrentWorkArea remain reachable.
+                Class<?> workArea = working.getReturnType() == boolean.class
+                        ? worker.getMethod("getCurrentWorkArea").getReturnType() : null;
+                assertTrue(workArea != null && workArea.getMethod("canPlayerSee",
+                        net.minecraft.world.entity.player.Player.class).getReturnType() == boolean.class,
+                        build + ": AbstractWorkAreaEntity#canPlayerSee missing");
+                if (build.toString().contains("fs1nPpTf") || build.toString().contains("2.1.0")) {
+                    Class<?> craftsman = Class.forName("com.talhanation.workers.entities.CraftsmanEntity", false, loader);
+                    assertTrue(worker.isAssignableFrom(craftsman), build + ": CraftsmanEntity no longer extends AbstractWorkerEntity");
+                }
             }
         }
         assertTrue(workers.size() >= 2, "The fleet lists fewer than the two audited Workers builds: " + workers);

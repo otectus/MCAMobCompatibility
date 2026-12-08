@@ -192,12 +192,13 @@ public final class ThreatHandler {
         if (!McaMemories.registers(villager, MemoryModuleType.WALK_TARGET)) {
             return;
         }
+        boolean driveNavigation = urgent || (!McaMemories.isStaying(villager) && villager.getNavigation().isDone());
         WalkTarget current = brain.getMemory(MemoryModuleType.WALK_TARGET).orElse(null);
         if (current != null) {
             Vec3 goal = current.getTarget().currentPosition();
             if (goal.distanceToSqr(threat.position()) > villager.distanceToSqr(threat) + 2.25D
                     && goal.distanceToSqr(villager.position()) > 1.0D) {
-                if (urgent && villager.getNavigation().isDone()) {
+                if (driveNavigation && villager.getNavigation().isDone()) {
                     villager.getNavigation().moveTo(goal.x, goal.y, goal.z, FLEE_SPEED);
                 }
                 return;
@@ -213,7 +214,7 @@ public final class ThreatHandler {
         }
         if (away != null) {
             brain.setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(away, FLEE_SPEED, 0));
-            if (urgent) {
+            if (driveNavigation) {
                 villager.getNavigation().moveTo(away.x, away.y, away.z, FLEE_SPEED);
             }
         } else {

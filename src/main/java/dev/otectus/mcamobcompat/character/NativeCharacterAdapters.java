@@ -102,7 +102,7 @@ public final class NativeCharacterAdapters {
             }
             CLAIMS.put(mob.getType(), cached);
         }
-        return cached instanceof NativeCharacterAdapter adapter ? adapter : null;
+        return cached instanceof NativeCharacterAdapter adapter && adapter.acceptsInstance(mob) ? adapter : null;
     }
 
     /** The adapter bridging this actor right now: it claims it, its bindings hold and its bridge is switched on. */

@@ -16,7 +16,8 @@ heard of takes one JSON file and no code.
 | `mount` | `mcamobcompat:mount` | Anything a villager could ride. Superset of `horse`. |
 | `pet` | `mcamobcompat:pet` | Owned companion animals. |
 | `guard` | `mcamobcompat:guard` | Village defenders that are NPCs. Any entity type in this tag is eligible for bridging to an MCA guard (given a name, gender, personality and per-player hearts) when Guard Villagers is installed and the bridge option is on. |
-| `humanoid_npc` | `mcamobcompat:humanoid_npc` | Humanoid village inhabitants. From 0.3.1 it ships with every Villager Recruits recruit (twelve types, the noble included) and every Villager Workers job (eleven), each entry `"required": false`, so a pack without those mods loads it unchanged. |
+| `humanoid_npc` | `mcamobcompat:humanoid_npc` | Humanoid village inhabitants. Ships with every Villager Recruits recruit (twelve types, the noble included), every Villager Workers job (eleven), and eleven Realm RPG: Sea Dwellers Mermorph types (44 entries total), each `"required": false`, so a pack without those mods loads it unchanged. |
+| `mca_villagers` | `mcamobcompat:mca_villagers` | Canonical MCA villager entity IDs (`mca:male_villager`, `mca:female_villager`). |
 
 **Tags classify; they do not make characters.** `guard` and `humanoid_npc` say what a mob *is*. Only
 an adapter, which knows its mod's orders, screens and lifecycle, gives a native NPC an MCA person:
@@ -28,7 +29,7 @@ optionally `[Let's Do] Vinery`'s `vinery:wandering_winemaker`, claimed ahead of 
 `guard`. Adding a mod's NPC to `guard` or `humanoid_npc` classifies it; it does
 not bridge it. Putting a Pillager or a trader in `guard` does not make it a guard: it stays the vanilla
 character it is, or, with its integration switched off, plain vanilla. See
-[docs/NATIVE_CHARACTER_COMPATIBILITY.md](docs/NATIVE_CHARACTER_COMPATIBILITY.md).
+[Compatibility & Ports](docs/COMPATIBILITY.md).
 
 Recruits and workers are in `humanoid_npc` and deliberately **not** in `guard`. A recruit is claimed by its
 own adapter while that adapter's binding resolves; were it in `guard`, a Recruits build whose binding failed
@@ -63,13 +64,13 @@ fact about the mob, so it applies even when that mod's module is switched off.
 
 | Tag | Ships with | Meaning |
 |---|---|---|
-| `mcamobcompat:illager` | the three vanilla Illagers and the curated humanoid Illagers of nine Illager mods, each modded entry `"required": false` | Illagers that get an MCA person under `[illagers]`, whatever their size or class. Add a humanoid Illager the automatic detection misses. |
-| `mcamobcompat:excluded_illagers` | minions, beasts and machines of those mods (Surrendered, Creepie, Clay Golem, Ragno and others) | Never an Illager character, even when tagged `illager` or detected automatically. |
+| `mcamobcompat:illager` | vanilla Vindicators/Evokers/Illusioners + 51 curated humanoid Illagers across modded Illager mods, Goety, and Iron's mods (54 entries total), `"required": false` | Illagers that get an MCA person under `[illagers]`, whatever their size or class. Add a humanoid Illager the automatic detection misses. |
+| `mcamobcompat:excluded_illagers` | minions, beasts, bosses, cultists, constructs, and servant entities across modded Illager mods, Goety, and Iron's mods (83 entries total) | Never an Illager character, even when tagged `illager` or detected automatically. |
 
 Without either tag, a modded `AbstractIllager` counts as humanoid when its box is at most 1.2 wide and
 1.5 to 2.6 tall. `[illagers] autoDetectModdedIllagers` switches that guess off for mods without a dedicated
 option; the tags still apply. The ids, and which option governs each mod, are in
-[docs/NATIVE_CHARACTER_COMPATIBILITY.md](docs/NATIVE_CHARACTER_COMPATIBILITY.md#adapters).
+[Wandering Traders & Illagers](docs/VANILLA_NPCS_AND_ILLAGERS.md#supported-modded-illagers-illagers).
 
 **The outfit of an Illager's kind (0.3.4).** Under `[illagers] archetypeOutfits`, an Illager's person is dressed
 for its kind: `raider`, `brute`, `heavy`, `conjurer`, `illusionist`, `necromancer`, `alchemist`, `pyromancer`,
@@ -164,11 +165,7 @@ villagers without it. The audit lists them.
 
 ## Character outfits
 
-The outfits a Pillager's, a Witch's or a Wandering Trader's person wears are MCA clothing, four per role:
-`assets/mcamobcompat/skins/clothing/pillager/0.png` to `3.png`, and the same under `witch/` and
-`wandering_trader/`. Illagers wear the Pillager's. Each person keeps the one its UUID picks. The role
-outfits, `recruit/`, `noble/`, `worker/` and `cook/`, are only drawn over a serving character's own clothes
-and never saved on anybody. They are registered with MCA in its own clothing data,
+The outfits a Pillager's, a Witch's, a Wandering Trader's or an Illager's person wears are MCA clothing across **30 pools** (four variants `0.png` to `3.png` per pool under `assets/mcamobcompat/skins/clothing/<pool>/`): `pillager`, `witch`, `wandering_trader`, `wandering_winemaker`, 4 serving role overlays (`recruit`, `noble`, `worker`, `cook`), 10 Illager archetype pools (`illager_brute`, `illager_heavy`, `illager_conjurer`, `illager_illusionist`, `illager_necromancer`, `illager_alchemist`, `illager_pyromancer`, `illager_cryomancer`, `illager_scholar`, `illager_engineer`), and 12 aquatic Sea Dwellers role pools (`sea_*`, 48 variants). Illagers wear their archetype pool (`[illagers] archetypeOutfits`) or `pillager` when disabled; each person keeps the one its UUID picks. Role overlays (`recruit/`, `noble/`, `worker/`, `cook/`) are only drawn over a serving character's own clothes and never saved on anybody. They are registered with MCA in its own clothing data,
 `data/mcamobcompat/skins/clothing/`, once per format: `neutral.json` for MCA 7.6 and `roles.json` for
 MCA 7.7, so MCA's load-time check never swaps them for random clothes. Both files mark them `exclude`
 under a profession no villager has, so MCA never dresses anybody else in them. Each MCA line logs one

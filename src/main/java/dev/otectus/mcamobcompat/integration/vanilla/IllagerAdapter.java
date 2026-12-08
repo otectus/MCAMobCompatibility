@@ -138,10 +138,11 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
                         actor.getType().is(TAG_ILLAGER),
                         actor.getType().is(TAG_EXCLUDED),
                         actor instanceof AbstractIllager,
-                        VanillaPolicy.isHumanoidDimensions(actor.getBbWidth(), actor.getBbHeight()));
+                        VanillaPolicy.isHumanoidDimensions(actor.getType().getWidth(), actor.getType().getHeight()));
             },
             () -> ConfigAccess.bool(McaMobCompatConfig.SERVER.illagersOtherModded, true),
-            true);
+            true,
+            null);
 
     private static final List<IllagerAdapter> ALL = List.of(
             VINDICATORS,
@@ -162,19 +163,21 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
     private final Predicate<Mob> matcher;
     private final BooleanSupplier subToggle;
     private final boolean checkAutoDetectFlag;
+    private final String targetMod;
 
     private IllagerAdapter(String path, String label, Predicate<Mob> matcher,
-                           BooleanSupplier subToggle, boolean checkAutoDetectFlag) {
+                           BooleanSupplier subToggle, boolean checkAutoDetectFlag, String targetMod) {
         super(path, ModIntegrations.vanilla());
         this.label = label;
         this.matcher = matcher;
         this.subToggle = subToggle;
         this.checkAutoDetectFlag = checkAutoDetectFlag;
+        this.targetMod = targetMod;
     }
 
     private static IllagerAdapter exact(String path, String label, EntityType<?> type,
                                         BooleanSupplier subToggle) {
-        return new IllagerAdapter(path, label, actor -> actor.getType() == type, subToggle, false);
+        return new IllagerAdapter(path, label, actor -> actor.getType() == type, subToggle, false, null);
     }
 
     private static IllagerAdapter moddedGroup(String path, String label, String namespace,
@@ -193,9 +196,9 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
                     actor.getType().is(TAG_ILLAGER),
                     actor.getType().is(TAG_EXCLUDED),
                     actor instanceof AbstractIllager,
-                    VanillaPolicy.isHumanoidDimensions(actor.getBbWidth(), actor.getBbHeight()),
+                    VanillaPolicy.isHumanoidDimensions(actor.getType().getWidth(), actor.getType().getHeight()),
                     allowAutoDetect);
-        }, subToggle, false);
+        }, subToggle, false, namespace);
     }
 
     /** Every Illager adapter in selection order (exact vanilla types, dedicated mod groups, catch-all). */
@@ -209,12 +212,24 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
     }
 
     @Override
+    public Optional<String> targetModId() {
+        return Optional.ofNullable(targetMod);
+    }
+
+    @Override
     public boolean supports(Mob actor) {
-        if (actor == null || (actor instanceof net.minecraft.world.entity.OwnableEntity ownable
-                && ownable.getOwnerUUID() != null)) {
+        return actor != null && matcher.test(actor);
+    }
+
+    @Override
+    public boolean acceptsInstance(Mob actor) {
+        if (actor == null || actor.isBaby()) {
             return false;
         }
-        return matcher.test(actor);
+        if (actor instanceof net.minecraft.world.entity.OwnableEntity ownable && ownable.getOwnerUUID() != null) {
+            return false;
+        }
+        return !GoetyActorState.isOwned(actor);
     }
 
     @Override
@@ -369,7 +384,13 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
     }
 
     /** Persons already looked at this session for {@link #maintainIdentity}: each is looked at once. */
-    private static final Set<Villager> DRESSED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    private static final Set<Villager> DRESSED = java.util.Collections.synchronizedSet(
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+
+    /** Drops per-session outfit-migration tracking on server stop. */
+    public static void clear() {
+        DRESSED.clear();
+    }
 
     /**
      * Re-dresses, once, a person made before 0.3.4 dressed every Illager in a Pillager coat: one still wearing a coat
