@@ -384,6 +384,15 @@ public abstract class NativeCharacterAdapter {
     /** Whether the server gives this adapter's actors an MCA identity at all (its config option). */
     public abstract boolean bridgesActors();
 
+    /**
+     * Whether MCA villager social and gameplay systems are active for this adapter's actors.
+     * Defaults to {@link #bridgesActors()}, and is overridden when a visual proxy is needed for
+     * themed MCA appearance even while social behavior is disabled.
+     */
+    public boolean mcaSocialBehavior() {
+        return bridgesActors();
+    }
+
     /** Whether a plain click opens MCA's screen through the hidden identity (its config option). */
     public abstract boolean opensMcaInteraction();
 
@@ -480,6 +489,22 @@ public abstract class NativeCharacterAdapter {
     public boolean isNativeTool(ItemStack stack) {
         return !stack.isEmpty() && module.namespace().equals(
                 net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace());
+    }
+
+    /**
+     * Per-actor check for items that must reach the native mod directly (e.g. an active gem request
+     * item for a Dwarf villager), without overriding plain clicks for unrelated items.
+     */
+    public boolean isNativeTool(Mob actor, ItemStack stack) {
+        return isNativeTool(stack);
+    }
+
+    /**
+     * Whether this interaction click should pass directly through to the native handler untouched
+     * even while MCA interaction is enabled (for example revealing an unfound Kobold Rascal once).
+     */
+    public boolean passesThroughNativeInteract(Mob actor, Player player, InteractionHand hand) {
+        return false;
     }
 
     /** Whether this actor is hostile to the player right now, in which case MCA's social screen stays shut. */

@@ -37,7 +37,7 @@ Version numbers live only in `gradle.properties`; `processResources` expands the
   `mcamobcompat_crime` suite (MCA: Crime needs GeckoLib, which `-PwithCrime` adds). `-PwithRecruits`
   (0.3.1) runs `mcamobcompat_recruits` with Villager Recruits' NeoForge 1.21.1 build, and with `-PwithCrime`
   also `mcamobcompat_crime_recruits`; `-PwithWorkers` is refused: that suite runs on the Forge build
-  only. `-PwithSeaDwellers` (0.3.5) runs `mcamobcompat_seadwellers` against Realm RPG: Sea Dwellers Remastered (`seadwellers`, plus GeckoLib). `-PwithVinery` (0.3.5) runs `mcamobcompat_vinery` against [Let's Do] Vinery (`vinery`, plus Architectury), and `-PvineryRestartPhase=save|verify|stageLegacy|verifyLegacy` runs `mcamobcompat_vinery_restart` across JVM restarts. The Pillager and trader
+  only. `-PwithSeaDwellers` (0.3.5) runs `mcamobcompat_seadwellers` against Realm RPG: Sea Dwellers Remastered (`seadwellers`, plus GeckoLib). `-PwithVinery` (0.3.5) runs `mcamobcompat_vinery` against [Let's Do] Vinery (`vinery`, plus Architectury), and `-PvineryRestartPhase=save|verify|stageLegacy|verifyLegacy` runs `mcamobcompat_vinery_restart` across JVM restarts. `-PwithIrons` and `-PwithGoety` test Iron's Spells/Artifice and Goety; `-PwithRibbits`, `-PwithGuardRibbits`, `-PwithKobolds`, `-PwithDwarfs`, `-PwithGoblins`, and `-PwithAll038` (0.3.8) run the 5 species integration suites. The Pillager and trader
   suite, `mcamobcompat_vanilla`, runs every time; `-PmcaOnly` runs it alone, without Guard Villagers.
   Fails unless
   `run-gametest/logs/latest.log` reports every required test passed, because the server exits
@@ -65,7 +65,8 @@ Version numbers live only in `gradle.properties`; `processResources` expands the
                 a rider facing with its mount), AnimationBridge (Better Mob Combat - Reimagined: state lease and
                 MCA model alignment), CharacterSoundHandler and CharacterVoices (MCA voices, `[voices]`),
                 TownsteadRenderBridge, NativeRenderTypes (the client's `nativeRenderTypes`),
-                AquaticRenderLayer and AquaticRenderSetup (0.3.5: original aquatic gill/scale/fin/glow layers)
+                AquaticRenderLayer and AquaticRenderSetup (0.3.5: original aquatic gill/scale/fin/glow layers),
+                SpeciesRenderState and SpeciesRenderLayer (0.3.8: themed 3D species geometry, scales, deterministic variants)
 .combat         loader-neutral NPC-versus-NPC rules: CombatPolicy (pure crossfire decision, `[combat]`), CombatRelations
                 (who is whose ally or enemy), VillageDefender (an adapter's village-defence contract)
 .command        /mcamobcompat command; CharacterCommands (`characters` for operators, `character` for players)
@@ -93,8 +94,11 @@ Version numbers live only in `gradle.properties`; `processResources` expands the
                 WorkersAdapter and WorkersChunkTickets (a no-op here); seadwellers holds SeaDwellerRole, SeaDwellersReflection
                 (`DATA_variant`/`DATA_barter`), SeaDwellersModule, SeaDwellersAdapter and SeaDwellersEventHandler (0.3.5); vinery holds VineryModule; vanilla holds the built-in Pillager,
                 Witch, Wandering Trader and Illager adapters (VanillaCharacterAdapter, PillagerAdapter, WitchAdapter,
-                WanderingTraderAdapter, IllagerAdapter, VanillaPolicy, VanillaDepartures); PlatformArtifacts says which native mods this loader verifies
-                (here: Guard Villagers and, from 0.3.1, Villager Recruits)
+                WanderingTraderAdapter, IllagerAdapter, IronsWizardAdapter, GoetyActorState, VanillaPolicy, VanillaDepartures);
+                ribbits, guardribbits, kobolds, dwarfstyranny, and goblins hold the five 0.3.8 species integrations
+                (RibbitsAdapter, GuardRibbitsAdapter, KoboldsAdapter + KoboldsEventHandler, DwarfsTyrannyAdapter,
+                GoblinsTyrannyAdapter + GoblinsEffectHelper); PlatformArtifacts says which native mods this loader verifies
+                (here: Guard Villagers, Villager Recruits, Sea Dwellers, Vinery, Ribbits, Guard Ribbits, Kobolds!, Dwarf's Tyranny, and Goblin's Tyranny)
 .mca            McaEntities (knows MCA entity ids), McaBinding (reflective layer), McaMemories (MCA memories by registry id)
 .mount          MountPolicy and its decision, refusal and policy types
 .network        ProxyPairs: the mcamobcompat:proxy_pair and proxy_policy payloads (registrar version "3")
@@ -141,15 +145,15 @@ parity and is never enabled).
   `otherModdedIllagers`, `autoDetectModdedIllagers`, and from 0.3.4 `archetypeOutfits` (each kind of Illager
   dressed for its kind: `integration/vanilla/IllagerOutfit`). `[wandering_traders]`:
   `enabled`, `appearance`, `allowSettlement`, `includeVinery`. `[sea_dwellers]` (0.3.5): `mcaCharacters`, `mcaInteraction`,
-  `useAquaticMcaAppearance` (default `false`), `blockVillagerConversion`, `showNameTag`. `[irons_spellbooks]` (0.3.6): `wizardMerchants`, `appearance`. `[characters]`: `editorPermission`, `editorAdminPermissionLevel`,
+  `useAquaticMcaAppearance` (default `false`), `blockVillagerConversion`, `showNameTag`. `[irons_spellbooks]` (0.3.6): `wizardMerchants`, `appearance`. `[ribbits]`, `[guard_ribbits]`, `[kobolds]`, `[dwarfs_tyranny]`, `[goblins_tyranny]` (0.3.8): `mcaCharacters` (default `true`), `use*McaAppearance` (default `false`), `showNameTag` (default `false`), supporting all four behavior×appearance combinations including visual-only mode. `[characters]`: `editorPermission`, `editorAdminPermissionLevel`,
   `editorSessionMinutes`, `playerEnlistment`, `playerCivilianReturn`, `forwardMcaCommands`,
   `socialPause`, `roleOutfits`, `roleDialogue`. `[carry_on]`: `carryCharacters`. Other sections: `[chores]` (hunting restraint, five options), `[threats]` (creeper
   awareness, five options), `[mounts] npcRidingPolicy`, `[combat]` (`protectAlliedFire`,
   `protectNeutralCivilians`), and the per-mod recognitions `[swem]`, `[genetic_animals]`,
-  `[dragn_livestock]`, `[icys_better_horses]`, `[alexs_mobs]`. COMMON `[modules]` also includes `seaDwellers`, `vinery`, `carryOn`,
+  `[dragn_livestock]`, `[icys_better_horses]`, `[alexs_mobs]`. COMMON `[modules]` also includes `seaDwellers`, `vinery`, `ribbits`, `guardRibbits`, `kobolds`, `dwarfsTyranny`, `goblinsTyranny`, `carryOn`,
   `townstead` and `betterMobCombat`; CLIENT `[rendering]` also includes `animationBridge`, `roleOutfits`,
   `townsteadLayers`, `townsteadScale` and `townsteadLivery`, and CLIENT `[voices]` holds `mcaVoices` and one
-  switch per kind of character (including `ironsWizards` and `seaDwellers`). Also `MobCompatibilityAPI` exposes `isProxy`, `isIsolatedProxy`, `PROXY_TAG`, and `HOSTILE_TAG`.
+  switch per kind of character (including `ironsWizards`, `seaDwellers`, `ribbits`, `guardRibbits`, `kobolds`, `dwarfsTyranny`, and `goblinsTyranny`). Also `MobCompatibilityAPI` exposes `isProxy`, `isIsolatedProxy`, `PROXY_TAG`, and `HOSTILE_TAG`.
 - **A guard's behaviours go through the actor's adapter**, so each mod's characters follow their own rules
   and options: village defence (`villageDefender()`, which `GuardAlerts` asks), being defended as a civilian
   (`defendedAsCivilian`), the friendly-fire veto (`vetoesVillagerTarget`), MCA: Crime's restraint
@@ -258,7 +262,12 @@ parity and is never enabled).
   is unchanged.
   The bridge never references a Guard Villagers class; it detects the module and config option via
   `ModIntegrations` and reaches guard-only state through `GuardReflection` by method name. Icy's
-  Better Horses is reached the same way, through `IcyReflection` and its own `bh_*` member names.
+  Better Horses is reached the same way, through `IcyReflection` and its own `bh_*` member names. The five
+  0.3.8 species integrations (`ribbits`, `guardribbits`, `kobolds`, `dwarfstyranny`, `goblins`, tested under
+  `-PwithRibbits`, `-PwithGuardRibbits`, `-PwithKobolds`, `-PwithDwarfs`, `-PwithGoblins`, `-PwithAll038`)
+  use zero upstream imports, use dynamic trait getters for unified NeoForge `4.0.3` `kobolds:kobold`, keep
+  `goblins_tyranny` internals in package `goblins` with `"message.mcamobcompat.goblins.*"` keys for strict
+  string-scan isolation, and ship 26 64×64 entity textures plus 25 clothing pools (`100` variants).
   Alex's Mobs needs no reflection at all.
 
 ## Parity with the Forge build

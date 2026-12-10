@@ -43,7 +43,8 @@ public final class GuardAlerts {
         int alerted = 0;
         for (NativeCharacterAdapter adapter : NativeCharacterAdapters.all()) {
             VillageDefender defender = adapter.villageDefender();
-            if (defender == null || !defender.enabled() || (threat instanceof Player && !defender.againstPlayers())) {
+            if (defender == null || !adapter.mcaSocialBehavior() || !defender.enabled()
+                    || (threat instanceof Player && !defender.againstPlayers())) {
                 continue;
             }
             alerted += alert(level, centre, threat, adapter, defender);

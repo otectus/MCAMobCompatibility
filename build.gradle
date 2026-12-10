@@ -95,6 +95,11 @@ def gameTestNamespaces() {
     if (project.hasProperty('withVinery')) namespaces << 'mcamobcompat_vinery'
     if (project.hasProperty('withIrons')) namespaces << 'mcamobcompat_irons'
     if (project.hasProperty('withGoety')) namespaces << 'mcamobcompat_goety'
+    if (project.hasProperty('withRibbits') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_ribbits'
+    if (project.hasProperty('withGuardRibbits') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_guardribbits'
+    if (project.hasProperty('withKobolds') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_kobolds'
+    if (project.hasProperty('withDwarfs') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_dwarfs'
+    if (project.hasProperty('withGoblins') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_goblins'
     // MCA: Crime's law on a recruit's person: needs both mods.
     if (project.hasProperty('withCrime') && project.hasProperty('withRecruits')) namespaces << 'mcamobcompat_crime_recruits'
     return namespaces.join(',')
@@ -155,8 +160,14 @@ dependencies {
             || project.hasProperty('withGoetyProbe')) {
         localRuntime("maven.modrinth:curios:${dev_curios_version}") { transitive = false }
     }
-    if (project.hasProperty('withIrons') || project.hasProperty('ironsRestartPhase')) {
+    if (project.hasProperty('withIrons') || project.hasProperty('ironsRestartPhase')
+            || project.hasProperty('withRibbits') || project.hasProperty('withGuardRibbits')
+            || project.hasProperty('withGoblins') || project.hasProperty('withAll038')) {
         localRuntime("software.bernie.geckolib:geckolib-neoforge-1.21.1:${dev_geckolib_irons_version}") { transitive = false }
+    } else if (project.hasProperty('withSwem') || project.hasProperty('withIcy116') || project.hasProperty('withCrime') || project.hasProperty('withSeaDwellers')) {
+        localRuntime("software.bernie.geckolib:geckolib-neoforge-1.21.1:${dev_geckolib_version}") { transitive = false }
+    }
+    if (project.hasProperty('withIrons') || project.hasProperty('ironsRestartPhase')) {
         localRuntime("maven.modrinth:irons-lib:${dev_irons_lib_version}") { transitive = false }
         localRuntime("curse.maven:player-animator-658587:${dev_playeranimator_file}") { transitive = false }
         localRuntime("maven.modrinth:irons-spells-n-spellbooks:${dev_irons_spellbooks_version}") { transitive = false }
@@ -164,8 +175,6 @@ dependencies {
         localRuntime("maven.modrinth:puzzles-lib:${dev_puzzleslib_version}") { transitive = false }
         localRuntime("maven.modrinth:illager-invasion:${dev_illager_invasion_version}") { transitive = false }
         localRuntime("maven.modrinth:in-control:${dev_incontrol_version}") { transitive = false }
-    } else if (project.hasProperty('withSwem') || project.hasProperty('withIcy116') || project.hasProperty('withCrime') || project.hasProperty('withSeaDwellers')) {
-        localRuntime("software.bernie.geckolib:geckolib-neoforge-1.21.1:${dev_geckolib_version}") { transitive = false }
     }
     if (project.hasProperty('withGoety') || project.hasProperty('goetyRestartPhase')
             || project.hasProperty('withGoetyProbe')) {
@@ -203,6 +212,24 @@ dependencies {
     if (project.hasProperty('withVinery')) {
         localRuntime("maven.modrinth:architectury-api:${dev_architectury_version}") { transitive = false }
         localRuntime("maven.modrinth:lets-do-vinery:${dev_vinery_version}") { transitive = false }
+    }
+    if (project.hasProperty('withRibbits') || project.hasProperty('withGuardRibbits') || project.hasProperty('withAll038')) {
+        localRuntime("maven.modrinth:yungs-api:${dev_yungsapi_version}") { transitive = false }
+    }
+    if (project.hasProperty('withRibbits') || project.hasProperty('withGuardRibbits') || project.hasProperty('withAll038')) {
+        localRuntime("maven.modrinth:ribbits:${dev_ribbits_version}") { transitive = false }
+    }
+    if (project.hasProperty('withGuardRibbits') || project.hasProperty('withAll038')) {
+        localRuntime("curse.maven:guard-ribbits-1148985:${dev_guardribbits_cf_file}") { transitive = false }
+    }
+    if (project.hasProperty('withKobolds') || project.hasProperty('withAll038')) {
+        localRuntime("maven.modrinth:kobolds:${dev_kobolds_version}") { transitive = false }
+    }
+    if (project.hasProperty('withDwarfs') || project.hasProperty('withAll038')) {
+        localRuntime("curse.maven:dwarfs-tyranny-1733245:${dev_dwarfs_cf_file}") { transitive = false }
+    }
+    if (project.hasProperty('withGoblins') || project.hasProperty('withAll038')) {
+        localRuntime("curse.maven:goblins-tyranny-1020500:${dev_goblins_cf_file}") { transitive = false }
     }
     // -PwithCrime -PcrimeJar=<path to a built NeoForge 1.21.1 MCA: Crime jar> runs the mcamobcompat_crime
     // suite: Crime's effects on a hidden proxy reach the guard. Crime is not a dependency of this mod.
@@ -266,6 +293,9 @@ tasks.register('checkJarContents') {
                          'io/redspace/ironslib/', 'mcjty/incontrol/',
                          'software/bernie/geckolib/',
                          'com/Polarice3/Goety/', 'com/Vivideru/Goety/',
+                         'com/yungnickyoung/minecraft/ribbits/', 'com/yungnickyoung/minecraft/yungsapi/',
+                         'sunbatheproductions28/guardribbits/', 'net/salju/kobolds/',
+                         'net/nyra/dwarfstyranny/', 'goblinstyranny/',
                          'neoforge/net/mca/', 'neoforge/net/conczin/mca/', 'forge/net/mca/', 'net/mca/', 'forge/net/conczin/mca/',
                          'net/conczin/mca/', 'dev/architectury/',
                          // The GameTest mod is its own source set and must never reach this jar.
@@ -287,6 +317,9 @@ tasks.register('checkJarContents') {
                               'io/redspace/ironslib', 'mcjty/incontrol',
                               'software/bernie/geckolib',
                               'com/Polarice3/Goety', 'com/Vivideru/Goety',
+                              'com/yungnickyoung/minecraft/ribbits', 'com/yungnickyoung/minecraft/yungsapi',
+                              'sunbatheproductions28/guardribbits', 'net/salju/kobolds',
+                              'net/nyra/dwarfstyranny', 'goblinstyranny/',
                               // Optional mods' dotted names that no class may hold at all.
                               'tallestegg.guardvillagers', 'com.alaharranhonor.swem',
                               'mokiyoki.enhancedanimals', 'com.dragn0007', 'icy.betterhorses',
@@ -299,7 +332,10 @@ tasks.register('checkJarContents') {
                               'io.redspace.ironsspellbooks', 'io.redspace.irons_artifice',
                               'io.redspace.ironslib', 'mcjty.incontrol',
                               'software.bernie.geckolib', 'dev.architectury',
-                              'com.Polarice3.Goety', 'com.Vivideru.Goety']
+                              'com.Polarice3.Goety', 'com.Vivideru.Goety',
+                              'com.yungnickyoung.minecraft.ribbits', 'com.yungnickyoung.minecraft.yungsapi',
+                              'sunbatheproductions28.guardribbits', 'net.salju.kobolds',
+                              'net.nyra.dwarfstyranny', 'goblinstyranny.']
         // Dotted form is a Class.forName or Mixin target name. Each root may appear only in the exact
         // class files listed -- the reflective bindings and the optional hooks -- and no prefix matches.
         def dottedAllowlist = [

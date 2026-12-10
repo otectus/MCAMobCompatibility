@@ -37,6 +37,11 @@ Disabling a module makes MCA: Mob Compatibility completely ignore that mod's ent
 | `workers` | boolean | `true` | Enables Villager Workers (`workers`) character bridging (Forge 1.20.1 only; requires Recruits). |
 | `seaDwellers` | boolean | `true` | Enables Realm RPG: Sea Dwellers (`seadwellers`) Mermorph integration. **Warning:** Turning this off also disables Heart of the Sea villager conversion protection. |
 | `vinery` | boolean | `true` | Enables [Let's Do] Vinery (`vinery`) Wandering Winemaker (`vinery:wandering_winemaker`) integration alongside `[wandering_traders] includeVinery`. |
+| `ribbits` | boolean | `true` | Enables Ribbits (`ribbits`) Swamp Ribbit villager integration (`0.3.8`). |
+| `guardRibbits` | boolean | `true` | Enables Guard Ribbits (`guardribbits`) marsh Guard Ribbit combatant and village defense integration (`0.3.8`). |
+| `kobolds` | boolean | `true` | Enables Kobolds! (`kobolds`) adult Kobold integration (`0.3.8`), excluding juveniles and undead Kobolds. |
+| `dwarfsTyranny` | boolean | `true` | Enables Dwarf's Tyranny (`dwarfs_tyranny`) living colony Dwarf integration (`0.3.8`). |
+| `goblinsTyranny` | boolean | `true` | Enables Goblin's Tyranny (`goblins_tyranny`) peaceful/neutral tavern and trader Goblin integration (`0.3.8`). |
 | `carryOn` | boolean | `true` | Enables Carry On (`carryon`) transport tracking for bridged characters. Off: characters cannot be carried. |
 | `townstead` | boolean | `true` | Enables Townstead (`townstead`) Roots, species rig, scale, and livery visual mirroring onto MCA render views. |
 | `betterMobCombat` | boolean | `true` | Enables combat animation bridging and MCA model alignment for Better Mob Combat (via Mob Player Animator) and Better Mob Combat - Reimagined. |
@@ -75,6 +80,11 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 | `illagers` | boolean | `true` | Use MCA voices for Vindicators, Evokers, Illusioners, Goety outlaws, and modded Illagers. |
 | `ironsWizards` | boolean | `true` | Use MCA voices for Iron's Spells 'n Spellbooks neutral merchant wizards (`priest`, `apothecarist`, `pyromancer`, `cryomancer`). |
 | `seaDwellers` | boolean | `true` | Use MCA voices for Sea Dwellers Mermorphs while `[sea_dwellers] useAquaticMcaAppearance = true` (native sounds remain active with default appearance). |
+| `ribbits` | boolean | `true` | Use MCA voices for Ribbits while `[ribbits] useRibbitMcaAppearance = true` (native Ribbit voices and instrument music stay untouched in default native appearance). |
+| `guardRibbits` | boolean | `true` | Use MCA voices for Guard Ribbits while `[guard_ribbits] useGuardRibbitMcaAppearance = true` (native sounds stay active with default appearance). |
+| `kobolds` | boolean | `true` | Use MCA voices for adult Kobolds while `[kobolds] useKoboldMcaAppearance = true` (music items like `music_kobblestone` stay untouched). |
+| `dwarfsTyranny` | boolean | `true` | Use MCA voices for living Dwarves while `[dwarfs_tyranny] useDwarfMcaAppearance = true`. |
+| `goblinsTyranny` | boolean | `true` | Use MCA voices for eligible Goblins while `[goblins_tyranny] useGoblinMcaAppearance = true` (Bard music and anvil/ambient cues stay native). |
 
 ---
 
@@ -106,7 +116,7 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 | `mcaCharacters` | boolean | `true` | — | Gives all Villager Recruits soldiers, companions, and nobles persistent MCA persons. |
 | `mcaInteraction` | boolean | `true` | — | Plain right-click opens MCA's screen; crouch-right-click opens Recruits' inventory/orders or hire screen. |
 | `appearance` | `MCA`, `NATIVE` | `MCA` | — | Server policy for drawing recruits as MCA persons or Recruits models. |
-| `villagerConversion` | `ENLIST`, `BLOCK` | `ENLIST` | — | `ENLIST`: noble hires targeting an MCA villager enlist that same person through Recruits' emerald payment/ownership. `BLOCK`: refuses the hire unpaid. Automatic profession/noble conversions are always blocked. |
+| `villagerConversion` | `ENLIST`, `BLOCK` | `ENLIST` | — | `ENLIST`: noble hires targeting an MCA villager enlist that same person through Recruits' emerald payment/ownership. `BLOCK`: refuses the hire unpaid. At a Recruits work block, `ENLIST` makes the same person one unowned recruit of that block's type and `BLOCK` leaves them jobless. Noble conversions are always blocked. |
 | `lawEnforcement` | boolean | `false` | — | Assigns MCA's `mca:guard` profession to recruits' hidden persons so MCA: Crime and MCA: Reputation treat them as law enforcement. |
 | `followAddonTargets` | boolean | `true` | — | When `lawEnforcement` is `true`, forwards MCA addon pursuit targets onto eligible recruits (respecting owner, allies, treaties, stances, and hold-fire). |
 | `protectMcaVillagers` | boolean | `true` | — | Alerts nearby idle recruits (Neutral/Aggressive stance, not holding fire, non-noble) when mobs attack MCA villagers or workers. |
@@ -194,6 +204,31 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 |---|---|---|---|
 | `wizardMerchants` | boolean | `true` | Gives Iron's Spells 'n Spellbooks neutral merchant wizards (`priest`, `apothecarist`, `pyromancer`, `cryomancer`) persistent friendly MCA identities while keeping native trades and provocation behavior. |
 | `appearance` | `MCA`, `NATIVE` | `MCA` | Client display policy for bridged Iron's merchant wizards (`MCA` via `EntityRenderHook` or native GeckoLib model). |
+
+### Species integrations (`[ribbits]`, `[guard_ribbits]`, `[kobolds]`, `[dwarfs_tyranny]`, `[goblins_tyranny]`, added `0.3.8`)
+
+Each `0.3.8` species section lives in `<world>/serverconfig/mcamobcompat-server.toml` (server-authoritative; synced automatically to connected clients). Changes apply live within **~1 second** (`20` ticks) without respawning NPCs, deleting native offers/quests/inventories, or discarding previously earned MCA relationship data. Existing NPCs in previously saved chunks are adopted automatically on chunk load.
+
+| Section | Social Behavior Key (`default = true`) | Themed Appearance Key (`default = false`) | Nameplate Key (`default = false`) | Special Preservation & Role Notes |
+|---|---|---|---|---|
+| `[ribbits]` | `mcaCharacters` | `useRibbitMcaAppearance` | `showNameTag` | All 5 Ribbit professions; Merchant & Fisherman trades via **Trade** / crouch-click; crouch + Amethyst Shard sets home; instrument music untouched. |
+| `[guard_ribbits]` | `mcaCharacters` | `useGuardRibbitMcaAppearance` | `showNameTag` | Marsh Guard Ribbit (`SERVICE` defender); preserves native shield blocking, spears, targeting, and Ribbits coexistence. |
+| `[kobolds]` | `mcaCharacters` | `useKoboldMcaAppearance` | `showNameTag` | Adult Kobolds (`kobold_child`/babies, `kobold_zombie`, `kobold_skeleton` excluded); preserves Emerald/Captain barter, Amethyst Shard breeding/healing, unfound Rascal loot, and 1.20.1 promotion continuity. |
+| `[dwarfs_tyranny]` | `mcaCharacters` | `useDwarfMcaAppearance` | `showNameTag` | 6 living colony Dwarves (`skeleton_dwarf_*` & `golem_mole` excluded); preserves shops, King **Quests** (no move/follow), Gem Requests, Dwarf Reputation rules, and 4-color braided beards. |
+| `[goblins_tyranny]` | `mcaCharacters` | `useGoblinMcaAppearance` | `showNameTag` | 6 peaceful/neutral Goblins (camp fighters, `cave_goblin`, pets, drones, projectiles excluded); preserves menus, Wanderer Coin barter, Merchant brown-mushroom feeding, stationary check, and Blacksmith Disguise rule. |
+
+*(On all five sections above, `namesActor` is `false` to preserve native/Easter-egg actor names; `showNameTag` only makes an existing custom name visible continuously if turned `true`.)*
+
+#### Four-combination setting matrix
+
+All four combinations of `mcaCharacters` and `use*McaAppearance` are supported at runtime (and clients can also opt out locally via `[rendering] mcaAppearance = false` or `nativeRenderTypes`):
+
+| `mcaCharacters` | `use*McaAppearance` | Resulting Gameplay & Visual Behavior |
+|---|---|---|
+| `true` *(default)* | `false` *(default)* | **Native visuals + MCA social life:** Original upstream model, textures, animations, and sounds stay active while eligible NPCs participate in MCA interactions, persistent relationships, and applicable villager systems. Existing NPCs gain support on load without respawning. |
+| `true` | `true` | **Themed MCA appearance + MCA social life:** Eligible NPCs render as custom themed MCA villagers (species skin overlays, 3D traits, role outfits, matching silhouette scales, and MCA villager voices where enabled) alongside full MCA social behavior. |
+| `false` | `false` | **Suspended / Vanilla upstream only:** MCA social interactions are disabled (`CharacterInfo.Lifecycle.SUSPENDED` for existing records), existing hidden proxies sit idle and hidden without deleting earned relationship history, and native models/clicks run directly. |
+| `false` | `true` | **Visual-only conversion:** Eligible NPCs render with the custom themed MCA appearance while **all MCA gameplay is off**—clicks go straight to the upstream mod, no MCA interactions open, proxies stay marked temporary/non-resident without seeking homes, actor custom names are left untouched, and village assault/mourning relays stay disabled. Any disposable visual-only proxy with zero earned hearts/family is retired automatically if removed. |
 
 ### `[characters]`
 

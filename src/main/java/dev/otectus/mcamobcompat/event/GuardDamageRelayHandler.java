@@ -206,7 +206,7 @@ public final class GuardDamageRelayHandler {
      */
     private static boolean socialConsequences(Mob guard, DamageSource source) {
         NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(guard);
-        if (adapter != null && adapter.hostileRole()) {
+        if (adapter != null && (!adapter.mcaSocialBehavior() || adapter.hostileRole())) {
             return false;
         }
         Entity responsible = responsible(source);
@@ -247,6 +247,7 @@ public final class GuardDamageRelayHandler {
         DamageSource source = socialConsequences(guard, relayedSource) ? relayedSource : guard.damageSources().generic();
         NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(guard);
         boolean hostile = adapter != null && adapter.hostileRole();
+        boolean visualOnly = adapter != null && !adapter.mcaSocialBehavior();
         DEATHS.remove(guard.getUUID());
         Villager proxy = GuardProxy.proxyOf(guard);
         GuardIdentityData data = null;
@@ -266,8 +267,23 @@ public final class GuardDamageRelayHandler {
         if (proxy == null) {
             return;
         }
-        // A raider nobody ever met leaves no record behind once MCA has had its death; read while it lives.
-        boolean disposable = hostile && entry != null && dev.otectus.mcamobcompat.character.CharacterDepartures.disposable(entry, proxy);
+        // A raider or visual-only proxy nobody ever met leaves no record behind once MCA drops it; read while it lives.
+        boolean disposable = (hostile || visualOnly) && entry != null
+                && dev.otectus.mcamobcompat.character.CharacterDepartures.disposable(entry, proxy);
+        if (visualOnly && disposable) {
+            dev.otectus.mcamobcompat.network.ProxyPairs.broadcastRemoval(guard, proxy);
+            if (dev.otectus.mcamobcompat.mca.McaBinding.hasHomeVillage(proxy)) {
+                dev.otectus.mcamobcompat.mca.McaBinding.leaveHome(proxy);
+            }
+            dev.otectus.mcamobcompat.mca.McaBinding.rollbackSpawn(proxy);
+            GuardProxy.unlink(guard);
+            proxy.discard();
+            if (data != null) {
+                data.forgetDisposable(entry);
+            }
+            McaMobCompat.debug("Retired visual-only proxy {} for {} with no MCA relationship.", proxy.getUUID(), guard.getUUID());
+            return;
+        }
         if (proxy.isAlive()) {
             if (hostile) {
                 markHostileForDeath(proxy);

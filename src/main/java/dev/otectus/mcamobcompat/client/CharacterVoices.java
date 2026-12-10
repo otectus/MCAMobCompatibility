@@ -36,7 +36,11 @@ public final class CharacterVoices {
         ILLAGER,
         MODDED_ILLAGER,
         SEA_DWELLER,
-        PIGLIN
+        PIGLIN,
+        RIBBIT,
+        KOBOLD,
+        DWARF,
+        GOBLIN
     }
 
     public enum VoiceCategory {
@@ -48,7 +52,12 @@ public final class CharacterVoices {
         WITCHES,
         ILLAGERS,
         IRONS_WIZARDS,
-        SEA_DWELLERS
+        SEA_DWELLERS,
+        RIBBITS,
+        GUARD_RIBBITS,
+        KOBOLDS,
+        DWARFS_TYRANNY,
+        GOBLINS_TYRANNY
     }
 
     public record Classification(SoundKind kind, SoundFamily family, String namespace, String entityHint) {
@@ -132,7 +141,38 @@ public final class CharacterVoices {
             entry("minecraft", "entity.squid.ambient", SoundKind.AMBIENT, SoundFamily.SEA_DWELLER, "squid"),
             entry("minecraft", "entity.glow_squid.ambient", SoundKind.AMBIENT, SoundFamily.SEA_DWELLER, "glow_squid"),
             entry("minecraft", "entity.guardian.hurt", SoundKind.HURT, SoundFamily.SEA_DWELLER, "guardian"),
-            entry("minecraft", "entity.guardian.death", SoundKind.DEATH, SoundFamily.SEA_DWELLER, "guardian")
+            entry("minecraft", "entity.guardian.death", SoundKind.DEATH, SoundFamily.SEA_DWELLER, "guardian"),
+            // Ribbits (voices only; music instruments and step sounds stay native)
+            entry(ModIds.RIBBITS, "entity.ribbit.ambient", SoundKind.AMBIENT, SoundFamily.RIBBIT, "ribbit"),
+            entry(ModIds.RIBBITS, "entity.ribbit.hurt", SoundKind.HURT, SoundFamily.RIBBIT, "ribbit"),
+            entry(ModIds.RIBBITS, "entity.ribbit.death", SoundKind.DEATH, SoundFamily.RIBBIT, "ribbit"),
+            // Kobolds! (voices/trade only; music_kobblestone stays native)
+            entry(ModIds.KOBOLDS, "kobold_idle", SoundKind.AMBIENT, SoundFamily.KOBOLD, "kobold"),
+            entry(ModIds.KOBOLDS, "kobold_hurt", SoundKind.HURT, SoundFamily.KOBOLD, "kobold"),
+            entry(ModIds.KOBOLDS, "kobold_death", SoundKind.DEATH, SoundFamily.KOBOLD, "kobold"),
+            entry(ModIds.KOBOLDS, "kobold_purr", SoundKind.YES, SoundFamily.KOBOLD, "kobold"),
+            entry(ModIds.KOBOLDS, "kobold_trade", SoundKind.YES, SoundFamily.KOBOLD, "kobold"),
+            entry(ModIds.KOBOLDS, "kobold_yip", SoundKind.CELEBRATE, SoundFamily.KOBOLD, "kobold"),
+            // Dwarf's Tyranny (voices only)
+            entry(ModIds.DWARFS_TYRANNY, "dwarf_idle", SoundKind.AMBIENT, SoundFamily.DWARF, "dwarf"),
+            entry(ModIds.DWARFS_TYRANNY, "dwarf_hurt", SoundKind.HURT, SoundFamily.DWARF, "dwarf"),
+            entry(ModIds.DWARFS_TYRANNY, "dwarf_death", SoundKind.DEATH, SoundFamily.DWARF, "dwarf"),
+            entry(ModIds.DWARFS_TYRANNY, "dwarf_no", SoundKind.NO, SoundFamily.DWARF, "dwarf"),
+            entry(ModIds.DWARFS_TYRANNY, "dwarf_aggressive", SoundKind.NO, SoundFamily.DWARF, "dwarf"),
+            // Goblin's Tyranny (vocals only; bard_music and ambient mechanics stay native)
+            entry(ModIds.GOBLINS_TYRANNY, "bartender_idle", SoundKind.AMBIENT, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "merchant_idle", SoundKind.AMBIENT, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "merchant_hurt", SoundKind.HURT, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "merchant_death", SoundKind.DEATH, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "merchant_die", SoundKind.DEATH, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "minigob_idle", SoundKind.AMBIENT, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "minigob_hurt", SoundKind.HURT, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "goblin_idle", SoundKind.AMBIENT, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "goblin_hurt", SoundKind.HURT, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "goblin_death", SoundKind.DEATH, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "mid_goblin_death", SoundKind.DEATH, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "blacksmith_no", SoundKind.NO, SoundFamily.GOBLIN, "goblin"),
+            entry(ModIds.GOBLINS_TYRANNY, "bard_em11", SoundKind.HURT, SoundFamily.GOBLIN, "goblin")
     );
 
     private CharacterVoices() {
@@ -201,6 +241,11 @@ public final class CharacterVoices {
                     "it_takes_a_pillage", "friends_and_foes", "enchant_with_mob", "illage_and_spillage",
                     "irons_spellbooks", "irons_artifice", "goety", "other_illagers" -> VoiceCategory.ILLAGERS;
             case "sea_dwellers" -> VoiceCategory.SEA_DWELLERS;
+            case "ribbits" -> VoiceCategory.RIBBITS;
+            case "guard_ribbits" -> VoiceCategory.GUARD_RIBBITS;
+            case "kobolds" -> VoiceCategory.KOBOLDS;
+            case "dwarfs_tyranny" -> VoiceCategory.DWARFS_TYRANNY;
+            case "goblins_tyranny" -> VoiceCategory.GOBLINS_TYRANNY;
             default -> null;
         };
     }
@@ -223,7 +268,9 @@ public final class CharacterVoices {
                     && ModIds.IRONS_SPELLBOOKS.equals(actorEntityId.getNamespace()));
             case GENERIC -> actorCategory == VoiceCategory.RECRUITS
                     || actorCategory == VoiceCategory.WORKERS
-                    || actorCategory == VoiceCategory.IRONS_WIZARDS;
+                    || actorCategory == VoiceCategory.IRONS_WIZARDS
+                    || actorCategory == VoiceCategory.GUARD_RIBBITS
+                    || actorCategory == VoiceCategory.GOBLINS_TYRANNY;
             case WANDERING_TRADER -> actorCategory == VoiceCategory.WANDERING_TRADERS
                     || actorCategory == VoiceCategory.IRONS_WIZARDS;
             case PILLAGER -> actorCategory == VoiceCategory.PILLAGERS
@@ -239,6 +286,10 @@ public final class CharacterVoices {
                     && actorEntityId != null
                     && actorEntityId.getNamespace().equals(sound.namespace());
             case SEA_DWELLER -> actorCategory == VoiceCategory.SEA_DWELLERS;
+            case RIBBIT -> actorCategory == VoiceCategory.RIBBITS || actorCategory == VoiceCategory.GUARD_RIBBITS;
+            case KOBOLD -> actorCategory == VoiceCategory.KOBOLDS;
+            case DWARF -> actorCategory == VoiceCategory.DWARFS_TYRANNY;
+            case GOBLIN -> actorCategory == VoiceCategory.GOBLINS_TYRANNY;
             case PIGLIN -> actorCategory == VoiceCategory.IRONS_WIZARDS
                     && actorEntityId != null
                     && ModIds.IRONS_SPELLBOOKS.equals(actorEntityId.getNamespace())
@@ -261,6 +312,11 @@ public final class CharacterVoices {
             case ILLAGERS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.illagersVoices, true);
             case IRONS_WIZARDS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.ironsWizardsVoices, true);
             case SEA_DWELLERS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.seaDwellersVoices, true);
+            case RIBBITS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.ribbitsVoices, true);
+            case GUARD_RIBBITS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.guardRibbitsVoices, true);
+            case KOBOLDS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.koboldsVoices, true);
+            case DWARFS_TYRANNY -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.dwarfsTyrannyVoices, true);
+            case GOBLINS_TYRANNY -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.goblinsTyrannyVoices, true);
         };
     }
 

@@ -101,6 +101,12 @@ class NoOptionalModStaticLinkTest {
             "software/bernie/geckolib",      // GeckoLib
             "com/Polarice3/Goety",           // Goety - The Dark Arts
             "com/Vivideru/Goety",            // Goety - The Dark Arts (1.21.1 helpers)
+            "com/yungnickyoung/minecraft/ribbits", // Ribbits
+            "com/yungnickyoung/minecraft/yungsapi", // YUNG's API
+            "sunbatheproductions28/guardribbits", // Guard Ribbits
+            "net/salju/kobolds",             // Kobolds!
+            "net/nyra/dwarfstyranny",        // Dwarf's Tyranny
+            "goblinstyranny/",               // Goblin's Tyranny
             // Architectury is a runtime dependency of MCA's Forge build, never ours.
             "dev/architectury",
             // Optional mods reached through tags, events and their own member names only: their
@@ -117,6 +123,9 @@ class NoOptionalModStaticLinkTest {
             "io.redspace.ironslib", "mcjty.incontrol",
             "software.bernie.geckolib", "dev.architectury",
             "com.Polarice3.Goety", "com.Vivideru.Goety",
+            "com.yungnickyoung.minecraft.ribbits", "com.yungnickyoung.minecraft.yungsapi",
+            "sunbatheproductions28.guardribbits", "net.salju.kobolds",
+            "net.nyra.dwarfstyranny", "goblinstyranny.",
     };
 
     /**

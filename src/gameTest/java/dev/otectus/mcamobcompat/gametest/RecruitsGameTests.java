@@ -124,34 +124,108 @@ public final class RecruitsGameTests {
     }
 
     /**
-     * Recruits converts on the villager's own tick, so the check waits until the villager has ticked twenty times
-     * -- not until a fixed tick of the test's, at which a chunk the world loaded late may not be entity-ticking
-     * yet (it failed that way in every Recruits run before 0.3.1, with the villager never having ticked).
+     * An MCA villager that takes a recruit profession at one of Recruits' work blocks is enlisted as exactly one
+     * unowned recruit of that table's type, with the same person as its hidden identity, never discarded. Recruits
+     * converts on the villager's own tick, so the check waits until the villager has ticked twenty times -- not until
+     * a fixed tick of the test's, at which a chunk the world loaded late may not be entity-ticking yet.
      */
     @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 300)
-    public static void aRecruitProfessionNeverConvertsAnMcaVillager(GameTestHelper h) {
+    public static void aRecruitProfessionEnlistsTheSameMcaVillagerOnce(GameTestHelper h) {
         floor(h);
         h.assertTrue(Hooks.armed(Hooks.RECRUITS_CREATE_RECRUIT), "The profession-conversion hook did not land");
         Villager villager = ProxyGameTests.mcaVillager(h, new BlockPos(5, 1, 5));
         UUID id = villager.getUUID();
-        VillagerProfession recruit = BuiltInRegistries.VILLAGER_PROFESSION.get(McaMobCompat.location("recruits", "recruit"));
-        villager.setVillagerData(villager.getVillagerData().setProfession(recruit));
+        String name = GuardProxy.personName(villager);
+        VillagerProfession bowman = BuiltInRegistries.VILLAGER_PROFESSION.get(McaMobCompat.location("recruits", "bowman"));
+        villager.setVillagerData(villager.getVillagerData().setProfession(bowman));
         int start = villager.tickCount;
         h.succeedWhen(() -> {
             h.assertTrue(villager.isRemoved() || villager.tickCount >= start + 20, "The villager has ticked "
                     + (villager.tickCount - start) + " time(s) (its chunk entity-ticking "
                     + h.getLevel().isPositionEntityTicking(villager.blockPosition()) + ")");
             h.assertTrue(!villager.isRemoved() && id.equals(villager.getUUID()), "Recruits discarded an MCA villager");
-            h.assertTrue(villager.getVillagerData().getProfession() == VillagerProfession.NONE,
-                    "The recruit profession was left to ask again (villager ticks " + villager.tickCount + ", ticking "
-                            + h.getLevel().isPositionEntityTicking(villager.blockPosition()) + ", a person "
-                            + GuardProxy.isProxy(villager) + ", last hurt by " + villager.getLastHurtByMob() + ", monsters near "
-                            + h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class,
-                            villager.getBoundingBox().inflate(16.0D)).stream().map(m -> EntityType.getKey(m.getType()).getPath()).toList() + ")");
-            h.assertTrue(h.getLevel().getEntitiesOfClass(Mob.class, new AABB(villager.blockPosition()).inflate(2.0D),
-                    RecruitsBinding::isRecruit).isEmpty(), "A recruit was spawned for the MCA villager");
+            h.assertTrue(GuardProxy.isProxy(villager), "The MCA villager was not enlisted at the work block");
+            List<Mob> recruits = h.getLevel().getEntitiesOfClass(Mob.class, villager.getBoundingBox().inflate(3.0D),
+                    RecruitsBinding::isRecruit);
+            h.assertTrue(recruits.size() == 1, "Expected exactly one recruit, found " + recruits.size());
+            Mob actor = recruits.get(0);
+            h.assertTrue("recruits:bowman".equals(EntityType.getKey(actor.getType()).toString()),
+                    "The recruit is not the table's type: " + EntityType.getKey(actor.getType()));
+            h.assertTrue(GuardProxy.proxyOf(actor) == villager, "The recruit's identity is not the same person");
+            GuardIdentityData.Entry entry = GuardIdentityStore.get(h.getLevel().getServer()).find(actor.getUUID());
+            h.assertTrue(entry != null && entry.origin() == CharacterOrigin.ENLISTED_PERSON,
+                    "The recruit's record is not an enlistment");
+            h.assertTrue(!RecruitsBinding.owned(actor), "A work-block recruit was given an owner");
+            h.assertTrue(name.isEmpty() || (actor.hasCustomName() && name.equals(actor.getCustomName().getString())),
+                    "The recruit does not carry the person's name " + name + ": " + actor.getCustomName());
+            h.assertTrue(villager.getVillagerData().getProfession() != bowman,
+                    "The person kept the recruit profession and would ask again");
+            actor.discard();
             villager.discard();
         });
+    }
+
+    /** Under {@code villagerConversion = BLOCK} the work block leaves the MCA villager jobless, as before 0.3.8. */
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 100)
+    public static void aBlockedWorkBlockConversionLeavesTheVillagerJobless(GameTestHelper h) {
+        floor(h);
+        Villager villager = ProxyGameTests.mcaVillager(h, new BlockPos(5, 1, 5));
+        VillagerProfession recruit = BuiltInRegistries.VILLAGER_PROFESSION.get(McaMobCompat.location("recruits", "recruit"));
+        villager.setVillagerData(villager.getVillagerData().setProfession(recruit));
+        boolean[] cancelled = new boolean[1];
+        dev.otectus.mcamobcompat.util.ConfigAccess.override(
+                dev.otectus.mcamobcompat.McaMobCompatConfig.SERVER.recruitsVillagerConversion,
+                dev.otectus.mcamobcompat.character.RecruitsConversionPolicy.BLOCK,
+                () -> cancelled[0] = dev.otectus.mcamobcompat.character.RecruitsConversions.atWorkstation(villager,
+                        type("recruits:recruit")));
+        h.assertTrue(cancelled[0], "Recruits' conversion of an MCA villager was not cancelled");
+        h.assertTrue(!villager.isRemoved() && !GuardProxy.isProxy(villager), "A blocked conversion enlisted the villager");
+        h.assertTrue(villager.getVillagerData().getProfession() == VillagerProfession.NONE,
+                "The recruit profession was left to ask again");
+        h.assertTrue(h.getLevel().getEntitiesOfClass(Mob.class, villager.getBoundingBox().inflate(3.0D),
+                RecruitsBinding::isRecruit).isEmpty(), "A recruit was spawned under BLOCK");
+        villager.discard();
+        h.succeed();
+    }
+
+    /**
+     * Recruits names every new recruit "Recruit"; its person's MCA name -- which MCA keeps in its own synced value,
+     * without vanilla's custom-name flag -- replaces that label on the actor.
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 200)
+    public static void aNewRecruitWearsItsPersonsMcaName(GameTestHelper h) {
+        floor(h);
+        Mob recruit = (Mob) type("recruits:recruit").create(h.getLevel());
+        recruit.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(5, 1, 5))));
+        RecruitsBinding.initSpawn(recruit);
+        recruit.setNoAi(true);
+        recruit.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+        h.getLevel().addFreshEntity(recruit);
+        h.assertTrue("Recruit".equals(recruit.getCustomName() == null ? "" : recruit.getCustomName().getString()),
+                "Recruits no longer labels a new recruit 'Recruit'; this test's premise changed");
+        h.succeedWhen(() -> {
+            Villager person = GuardProxy.proxyOf(recruit);
+            h.assertTrue(person != null, "The recruit has no MCA person yet");
+            String name = GuardProxy.personName(person);
+            h.assertTrue(!name.isEmpty(), "The person has no MCA name");
+            h.assertTrue(recruit.hasCustomName() && name.equals(recruit.getCustomName().getString()),
+                    "The recruit shows '" + recruit.getCustomName().getString() + "', not its person's name " + name);
+            recruit.discard();
+        });
+    }
+
+    /** MCA's comb and needle and thread are routed like its editor, so their saves on a person have a session. */
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 20)
+    public static void mcasCombAndNeedleAreEditors(GameTestHelper h) {
+        for (String tool : new String[]{"villager_editor", "comb", "needle_and_thread"}) {
+            var item = BuiltInRegistries.ITEM.getOptional(McaMobCompat.location("mca", tool)).orElse(null);
+            h.assertTrue(item != null, "MCA has no " + tool);
+            h.assertTrue(dev.otectus.mcamobcompat.character.McaEditorBridge.isAppearanceTool(new ItemStack(item)),
+                    tool + " is not routed as an MCA editor");
+        }
+        h.assertTrue(!dev.otectus.mcamobcompat.character.McaEditorBridge.isAppearanceTool(new ItemStack(Items.SHEARS)),
+                "Shears were taken for an MCA editor");
+        h.succeed();
     }
 
     /**

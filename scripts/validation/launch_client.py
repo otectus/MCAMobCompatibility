@@ -118,7 +118,7 @@ else:
 args += ['--width', '960', '--height', '640']
 (game / 'options.txt').write_text('renderDistance:4\nsimulationDistance:5\nmaxFps:30\nenableVsync:false\nfov:0.0\n'
                                   'joinedFirstServer:true\nskipMultiplayerWarning:true\npauseOnLostFocus:false\n'
-                                  'soundCategory_master:0.0\n')
+                                  'soundCategory_master:0.0\n' + os.environ.get('MCAMOB_PROBE_OPTIONS', '').replace('\\n', '\n'))
 major = vanilla.get('javaVersion', {}).get('majorVersion', 21)
 java = os.environ.get('MCAMOB_PROBE_JAVA') or (
     str(home / '.gradle/jdks/eclipse_adoptium-21-amd64-linux.2/bin/java') if major >= 21

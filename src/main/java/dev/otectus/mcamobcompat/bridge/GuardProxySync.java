@@ -195,6 +195,7 @@ public final class GuardProxySync {
             proxy.stopRiding();
         }
         pin(guard, proxy);
+        ProxyLookGuard.tick(guard);
         if (proxy.getAirSupply() < proxy.getMaxAirSupply() - 20) {
             proxy.setAirSupply(proxy.getMaxAirSupply());
         }
@@ -202,7 +203,8 @@ public final class GuardProxySync {
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(guard);
         NativeCharacterAdapter owner = adapter != null ? adapter : NativeCharacterAdapters.claimant(guard);
         boolean readOnly = level.getServer() != null && GuardIdentityStore.get(level.getServer()).isReadOnly();
-        boolean suspended = adapter == null
+        boolean socialActive = adapter != null && adapter.mcaSocialBehavior();
+        boolean suspended = !socialActive
                 && (owner != null || (level.getServer() != null && GuardIdentityStore.hasRecord(level.getServer(), guard.getUUID())));
         boolean isolated = owner != null && owner.isolatesIdentity();
         GuardProxy.isolate(proxy, owner);
@@ -233,7 +235,8 @@ public final class GuardProxySync {
             CharacterActions.closeOvertakenSession(guard, proxy, owner);
         }
 
-        Residency residency = owner == null ? Residency.RESIDENT : owner.residency(guard);
+        Residency residency = !socialActive ? Residency.VISITOR
+                : (owner == null ? Residency.RESIDENT : owner.residency(guard));
         if (residency.seeksHome()) {
             if (proxy.tickCount % HOMING_INTERVAL == 0 && !McaBinding.hasHomeVillage(proxy)) {
                 // A visitor who became a resident -- a patrol's soldier, hired -- loses this mod's mark first, so
@@ -252,11 +255,12 @@ public final class GuardProxySync {
         }
 
         if (proxy.tickCount % SLOW_INTERVAL == 0) {
-            if (!suspended && !readOnly) {
+            boolean visualOnly = adapter != null && adapter.appearanceMode() == dev.otectus.mcamobcompat.character.AppearanceMode.MCA;
+            if (!readOnly && (!suspended || visualOnly)) {
                 reassertProfession(guard, proxy);
-                if (adapter != null) {
-                    adapter.maintainIdentity(guard, proxy);
-                }
+            }
+            if (!suspended && !readOnly && adapter != null) {
+                adapter.maintainIdentity(guard, proxy);
             }
             if (mirroring) {
                 CharacterCommandRouter.reconcileMovement(guard, proxy, adapter);
@@ -264,7 +268,9 @@ public final class GuardProxySync {
             if (!suspended && !readOnly) {
                 reconcileNames(guard, proxy, owner);
             }
-            GuardIdentityStore.synchronize(guard);
+            if (!suspended) {
+                GuardIdentityStore.synchronize(guard);
+            }
             CharacterSync.observe(level, guard, proxy);
             sendPairingIfChanged(guard, proxy);
         }
@@ -480,7 +486,7 @@ public final class GuardProxySync {
      * goes up: the person's MCA name replaces it.
      */
     private static void reconcileNames(Mob guard, Villager proxy, NativeCharacterAdapter adapter) {
-        String proxyName = proxy.hasCustomName() ? proxy.getCustomName().getString() : "";
+        String proxyName = GuardProxy.personName(proxy);
         String guardName = guard.hasCustomName() ? guard.getCustomName().getString() : "";
         boolean meaningful = adapter == null || adapter.meaningfulName(guard).isPresent();
         // An adapter that keeps the person's name off the actor still takes a name tag up into MCA; it never
@@ -498,7 +504,7 @@ public final class GuardProxySync {
             GuardProxy.copyNameToGuard(guard, proxy);
         }
         LAST_NAME.put(guard.getUUID(), !down ? guardName
-                : proxy.hasCustomName() ? proxy.getCustomName().getString() : guardName);
+                : !GuardProxy.personName(proxy).isEmpty() ? GuardProxy.personName(proxy) : guardName);
         if (down && adapter != null && adapter.showsNameTag() && guard.hasCustomName() && !guard.isCustomNameVisible()) {
             // The adapter's nameplate option, switched on since the name was written: only ever turned on.
             guard.setCustomNameVisible(true);

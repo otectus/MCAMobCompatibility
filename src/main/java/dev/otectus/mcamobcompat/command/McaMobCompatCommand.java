@@ -612,7 +612,7 @@ public final class McaMobCompatCommand {
         }
         if (proxy != null) {
             line(source, ChatFormatting.WHITE, "  live MCA name: "
-                    + (proxy.hasCustomName() ? proxy.getCustomName().getString() : "unnamed"));
+                    + (GuardProxy.personName(proxy).isEmpty() ? "unnamed" : GuardProxy.personName(proxy)));
             line(source, ChatFormatting.WHITE, "  live profession: "
                     + BuiltInRegistries.VILLAGER_PROFESSION.getKey(proxy.getVillagerData().getProfession()));
         }

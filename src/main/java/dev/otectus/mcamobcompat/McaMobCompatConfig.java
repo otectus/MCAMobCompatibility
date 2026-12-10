@@ -64,6 +64,11 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue workersModule;
         public final ModConfigSpec.BooleanValue seaDwellersModule;
         public final ModConfigSpec.BooleanValue vineryModule;
+        public final ModConfigSpec.BooleanValue ribbitsModule;
+        public final ModConfigSpec.BooleanValue guardRibbitsModule;
+        public final ModConfigSpec.BooleanValue koboldsModule;
+        public final ModConfigSpec.BooleanValue dwarfsTyrannyModule;
+        public final ModConfigSpec.BooleanValue goblinsTyrannyModule;
         public final ModConfigSpec.BooleanValue carryOnModule;
         public final ModConfigSpec.BooleanValue townsteadModule;
         public final ModConfigSpec.BooleanValue betterMobCombatModule;
@@ -124,6 +129,28 @@ public final class McaMobCompatConfig {
                     .comment("[Let's Do] Vinery (mod id 'vinery'): Wandering Winemaker visiting MCA character",
                             "support and Vinery caravan mule mount classification.")
                     .define("vinery", true);
+            ribbitsModule = builder
+                    .comment("Ribbits (mod id 'ribbits'): swamp Ribbit villagers as persistent MCA characters",
+                            "with optional themed MCA appearance.")
+                    .define("ribbits", true);
+            guardRibbitsModule = builder
+                    .comment("Guard Ribbits (mod id 'guardribbits'): marsh Guard Ribbits as persistent MCA",
+                            "characters and village defenders with optional themed MCA appearance.")
+                    .define("guardRibbits", true);
+            koboldsModule = builder
+                    .comment("Kobolds! (mod id 'kobolds'): adult cavern Kobolds as persistent MCA characters",
+                            "while keeping hostile undead Kobolds and Kobold Children / babies untouched.")
+                    .define("kobolds", true);
+            dwarfsTyrannyModule = builder
+                    .comment("Dwarf's Tyranny (mod id 'dwarfs_tyranny'): living colony Dwarves, shopkeepers,",
+                            "guards, and the Dwarf King as persistent MCA characters while leaving skeleton",
+                            "dwarves, golems, and projectiles untouched.")
+                    .define("dwarfsTyranny", true);
+            goblinsTyrannyModule = builder
+                    .comment("Goblin's Tyranny (mod id 'goblins_tyranny'): peaceful/neutral tavern and trader",
+                            "Goblins as persistent MCA characters while leaving hostile goblin camp fighters,",
+                            "pets, and drones untouched.")
+                    .define("goblinsTyranny", true);
             carryOnModule = builder
                     .comment("Carry On (mod id 'carryon'): carrying a character's actor keeps its MCA person,",
                             "who follows the actor to where it is put down. Off: a character cannot be picked up.")
@@ -164,6 +191,11 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue illagersVoices;
         public final ModConfigSpec.BooleanValue ironsWizardsVoices;
         public final ModConfigSpec.BooleanValue seaDwellersVoices;
+        public final ModConfigSpec.BooleanValue ribbitsVoices;
+        public final ModConfigSpec.BooleanValue guardRibbitsVoices;
+        public final ModConfigSpec.BooleanValue koboldsVoices;
+        public final ModConfigSpec.BooleanValue dwarfsTyrannyVoices;
+        public final ModConfigSpec.BooleanValue goblinsTyrannyVoices;
 
         Client(ModConfigSpec.Builder builder) {
             builder.comment("Rendering.").push("rendering");
@@ -241,6 +273,28 @@ public final class McaMobCompatConfig {
                             "optional aquatic MCA appearance ('[sea_dwellers] useAquaticMcaAppearance = true').",
                             "With the default Sea Dwellers appearance, Mermorphs keep their native sounds.")
                     .define("seaDwellers", true);
+            ribbitsVoices = builder
+                    .comment("Use MCA villager voices for Ribbits while rendered with the optional themed",
+                            "MCA appearance ('[ribbits] useRibbitMcaAppearance = true'). Native ribbit",
+                            "voices and all instrument music stay untouched in default native appearance.")
+                    .define("ribbits", true);
+            guardRibbitsVoices = builder
+                    .comment("Use MCA villager voices for Guard Ribbits while rendered with the optional",
+                            "themed MCA appearance ('[guard_ribbits] useGuardRibbitMcaAppearance = true').")
+                    .define("guardRibbits", true);
+            koboldsVoices = builder
+                    .comment("Use MCA villager voices for Kobolds while rendered with the optional themed",
+                            "MCA appearance ('[kobolds] useKoboldMcaAppearance = true').")
+                    .define("kobolds", true);
+            dwarfsTyrannyVoices = builder
+                    .comment("Use MCA villager voices for Dwarf's Tyranny Dwarves while rendered with the",
+                            "optional themed MCA appearance ('[dwarfs_tyranny] useDwarfMcaAppearance = true').")
+                    .define("dwarfsTyranny", true);
+            goblinsTyrannyVoices = builder
+                    .comment("Use MCA villager voices for Goblin's Tyranny Goblins while rendered with the",
+                            "optional themed MCA appearance ('[goblins_tyranny] useGoblinMcaAppearance = true').",
+                            "Bard tavern music always plays natively.")
+                    .define("goblinsTyranny", true);
             builder.pop();
         }
     }
@@ -320,6 +374,26 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue useAquaticMcaAppearance;
         public final ModConfigSpec.BooleanValue seaDwellersBlockVillagerConversion;
         public final ModConfigSpec.BooleanValue seaDwellersShowNameTag;
+
+        public final ModConfigSpec.BooleanValue ribbitsMcaCharacters;
+        public final ModConfigSpec.BooleanValue useRibbitMcaAppearance;
+        public final ModConfigSpec.BooleanValue ribbitsShowNameTag;
+
+        public final ModConfigSpec.BooleanValue guardRibbitsMcaCharacters;
+        public final ModConfigSpec.BooleanValue useGuardRibbitMcaAppearance;
+        public final ModConfigSpec.BooleanValue guardRibbitsShowNameTag;
+
+        public final ModConfigSpec.BooleanValue koboldsMcaCharacters;
+        public final ModConfigSpec.BooleanValue useKoboldMcaAppearance;
+        public final ModConfigSpec.BooleanValue koboldsShowNameTag;
+
+        public final ModConfigSpec.BooleanValue dwarfsTyrannyMcaCharacters;
+        public final ModConfigSpec.BooleanValue useDwarfMcaAppearance;
+        public final ModConfigSpec.BooleanValue dwarfsTyrannyShowNameTag;
+
+        public final ModConfigSpec.BooleanValue goblinsTyrannyMcaCharacters;
+        public final ModConfigSpec.BooleanValue useGoblinMcaAppearance;
+        public final ModConfigSpec.BooleanValue goblinsTyrannyShowNameTag;
 
         public final ModConfigSpec.EnumValue<EditorPermission> editorPermission;
         public final ModConfigSpec.IntValue editorAdminPermissionLevel;
@@ -502,8 +576,10 @@ public final class McaMobCompatConfig {
                             "family and genes included, so that never happens to an MCA villager.",
                             "ENLIST: the same person is hired through Recruits' own payment and ownership and",
                             "  becomes the new recruit's MCA identity. BLOCK: the hire is refused, unpaid.",
-                            "Recruits' automatic conversions -- a villager that takes a recruit profession, a",
-                            "jobless villager becoming a noble -- are always refused for MCA villagers.")
+                            "A villager that takes a recruit profession at one of Recruits' work blocks: ENLIST",
+                            "  makes the same person one unowned recruit of that table's type, to hire through",
+                            "  Recruits as usual; BLOCK leaves them jobless. A jobless villager is never made a",
+                            "  noble.")
                     .defineEnum("villagerConversion", RecruitsConversionPolicy.ENLIST);
             recruitsLawEnforcement = builder
                     .comment("Give recruits' MCA persons MCA's 'mca:guard' profession, which MCA: Crime and",
@@ -773,6 +849,107 @@ public final class McaMobCompatConfig {
                     .define("blockVillagerConversion", true);
             seaDwellersShowNameTag = builder
                     .comment("Show a persistent MCA nameplate above bridged Sea Dwellers Mermorphs.")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Ribbits (mod id 'ribbits').",
+                            "Gives swamp Ribbit villagers (all five professions) persistent MCA villager social",
+                            "behavior by default while preserving native models, sounds, instrument music,",
+                            "Merchant/Fisherman trades (Trade button or sneak-right-click), and crouch+Amethyst",
+                            "Shard home binding.")
+                    .push("ribbits");
+            ribbitsMcaCharacters = builder
+                    .comment("Enable MCA villager interactions, dialogue, and relationship tracking for Ribbits.",
+                            "Scope: server-authoritative world setting (<world>/serverconfig/mcamobcompat-server.toml).",
+                            "Applies to existing Ribbits on chunk load and toggles cleanly within ~1 second without",
+                            "respawning entities or losing previously earned relationship data or native offers.")
+                    .define("mcaCharacters", true);
+            useRibbitMcaAppearance = builder
+                    .comment("Render eligible Ribbits with a custom themed MCA frog-villager appearance",
+                            "(amphibian skin overlays, 3D frog eyes, role hats, and matching clothing) instead",
+                            "of Ribbits' native GeckoLib model. Default (false) uses the original model.",
+                            "Can be enabled even when 'mcaCharacters' is false for visual-only conversion.")
+                    .define("useRibbitMcaAppearance", false);
+            ribbitsShowNameTag = builder
+                    .comment("Reserved for nameplate policy compatibility (Ribbits keeps actor custom names intact).")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Guard Ribbits (mod id 'guardribbits').",
+                            "Gives marsh Guard Ribbits persistent MCA villager social behavior and village defense",
+                            "while preserving native shield blocking, combat targeting, spear attacks, and native",
+                            "appearance by default.")
+                    .push("guard_ribbits");
+            guardRibbitsMcaCharacters = builder
+                    .comment("Enable MCA villager interactions, dialogue, and relationship tracking for Guard Ribbits.",
+                            "Scope: server-authoritative world setting (<world>/serverconfig/mcamobcompat-server.toml).",
+                            "Applies cleanly to existing Guard Ribbits without resetting combat state or relationships.")
+                    .define("mcaCharacters", true);
+            useGuardRibbitMcaAppearance = builder
+                    .comment("Render Guard Ribbits with a custom themed MCA Guard Ribbit appearance",
+                            "(marsh frog skin, 3D frog eyes, bronze guard helmet & pauldrons, armor clothing, and",
+                            "cosmetic guard sword & shield when hand slots are empty). Default (false) keeps native.")
+                    .define("useGuardRibbitMcaAppearance", false);
+            guardRibbitsShowNameTag = builder
+                    .comment("Reserved for nameplate policy compatibility (Guard Ribbits keeps actor custom names intact).")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Kobolds! (mod id 'kobolds').",
+                            "Gives adult living Kobolds persistent MCA villager social behavior while leaving hostile",
+                            "Zombolds/Skelebolds and juvenile Kobold Children / baby Kobolds excluded.")
+                    .push("kobolds");
+            koboldsMcaCharacters = builder
+                    .comment("Enable MCA villager interactions, dialogue, and relationship tracking for adult Kobolds.",
+                            "Preserves native Emerald/Captain barter, Amethyst Shard breeding/healing, unfound Rascal",
+                            "loot discovery, and 1.20.1 Kobold->Warrior promotion continuity.")
+                    .define("mcaCharacters", true);
+            useKoboldMcaAppearance = builder
+                    .comment("Render adult eligible Kobolds with a custom themed MCA Kobold appearance",
+                            "(scaled skin, 3D snout, horns, swaying tail, glowing amber/diamond slit eyes, and role",
+                            "clothing) instead of Kobolds' native model. Default (false) keeps the native model.")
+                    .define("useKoboldMcaAppearance", false);
+            koboldsShowNameTag = builder
+                    .comment("Reserved for nameplate policy compatibility (Kobolds protects Easter-egg custom names).")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Dwarf's Tyranny (mod id 'dwarfs_tyranny').",
+                            "Gives the 6 living colony Dwarves (Villager, Blacksmith, Innkeeper, Jeweler, Guard, King)",
+                            "persistent MCA social behavior while excluding undead Skeleton Dwarves and Golem Moles.",
+                            "Preserves native shop/quest GUIs, Gem Requests, and Dwarf Reputation hostility rules.")
+                    .push("dwarfs_tyranny");
+            dwarfsTyrannyMcaCharacters = builder
+                    .comment("Enable MCA villager interactions, dialogue, and relationship tracking for living Dwarves.",
+                            "Respects Dwarf's Tyranny reputation thresholds and native Gem Request interactions.")
+                    .define("mcaCharacters", true);
+            useDwarfMcaAppearance = builder
+                    .comment("Render living Dwarves with a custom themed MCA Dwarf appearance (stocky scale,",
+                            "3D braided beard matching upstream black/blond/red/white colors, role headwear including",
+                            "the King's crown, and matched role outfits). Default (false) keeps the native model.")
+                    .define("useDwarfMcaAppearance", false);
+            dwarfsTyrannyShowNameTag = builder
+                    .comment("Reserved for nameplate policy compatibility (Dwarves protects Easter-egg custom names).")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Goblin's Tyranny (mod id 'goblins_tyranny').",
+                            "Gives the 6 peaceful/neutral villager-like Goblins (Bartender, Merchant, Wanderer,",
+                            "Blacksmith, Bard, Drunk Goblin) persistent MCA social behavior while leaving hostile camp",
+                            "combatants, skittish Cave Goblins, pets, drones, and projectiles excluded.")
+                    .push("goblins_tyranny");
+            goblinsTyrannyMcaCharacters = builder
+                    .comment("Enable MCA villager interactions, dialogue, and relationship tracking for peaceful/neutral Goblins.",
+                            "Preserves native menus, Wanderer coin barter, Merchant brown-mushroom interaction, and the",
+                            "Blacksmith's native Goblin Disguise progression requirement.")
+                    .define("mcaCharacters", true);
+            useGoblinMcaAppearance = builder
+                    .comment("Render eligible Goblins with a custom themed MCA Goblin appearance (goblin skin,",
+                            "3D pointed ears & hooked nose, role headwear & packs, emissive wanderer glow, and",
+                            "Drunk Goblin skin variants). Default (false) keeps the native GeckoLib model.")
+                    .define("useGoblinMcaAppearance", false);
+            goblinsTyrannyShowNameTag = builder
+                    .comment("Reserved for nameplate policy compatibility (Goblins keeps actor custom names intact).")
                     .define("showNameTag", false);
             builder.pop();
 

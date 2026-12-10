@@ -82,11 +82,12 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 ## Current focus
 
-**0.3.7** — NeoForge 1.21.1 port (`neoforge/1.21.1`): Client render-view churn & spawn/unload lifecycle memory fixes, Iron's Arms 'n Artifice firearm poses (including Fresh Animations Player Extensions/Compats render-pass compatibility), MCA Apothecarist & wizard merchant voice routing, caravan leash continuity (`CaravanLeashes`), plus 0.3.5–0.3.6 Sea Dwellers, Vinery, In Control!, Iron's Spells & Artifice, and Goety support, kept in step with Forge 1.20.1 by `scripts/parity.py`. Player and operator docs live in `docs/README.md`, `docs/COMPATIBILITY.md`, and `docs/PACK_AUTHORS.md`.
+**0.3.8** — NeoForge 1.21.1 port (`neoforge/1.21.1`): Dedicated optional integrations for **Ribbits** (`4.1.6`), **Guard Ribbits** (`2.0.0`), **Kobolds!** (`4.0.3`), **Dwarf's Tyranny** (`1.0.9`), and **Goblin's Tyranny** (`1.2.5`) with MCA social behavior ON (`mcaCharacters = true`) and native models/sounds preserved (`use*McaAppearance = false`) by default, all 4 behavior×appearance combinations (including visual-only mode), themed 3D species rendering (`SpeciesRenderState`, `SpeciesRenderLayer`) with 26 64×64 entity textures and 25 new clothing pools (`100` variants), and `scripts/parity.py` parity with Forge 1.20.1. Player and operator docs live in `docs/README.md`, `docs/COMPATIBILITY.md`, and `docs/PACK_AUTHORS.md`.
 
 ## Roadmap
 
 - [x] 0.3.0–0.3.7: Guard Villagers, Villager Recruits (1.21.1), Pillagers/Witches/Traders, complete Illagers & 11 archetypes, MCA Trade button (`mca.trader_constraint`), `mca.proxy_hurt` stray-hit shield, Sea Dwellers & Vinery, In Control! spawn safety, Iron's Spells & Artifice (with CEM pack-safe gun poses & Apothecarist voices), `EntityRenderHook` (`minecraft.entity_render`), Goety outlaws, caravan leash continuity & render-view/lifecycle memory hardening
+- [x] 0.3.8: Ribbits (`4.1.6`), Guard Ribbits (`2.0.0`), Kobolds! (`4.0.3`), Dwarf's Tyranny (`1.0.9`), and Goblin's Tyranny (`1.2.5`), independent behavior×appearance toggles (including visual-only mode), and themed 3D MCA appearances (`SpeciesRenderState`, `SpeciesRenderLayer`, 26 entity textures, 25 clothing pools)
 - [ ] Next: MCA farmer/livestock chores on modded animals
 
 ## Decisions

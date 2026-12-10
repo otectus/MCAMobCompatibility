@@ -1,16 +1,25 @@
 package dev.otectus.mcamobcompat.gametest;
 
 import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.network.Connection;
+import net.minecraft.network.PacketSendListener;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,9 +47,33 @@ final class TestPlayers {
     static ServerPlayer join(ServerLevel level, String name, Vec3 at, boolean creative) {
         GameProfile profile = new GameProfile(UUID.randomUUID(), name);
         ServerPlayer player = new ServerPlayer(level.getServer(), level, profile, ClientInformation.createDefault());
-        // A network handler that sends nothing, borrowed from a fake player of its own.
-        player.connection = FakePlayerFactory.get(level,
-                new GameProfile(UUID.nameUUIDFromBytes(("mcamobcompat-net-" + name).getBytes()), name + "~")).connection;
+        // A mock connection with an active EmbeddedChannel and NeoForge attributes so mod menus and
+        // CustomPacketPayloads work without NPE, while dropping all outgoing packets silently.
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        NetworkRegistry.configureMockConnection(connection);
+        player.connection = new ServerGamePacketListenerImpl(level.getServer(), connection, player,
+                CommonListenerCookie.createInitial(profile, false)) {
+            @Override
+            public void tick() {
+            }
+
+            @Override
+            public void resetPosition() {
+            }
+
+            @Override
+            public void disconnect(Component message) {
+            }
+
+            @Override
+            public void send(Packet<?> packet) {
+            }
+
+            @Override
+            public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
+            }
+        };
         player.moveTo(at.x, at.y, at.z, 0.0F, 0.0F);
         if (creative) {
             player.setGameMode(GameType.CREATIVE);
@@ -50,6 +83,9 @@ final class TestPlayers {
     }
 
     static void leave(ServerPlayer player) {
+        if (player.connection != null && player.connection.getConnection().channel() instanceof EmbeddedChannel ch) {
+            ch.finishAndReleaseAll();
+        }
         if (!player.isRemoved()) {
             player.serverLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
         }

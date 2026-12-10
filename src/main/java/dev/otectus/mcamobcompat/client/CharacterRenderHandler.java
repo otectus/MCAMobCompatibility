@@ -8,6 +8,7 @@ import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.LightTexture;
@@ -103,6 +104,7 @@ public final class CharacterRenderHandler {
     /** Active detached view whose overlay hooks are suppressed so overlays run on the real actor instead. */
     private static Villager suppressedView;
     private static boolean suppressedNameTagReached;
+    private static boolean suppressScaledNameTag;
     private static float suppressedSavedHealth = Float.NaN;
     private static boolean suppressedHasSavedInvisible;
     private static boolean suppressedSavedInvisible;
@@ -162,7 +164,7 @@ public final class CharacterRenderHandler {
         suppressedSavedInvisible = suppressedView.isInvisible();
         suppressedHasSavedInvisible = true;
         suppressedView.setInvisible(true);
-        if (!inWorld) {
+        if (!inWorld || suppressScaledNameTag) {
             event.setCanRender(TriState.FALSE);
         }
     }
@@ -312,15 +314,21 @@ public final class CharacterRenderHandler {
         boolean drawn = false;
         Villager previousView = suppressedView;
         boolean previousReached = suppressedNameTagReached;
+        boolean previousSuppressScaled = suppressScaledNameTag;
         float previousHealth = suppressedSavedHealth;
         boolean previousHasInvisible = suppressedHasSavedInvisible;
         boolean previousInvisible = suppressedSavedInvisible;
         LivingEntity previousWorldActor = currentWorldActor;
         float previousPartialTick = currentPartialTick;
         boolean reachedNameTag = false;
+        SpeciesRenderState.VisualScale scale = facing == actor
+                ? SpeciesRenderState.visualScale(actor)
+                : SpeciesRenderState.VisualScale.IDENTITY;
+        boolean scaled = scale.isScaled();
         substituting = true;
         suppressedView = view;
         suppressedNameTagReached = false;
+        suppressScaledNameTag = scaled && inWorld && facing == actor;
         suppressedSavedHealth = Float.NaN;
         suppressedHasSavedInvisible = false;
         currentWorldActor = facing == actor ? actor : null;
@@ -343,13 +351,12 @@ public final class CharacterRenderHandler {
             boolean swimLean = dispatcher == null && facing == actor && actor instanceof Mob seaMob
                     && dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersAdapter.INSTANCE.supports(seaMob)
                     && (actor.isInWaterOrBubble() || actor.isSwimming()) && !actor.onGround();
-            float actorScale = facing == actor
-                    ? dev.otectus.mcamobcompat.integration.vanilla.GoetyActorState.visualScale(actor)
-                    : 1.0F;
-            boolean scaled = Math.abs(actorScale - 1.0F) > 1.0E-4F;
             if (scaled) {
                 poseStack.pushPose();
-                poseStack.scale(actorScale, actorScale, actorScale);
+                if (dispatcher != null) {
+                    poseStack.translate(renderX, renderY, renderZ);
+                }
+                poseStack.scale(scale.x(), scale.y(), scale.z());
             }
             if (swimLean) {
                 float bodyYaw = Mth.rotLerp(partialTick, facing.yBodyRotO, facing.yBodyRot);
@@ -362,14 +369,19 @@ public final class CharacterRenderHandler {
                 poseStack.translate(0.0F, -0.85F, 0.0F);
             }
             AquaticRenderLayer.DrawState previousAquatic = AquaticRenderLayer.beginDraw(view, actor, pair);
+            SpeciesRenderLayer.DrawState previousSpecies = SpeciesRenderLayer.beginDraw(view, actor, pair);
             try {
                 if (dispatcher != null) {
-                    dispatcher.render(view, renderX, renderY, renderZ, renderYaw, partialTick,
+                    double drawX = scaled ? 0.0D : renderX;
+                    double drawY = scaled ? 0.0D : renderY;
+                    double drawZ = scaled ? 0.0D : renderZ;
+                    dispatcher.render(view, drawX, drawY, drawZ, renderYaw, partialTick,
                             poseStack, bufferSource, packedLight);
                 } else {
                     renderer.render(view, yaw, partialTick, poseStack, bufferSource, packedLight);
                 }
             } finally {
+                SpeciesRenderLayer.endDraw(previousSpecies);
                 AquaticRenderLayer.endDraw(previousAquatic);
                 if (swimLean) {
                     poseStack.popPose();
@@ -394,6 +406,7 @@ public final class CharacterRenderHandler {
             }
             suppressedView = previousView;
             suppressedNameTagReached = previousReached;
+            suppressScaledNameTag = previousSuppressScaled;
             suppressedSavedHealth = previousHealth;
             suppressedHasSavedInvisible = previousHasInvisible;
             suppressedSavedInvisible = previousInvisible;
@@ -413,7 +426,7 @@ public final class CharacterRenderHandler {
         }
         if (drawn && inWorld && facing == actor) {
             postActorWorldHooks(view, actor, nativeRenderer, poseStack, bufferSource, packedLight,
-                    partialTick, reachedNameTag, dispatcher != null, renderX, renderY, renderZ);
+                    partialTick, reachedNameTag, scaled, scale.y(), dispatcher != null, renderX, renderY, renderZ);
         }
         return drawn;
     }
@@ -422,6 +435,7 @@ public final class CharacterRenderHandler {
     private static void postActorWorldHooks(Villager view, LivingEntity actor, EntityRenderer<?> renderer,
                                             PoseStack poseStack, MultiBufferSource bufferSource,
                                             int packedLight, float partialTick, boolean reachedNameTag,
+                                            boolean drawUnscaledNameTag, float scaleY,
                                             boolean translateToEntity, double renderX, double renderY, double renderZ) {
         if (reachedNameTag) {
             Component name = view.getCustomName() != null ? view.getCustomName() : actor.getDisplayName();
@@ -430,8 +444,13 @@ public final class CharacterRenderHandler {
                 poseStack.translate(renderX, renderY, renderZ);
             }
             try {
-                NeoForge.EVENT_BUS.post(new RenderNameTagEvent(actor, name, renderer,
-                        poseStack, bufferSource, packedLight, partialTick));
+                RenderNameTagEvent nameEvent = new RenderNameTagEvent(actor, name, renderer,
+                        poseStack, bufferSource, packedLight, partialTick);
+                NeoForge.EVENT_BUS.post(nameEvent);
+                if (drawUnscaledNameTag && !nameEvent.canRender().isFalse()) {
+                    float tagY = Math.max(actor.getBbHeight(), view.getBbHeight() * scaleY) + 0.45F;
+                    renderUnscaledNameTag(actor, nameEvent.getContent(), tagY, poseStack, bufferSource, packedLight);
+                }
             } finally {
                 if (translateToEntity) {
                     poseStack.popPose();
@@ -458,6 +477,37 @@ public final class CharacterRenderHandler {
                 }
             }
         }
+    }
+
+    private static void renderUnscaledNameTag(LivingEntity actor, Component name, float yOffset,
+                                              PoseStack poseStack, MultiBufferSource bufferSource,
+                                              int packedLight) {
+        if (name == null) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        EntityRenderDispatcher dispatcher = mc.getEntityRenderDispatcher();
+        if (dispatcher.distanceToSqr(actor) > 4096.0D) {
+            return;
+        }
+        boolean seeThrough = !actor.isDiscrete();
+        int textY = "deadmau5".equals(name.getString()) ? -10 : 0;
+        poseStack.pushPose();
+        poseStack.translate(0.0F, yOffset, 0.0F);
+        poseStack.mulPose(dispatcher.cameraOrientation());
+        poseStack.scale(0.025F, -0.025F, 0.025F);
+        Matrix4f matrix = poseStack.last().pose();
+        float bgAlpha = mc.options.getBackgroundOpacity(0.25F);
+        int bgColor = (int) (bgAlpha * 255.0F) << 24;
+        Font font = mc.font;
+        float textX = (float) (-font.width(name) / 2);
+        font.drawInBatch(name, textX, textY, 0x20FFFFFF, false, matrix, bufferSource,
+                seeThrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL, bgColor, packedLight);
+        if (seeThrough) {
+            font.drawInBatch(name, textX, textY, -1, false, matrix, bufferSource,
+                    Font.DisplayMode.NORMAL, 0, packedLight);
+        }
+        poseStack.popPose();
     }
 
     private static void renderActorLeash(LivingEntity actor, Entity leashHolder, float partialTick,

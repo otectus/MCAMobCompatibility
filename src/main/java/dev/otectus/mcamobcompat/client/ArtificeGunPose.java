@@ -78,8 +78,28 @@ public final class ArtificeGunPose {
     public static boolean shouldRaiseForMobState(boolean aggressive, boolean usingItem,
                                                  boolean reloading, boolean fireDelayActive,
                                                  boolean illagerAiming) {
-        return aggressive || usingItem || reloading || fireDelayActive || illagerAiming;
+        return shouldRaiseForMobState(true, aggressive, usingItem, reloading, fireDelayActive, illagerAiming);
     }
+
+    /**
+     * As above, for a mob whose own AI may or may not fire Artifice guns. Aggression alone raises the gun only for
+     * a {@code nativeGunner} -- Artifice's own Illificers and Gunslingers. Villager Recruits and Guard Villagers
+     * fire bows, crossbows and Musket Mod guns, not Artifice guns: one of theirs holding an Artifice gun only
+     * melees with it, so it is drawn as its own model draws it, lowered, unless it is actually using, reloading
+     * or firing the gun.
+     */
+    public static boolean shouldRaiseForMobState(boolean nativeGunner, boolean aggressive, boolean usingItem,
+                                                 boolean reloading, boolean fireDelayActive,
+                                                 boolean illagerAiming) {
+        return (nativeGunner && aggressive) || usingItem || reloading || fireDelayActive || illagerAiming;
+    }
+
+    /** Whether this mob's own AI fires Artifice guns: Arms 'n Artifice's own mobs. */
+    static boolean isNativeGunner(Mob mob) {
+        return ARTIFICE_NAMESPACE.equals(net.minecraft.world.entity.EntityType.getKey(mob.getType()).getNamespace());
+    }
+
+    private static final String ARTIFICE_NAMESPACE = "irons_artifice";
 
     /** Whether {@code actor}'s gun in {@code hand} should currently be raised, aiming, or reloading. */
     public static boolean shouldRaiseGun(LivingEntity actor, InteractionHand hand, ItemStack stack) {
@@ -93,7 +113,8 @@ public final class ArtificeGunPose {
         boolean fireDelayActive = isFireDelayActive(actor);
         boolean usingItem = actor.isUsingItem() && actor.getUsedItemHand() == hand;
         boolean illagerAiming = NativePoseAdapter.illagerPose(actor) != null;
-        return shouldRaiseForMobState(mob.isAggressive(), usingItem, reloading, fireDelayActive, illagerAiming);
+        return shouldRaiseForMobState(isNativeGunner(mob), mob.isAggressive(), usingItem, reloading, fireDelayActive,
+                illagerAiming);
     }
 
     /** Returns whether {@code stack} is actively reloading via cached {@code GunItem.isReloading(ItemStack)}. */

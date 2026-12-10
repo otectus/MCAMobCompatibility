@@ -18,7 +18,8 @@ import java.util.Set;
  *
  * <p>NeoForge 1.21.1: Guard Villagers, Villager Recruits since 0.3.1 (its NeoForge 1.21.1 release,
  * 1.15.2, published 2026-11-04 and audited for 0.3.1), Realm RPG: Sea Dwellers (1.0.2 / 25.09.2026,
- * audited for 0.3.5), and [Let's Do] Vinery (1.5.6, audited for 0.3.5). Villager Workers publishes no NeoForge 1.21.1 build (Modrinth and CurseForge,
+ * audited for 0.3.5), [Let's Do] Vinery (1.5.6, audited for 0.3.5), Ribbits (4.1.6), Guard Ribbits
+ * (2.0.0), Kobolds! (4.0.3), Dwarf's Tyranny (1.0.9), and Goblin's Tyranny (1.2.5). Villager Workers publishes no NeoForge 1.21.1 build (Modrinth and CurseForge,
  * checked 2026-11-27), so its adapter and transitions are reported unavailable here; its configuration
  * keys exist on both loaders, unchanged.
  */
@@ -28,7 +29,8 @@ public final class PlatformArtifacts {
     public static final String LOADER = "NeoForge";
 
     private static final Set<String> VERIFIED = Set.of(
-            ModIds.GUARD_VILLAGERS, ModIds.RECRUITS, ModIds.SEA_DWELLERS, ModIds.VINERY);
+            ModIds.GUARD_VILLAGERS, ModIds.RECRUITS, ModIds.SEA_DWELLERS, ModIds.VINERY,
+            ModIds.RIBBITS, ModIds.GUARD_RIBBITS, ModIds.KOBOLDS, ModIds.DWARFS_TYRANNY, ModIds.GOBLINS_TYRANNY);
 
     /**
      * The audited builds of the mods an accessory integration reaches inside of, by mod id.

@@ -227,6 +227,48 @@ public final class VanillaCharacterGameTests {
      * potion thrown at a Pillager lands on its person as well. The person stays hidden through an effect's
      * arrival, its renewal, its removal and its running out.
      */
+    /**
+     * A bridged actor's look goals never choose its own hidden person: the person stands inside the actor, and a
+     * look target at the actor's own position turns no head, which froze every bridged character at the yaw it
+     * spawned or loaded with (0.3.8). Another mob nearby is still a valid thing to look at.
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "vanilla_quiet", timeoutTicks = 80)
+    public static void anActorsLookGoalsNeverChooseItsOwnPerson(GameTestHelper h) {
+        floor(h);
+        Mob pillager = spawn(h, EntityType.PILLAGER, new BlockPos(5, 1, 5), true);
+        Villager person = person(h, pillager);
+        Mob other = EntityType.SHEEP.create(h.getLevel());
+        other.moveTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(8, 1, 5))));
+        other.setNoAi(true);
+        h.getLevel().addFreshEntity(other);
+        h.succeedWhen(() -> {
+            dev.otectus.mcamobcompat.bridge.GuardProxySync.tick(h.getLevel(), pillager, person);
+            int looks = 0;
+            for (var wrapped : pillager.goalSelector.getAvailableGoals()) {
+                if (!(wrapped.getGoal() instanceof net.minecraft.world.entity.ai.goal.LookAtPlayerGoal goal)) {
+                    continue;
+                }
+                for (var field : dev.otectus.mcamobcompat.bridge.ProxyLookGuard.conditionFields(goal.getClass())) {
+                    try {
+                        var conditions = (net.minecraft.world.entity.ai.targeting.TargetingConditions) field.get(goal);
+                        looks++;
+                        h.assertTrue(!conditions.test(pillager, person),
+                                "A look goal (" + goal.getClass().getSimpleName() + ") still accepts the actor's own person");
+                        if (goal.getClass() == net.minecraft.world.entity.ai.goal.LookAtPlayerGoal.class
+                                && conditions.test(pillager, other)) {
+                            looks += 1000;
+                        }
+                    } catch (IllegalAccessException failure) {
+                        throw new IllegalStateException(failure);
+                    }
+                }
+            }
+            h.assertTrue(looks > 0, "The Pillager has no look goal to check");
+            h.assertTrue(looks >= 1000, "No look goal accepts another mob any more");
+            other.discard();
+        });
+    }
+
     @GameTest(template = McaMobCompatTests.EMPTY, batch = "vanilla_quiet", timeoutTicks = 80)
     public static void noPotionShowsAPerson(GameTestHelper h) {
         floor(h);

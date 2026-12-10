@@ -148,6 +148,21 @@ public final class ModIds {
     /** Goety - The Dark Arts. Hostile Illagers, bosses, summons and player-owned servants. */
     public static final String GOETY = "goety";
 
+    /** Ribbits, by YUNG Nick Young. Swamp villagers ({@code ribbits:ribbit}). */
+    public static final String RIBBITS = "ribbits";
+
+    /** Guard Ribbits, by Sunbathe Productions. Marsh guards ({@code guardribbits:guard_ribbit}). */
+    public static final String GUARD_RIBBITS = "guardribbits";
+
+    /** Kobolds!, by Salju. Cavern dwellers and barterers ({@code kobolds:kobold*}). */
+    public static final String KOBOLDS = "kobolds";
+
+    /** Dwarf's Tyranny, by Nyra. Living colony dwarves, shopkeepers, guards, and King. */
+    public static final String DWARFS_TYRANNY = "dwarfs_tyranny";
+
+    /** Goblin's Tyranny. Peaceful/neutral tavern and trader goblins alongside hostile camps. */
+    public static final String GOBLINS_TYRANNY = "goblins_tyranny";
+
     private ModIds() {
     }
 }

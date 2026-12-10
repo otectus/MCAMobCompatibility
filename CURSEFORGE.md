@@ -4,7 +4,7 @@
 
 **MCA: Mob Compatibility** is an addon for **Minecraft Comes Alive: Reborn (MCA)** that connects modded animals, mounts, livestock, guards, soldiers, workers, traders, witches, and illagers cleanly into an MCA world without taking control away from the mods that added them.
 
-Available for **Minecraft 1.20.1 (Forge)** and **Minecraft 1.21.1 (NeoForge)** — currently at **0.3.7**. Install on both server and client. **MCA Reborn** is required (7.6 and 7.7 on Forge 1.20.1; 7.7 up to 7.8.0-beta.1 on NeoForge 1.21.1); every other supported mod is completely optional.
+Available for **Minecraft 1.20.1 (Forge)** and **Minecraft 1.21.1 (NeoForge)** — currently at **0.3.8**. Install on both server and client. **MCA Reborn** is required (7.6 and 7.7 on Forge 1.20.1; 7.7 up to 7.8.0-beta.1 on NeoForge 1.21.1); every other supported mod is completely optional.
 
 ---
 
@@ -35,6 +35,18 @@ Bridged NPCs keep their own AI, combat, formations, work jobs, equipment, hitbox
 
 * Bridged characters work directly with **MCA: Conversations**, **MCA: Quests**, **MCA: Crime**, and **MCA: Reputation**.
 * **MCA's Villager Editor** works safely on bridged characters with configurable ownership/operator permissions (`OWNER_OR_UNOWNED`, `ANYONE`, or `OPERATORS`) and admin-level protection for age, traits, memories, and family links.
+
+---
+
+## Friendly Species, Traders & Villager-Like NPCs
+
+MCA: Mob Compatibility also connects third-party villager-like species mods into your MCA world while preserving their native models, sounds, animations, and gameplay by default:
+
+* **Ribbits (`ribbits`, 0.3.8) & Guard Ribbits (`guardribbits`, 0.3.8):** All 5 Swamp Ribbit professions (`nitwit`, `gardener`, `sorcerer`, `fisherman`, `merchant`) and Marsh Guard Ribbits (`guardribbits:guard_ribbit`) gain persistent `RESIDENT` MCA villager identities, relationships, and village participation automatically—including in existing worlds. Plain right-click opens MCA's menu; MCA's **Trade** button or crouch-right-click opens Merchant/Fisherman trading; crouch-clicking with an Amethyst Shard still sets home cleanly. Guard Ribbits keeps its specialized combat/shield/spear AI and village defense, and receives its dedicated adapter ahead of Ribbits when both mods are installed. Set `[ribbits] useRibbitMcaAppearance = true` or `[guard_ribbits] useGuardRibbitMcaAppearance = true` for opt-in frog/guard MCA skins, 3D frog eyes, role hats, bronze guard armor, and cosmetic weapons.
+* **Kobolds! (`kobolds`, 0.3.8):** Adult living Kobolds (all 7 roles on Forge `2.12.0` and dynamic adult traits on NeoForge `4.0.3`: Base, Warrior, Enchanter, Engineer, Pirate, Captain, and visiting Rascal) participate in MCA social interactions while preserving Emerald / Captain-gem bartering, Amethyst Shard breeding/healing, unfound Rascal hide-and-seek drops, and `1.20.1` Kobold→Warrior promotions. Undead Zombolds/Skelebolds and juvenile `kobold_child`/baby Kobolds remain untouched. Optional themed appearance (`useKoboldMcaAppearance = true`) adds scaled skin overlays, 3D snouts, horns, swaying tails, glowing amber/diamond eyes, and role outfits.
+* **Dwarf's Tyranny (`dwarfs_tyranny`, 0.3.8):** The 6 living colony Dwarves (`dwarf_villager`, `dwarf_blacksmith`, `dwarf_innkeeper`, `dwarf_jeweler`, `dwarf_guard`, `dwarf_king`) join MCA with native Blacksmith/Innkeeper/Jeweler shops (**Trade** / crouch-click), Dwarf King **Quests** button/GUI (refusing follow/move orders in his hall), daily **Gem Requests** pass-through on Dwarf Villagers, Dwarf Reputation hostility/distrust rules, and colony guard defense. Undead `skeleton_dwarf_*`, `golem_mole`, and projectiles remain untouched. Optional themed appearance (`useDwarfMcaAppearance = true`) adds stocky scale, upstream-matched 4-color 3D braided beards, crowns/helms/visors/loupes, and matched outfits.
+* **Goblin's Tyranny (`goblins_tyranny`, 0.3.8):** The 6 peaceful/neutral tavern and trader Goblins (`bartender_goblin`, `merchant`, stationed/wandering `wanderer_goblin`, `blacksmith_goblin`, `bard`, `drunk_gobs`) gain MCA social behavior alongside native GUIs, Goblin Coin barter, Merchant brown-mushroom feeding, and the Blacksmith's native Goblin Disguise requirement—while all hostile camp fighters (`gobs`, knights, leaders, champions, shamans, engineers, hunters), skittish `cave_goblin`, pets, drones, and projectiles stay excluded. Optional themed appearance (`useGoblinMcaAppearance = true`) adds 3D goblin ears/noses, hats, glowing wanderer packs, and Drunk Goblin skin matching.
+* **Independent Settings (0.3.8):** Every species integration above defaults to **`mcaCharacters = true`** (MCA social behavior enabled) and **`use*McaAppearance = false`** (original model, textures, and sounds preserved), and supports all four combinations—including **visual-only mode** (`mcaCharacters = false` + `use*McaAppearance = true`).
 
 ---
 
@@ -135,7 +147,7 @@ MCA: Mob Compatibility classifies creatures into semantic datapack roles (`lives
 
 **Optional Integrations (all supported out of the box when present):**
 * **MCA Suite:** MCA: Conversations, MCA: Quests, MCA: Crime, MCA: Reputation
-* **Villager & Trader Mods:** Pillagers, Witches, Illagers, Wandering Traders, **[Let's Do] Vinery** (`vinery:wandering_winemaker`), **Realm RPG: Sea Dwellers** (`seadwellers`)
+* **Villager & Trader Mods:** Pillagers, Witches, Illagers, Wandering Traders, **[Let's Do] Vinery** (`vinery:wandering_winemaker`), **Realm RPG: Sea Dwellers** (`seadwellers`), **Ribbits** (`ribbits`), **Guard Ribbits** (`guardribbits`), **Kobolds!** (`kobolds`), **Dwarf's Tyranny** (`dwarfs_tyranny`), **Goblin's Tyranny** (`goblins_tyranny`)
 * **NPC & Combat Mods:** Guard Villagers, Villager Recruits, Villager Workers *(1.20.1)*, Townstead, Carry On, Better Mob Combat - Reimagined, Better Mob Combat with Mob Player Animator *(1.20.1)*
 * **Illager & Mob Mods:** Goety - The Dark Arts, Iron's Spells 'n Spellbooks, Iron's Arms 'n Artifice, Illager Invasion, Savage & Ravage, It Takes a Pillage, Friends & Foes, Enchant with Mob, Illage and Spillage, Illager Revolution, Dungeons Mobs, Illager Additions, Special Mobs
 * **Animal & Mount Mods:** SWEM, Genetic Animals, DragN's Livestock Overhaul, Icy's Better Horses, Alex's Mobs

@@ -1,7 +1,12 @@
 package dev.otectus.mcamobcompat.character;
 
+import dev.otectus.mcamobcompat.integration.dwarfstyranny.DwarfsTyrannyAdapter;
+import dev.otectus.mcamobcompat.integration.goblins.GoblinsTyrannyAdapter;
+import dev.otectus.mcamobcompat.integration.guardribbits.GuardRibbitsAdapter;
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter;
+import dev.otectus.mcamobcompat.integration.kobolds.KoboldsAdapter;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsAdapter;
+import dev.otectus.mcamobcompat.integration.ribbits.RibbitsAdapter;
 import dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.IronsWizardAdapter;
@@ -43,6 +48,11 @@ public final class NativeCharacterAdapters {
         order.add(WorkersAdapter.INSTANCE);
         order.add(RecruitsAdapter.INSTANCE);
         order.add(SeaDwellersAdapter.INSTANCE);
+        order.add(GuardRibbitsAdapter.INSTANCE);
+        order.add(RibbitsAdapter.INSTANCE);
+        order.add(KoboldsAdapter.INSTANCE);
+        order.add(DwarfsTyrannyAdapter.INSTANCE);
+        order.add(GoblinsTyrannyAdapter.INSTANCE);
         order.add(PillagerAdapter.INSTANCE);
         order.add(WitchAdapter.INSTANCE);
         order.add(WanderingTraderAdapter.INSTANCE);

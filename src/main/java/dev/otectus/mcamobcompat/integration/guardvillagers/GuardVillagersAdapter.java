@@ -345,8 +345,8 @@ public final class GuardVillagersAdapter extends NativeCharacterAdapter {
         }
         float fraction = person.getMaxHealth() <= 0.0F ? 1.0F : person.getHealth() / person.getMaxHealth();
         guard.setHealth(Math.max(1.0F, guard.getMaxHealth() * Math.min(1.0F, fraction)));
-        if (person.hasCustomName()) {
-            guard.setCustomName(person.getCustomName());
+        if (!GuardProxy.personName(person).isEmpty()) {
+            guard.setCustomName(net.minecraft.network.chat.Component.literal(GuardProxy.personName(person)));
         }
         if (context.player() != null) {
             GuardReflection.addReputation(guard, context.player().getUUID(), GuardVillagersConfig.reputationRequirement());

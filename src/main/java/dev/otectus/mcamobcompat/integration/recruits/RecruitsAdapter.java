@@ -15,6 +15,7 @@ import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.util.ModIds;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -575,8 +576,18 @@ public class RecruitsAdapter extends NativeCharacterAdapter {
             return null;
         }
         RecruitsBinding.applyVariantFromVillager(actor, person);
-        if (person.hasCustomName()) {
-            actor.setCustomName(person.getCustomName());
+        if (!GuardProxy.personName(person).isEmpty()) {
+            actor.setCustomName(Component.literal(GuardProxy.personName(person)));
+        }
+        if (player == null) {
+            // Recruits' work-block conversion: an unowned recruit, hired later through Recruits' own screen.
+            context.prepare(actor);
+            if (!level.addFreshEntity(actor)) {
+                actor.discard();
+                context.refuse("message.mcamobcompat.enlist.spawn_refused");
+                return null;
+            }
+            return actor;
         }
         Object group = context.group();
         if (group == null) {
@@ -620,6 +631,9 @@ public class RecruitsAdapter extends NativeCharacterAdapter {
     /** Undoes the hire through Recruits' own dismissal, then refunds exactly what the hire took, once. */
     @Override
     public void rollbackEnlistedActor(EnlistContext context, Mob actor) {
+        if (context.player() == null) {
+            return; // a work-block conversion: nothing was hired or paid
+        }
         if (RecruitsBinding.owned(actor)) {
             RecruitsBinding.disband(actor, context.player());
         }

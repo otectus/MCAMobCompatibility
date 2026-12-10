@@ -29,17 +29,22 @@ MCA: Mob Compatibility connects seamlessly with the rest of the MCA addon ecosys
 
 ## Character adapter priority & optional mods
 
-When multiple mods touch the same entity hierarchy (for instance, Villager Workers subclasses Villager Recruits entities), adapters claim entity types in a strict deterministic order:
+When multiple mods touch the same entity hierarchy (for instance, Villager Workers subclasses Villager Recruits entities, and Guard Ribbits shares Ribbits ecosystem expectations), adapters claim entity types in a strict deterministic order:
 
 1. **Villager Workers** (`mcamobcompat:workers`, Forge 1.20.1 only)
 2. **Villager Recruits** (`mcamobcompat:recruits`, Forge 1.20.1 & NeoForge 1.21.1)
 3. **Realm RPG: Sea Dwellers** (`mcamobcompat:sea_dwellers`, Forge 1.20.1 `2.9.9` & NeoForge 1.21.1 `1.0.2_25.09.2026` Remastered)
-4. **Pillagers** (`mcamobcompat:pillagers`, built in)
-5. **Witches** (`mcamobcompat:witches`, built in — includes Special Mobs Witches)
-6. **Wandering Traders** (`mcamobcompat:wandering_traders`, built in — includes `[Let's Do] Vinery` Winemakers)
-7. **Iron's Spells Merchant Wizards** (`mcamobcompat:irons_wizards`, `irons_spellbooks`: `priest`, `apothecarist`, `pyromancer`, `cryomancer`)
-8. **Vanilla & Modded Illagers** (`mcamobcompat:vindicators`, `evokers`, `illusioners`, 6 classic Illager mod adapters, `irons_spellbooks`, `irons_artifice`, `goety`, and `other_illagers`, built in)
-9. **Guard Villagers** (`mcamobcompat:guardvillagers`, `#mcamobcompat:guard`)
+4. **Guard Ribbits** (`mcamobcompat:guard_ribbits`, Forge 1.20.1 `1.0.7` & NeoForge 1.21.1 `2.0.0` — claimed before Ribbits so `guardribbits:guard_ribbit` always receives its combat/defense integration once)
+5. **Ribbits** (`mcamobcompat:ribbits`, Forge 1.20.1 `3.0.5` & NeoForge 1.21.1 `4.1.6`)
+6. **Kobolds!** (`mcamobcompat:kobolds`, Forge 1.20.1 `2.12.0` & NeoForge 1.21.1 `4.0.3`)
+7. **Dwarf's Tyranny** (`mcamobcompat:dwarfs_tyranny`, Forge 1.20.1 `1.0.9` & NeoForge 1.21.1 `1.0.9`)
+8. **Goblin's Tyranny** (`mcamobcompat:goblins_tyranny`, Forge 1.20.1 `1.2.5b` & NeoForge 1.21.1 `1.2.5`)
+9. **Pillagers** (`mcamobcompat:pillagers`, built in)
+10. **Witches** (`mcamobcompat:witches`, built in — includes Special Mobs Witches)
+11. **Wandering Traders** (`mcamobcompat:wandering_traders`, built in — includes `[Let's Do] Vinery` Winemakers)
+12. **Iron's Spells Merchant Wizards** (`mcamobcompat:irons_wizards`, `irons_spellbooks`: `priest`, `apothecarist`, `pyromancer`, `cryomancer`)
+13. **Vanilla & Modded Illagers** (`mcamobcompat:vindicators`, `evokers`, `illusioners`, 6 classic Illager mod adapters, `irons_spellbooks`, `irons_artifice`, `goety`, and `other_illagers`, built in)
+14. **Guard Villagers** (`mcamobcompat:guardvillagers`, `#mcamobcompat:guard`)
 
 Because built-in vanilla and Illager adapters claim their types ahead of `#mcamobcompat:guard`, tagging a Pillager or Wandering Trader as a guard in a datapack never turns it into a Guard Villagers guard, and disabling a built-in module reverts those mobs cleanly to vanilla behavior.
 
@@ -79,6 +84,18 @@ Bridges combat weapon stances, multi-hit combos, dual-wielding, and bow/crossbow
 | **Iron's Arms 'n Artifice (`irons_artifice`)** | Supported on 1.20.1 & 1.21.1 | Bridges `illificer` and `gunslinger` (`[illagers] ironsArtifice`), preserving native musket/flintlock reloading, poses, and raid/patrol/In Control! replacement spawns. |
 | **Goety - The Dark Arts (`goety`)** | Supported on 1.20.1 (`2.5.61.1`) & 1.21.1 (`3.2.3`) | Bridges 9 curated humanoid Illagers via `IllagerAdapter.GOETY` (`[illagers] goety`) while preserving native AI/smash/spell timing, projecting cosmetic weapons & combat poses (`GoetyActorState`), protecting proxies from lightning witch-conversion and post-refusal `goety:direct_shock` chain hits, and excluding bosses, beasts, cultists, and owned servants. |
 
+### Friendly species & RPG village integrations (`0.3.8`)
+
+All five integrations below activate on both **Forge 1.20.1** and **NeoForge 1.21.1** whenever their upstream mod is installed, require zero static class links, keep **MCA villager behavior ON (`mcaCharacters = true`)** and **themed MCA appearance OFF (`use*McaAppearance = false`)** by default, and support all four config combinations (including visual-only mode when `mcaCharacters = false` and `use*McaAppearance = true`):
+
+| Integration (`modId`) | Audited Upstream Versions & Deps | Covered Entities & Native Roles | Explicit Exclusions & Coexistence Notes |
+|---|---|---|---|
+| **Ribbits (`ribbits`)** | **1.20.1:** `3.0.5` *(YUNG's API `4.0.6`, GeckoLib `4.8.4`)*<br>**1.21.1:** `4.1.6` *(YUNG's API `5.1.9`, GeckoLib `4.9.6`)* | `ribbits:ribbit` (`RESIDENT` civilian; all 5 professions: `nitwit`, `gardener`, `sorcerer`, `fisherman`, `merchant`) | Merchant & Fisherman expose MCA **Trade** / crouch trading; crouch + Amethyst Shard sets home natively; instrument music never intercepted. |
+| **Guard Ribbits (`guardribbits`)** | **1.20.1:** `1.0.7` *(requires Ribbits)*<br>**1.21.1:** `2.0.0` *(requires Ribbits)* | `guardribbits:guard_ribbit` (`RESIDENT` combatant, `SERVICE` standing, village defender `range=24`, `maxAlerted=4`) | Claimed before `RibbitsAdapter` so guards receive guard-specific integration once when both mods are installed; excludes Polar Bears, Ravagers, and `ribbits:*`/`guardribbits:*` from village-defense alerts. |
+| **Kobolds! (`kobolds`)** | **1.20.1:** `2.12.0` *(distinct entity types)*<br>**1.21.1:** `4.0.3` *(unified `kobolds:kobold` + dynamic trait getters)* | **Residents:** `kobold`, `kobold_warrior`, `kobold_enchanter`, `kobold_engineer`, `kobold_pirate`, `kobold_captain` *(1.20.1 distinct types or 1.21.1 dynamic getters `enchanter > engineer > warrior > base`)*<br>**Visitor:** `kobold_rascal` | Excludes `kobold_child`, 1.21.1 baby `kobold` (`!actor.isBaby()`), `kobold_zombie`, and `kobold_skeleton`. Unfound `kobold_rascal` clicks pass through for native loot bundles; `KoboldsEventHandler` bridges 1.20.1 Kobold→Warrior axe+shield promotions onto the existing identity. |
+| **Dwarf's Tyranny (`dwarfs_tyranny`)** | **1.20.1:** `1.0.9` *(Forge `>=47.4.28`)*<br>**1.21.1:** `1.0.9` *(NeoForge `>=21.1.232`)* | **6 living colony Dwarves (`RESIDENT`):** `dwarf_villager`, `dwarf_blacksmith` (shop), `dwarf_innkeeper` (shop), `dwarf_jeweler` (shop), `dwarf_guard` (`SERVICE` defender `range=28`, `maxAlerted=4`), `dwarf_king` (**Quests** button, refuses follow/stay/move orders) | Excludes all 6 `skeleton_dwarf_*` undead (`villager`, `guard`, `miner`, `scout`, `flamethrower`, `bomber`), `golem_mole`, `dwarf_spit`, `dwarf_rock`, `hammer`, `nail_projectile`, `rc_drill`, and `training_mannequin`. Respects Dwarf Reputation (`<= -5.0` hostile for Guard/King, `<= -2.0` distrusted), Gem Request item pass-through on `dwarf_villager`, and excludes `goblins_tyranny:*` cross-faction attacks from village assault penalties. |
+| **Goblin's Tyranny (`goblins_tyranny`)** | **1.20.1:** `1.2.5b` *(GeckoLib, Forge `>=47.4.28`)*<br>**1.21.1:** `1.2.5` *(GeckoLib `[4.9.3,5)`, NeoForge `>=21.1.232`)* | **5 residents:** `bartender_goblin` (menu), `merchant` (menu + brown-mushroom click; stationary merchant refuses non-stay orders when `movement_speed <= 0.01`), `blacksmith_goblin` (menu + combatant), `bard` (civilian), `drunk_gobs` (`mini_gobelin*` variants, combatant)<br>**1 visitor:** `wanderer_goblin` (Goblin Coin barter, stationary check) | Excludes all hostile camp fighters (`gobs`, `knight_goblin`, `leader_goblin`, `champion_goblin`, `shaman_goblin`, `engineer_goblin`, `engineeress_goblin`, `goblin_hunter`, `goblin_huntsman`), skittish `cave_goblin`, pets/drones/decoys (`glitteron`, `chubby_glitteron`, `droblin`, `grobot`, `decoy_entity`), and all 6 projectile entities. Preserves Blacksmith's native `goblins_disguise` check; excludes `dwarfs_tyranny:*` cross-faction damage from village assault penalties. |
+
 ---
 
 ## Optional Mixin hooks & graceful degradation
@@ -104,11 +121,11 @@ To protect MCA villagers where upstream mods lack forge/neoforge events, MCA: Mo
 
 ## 1.20.1 Forge vs. 1.21.1 NeoForge port differences
 
-Both editions share the same version (`0.3.7`), feature set, config schema, commands, save schema (`5`), network protocol (`3`), and public API, differing only where Minecraft `1.21.1` or NeoForge requires it:
+Both editions share the same version (`0.3.8`), feature set, config schema, commands, save schema (`5`), network protocol (`3`), and public API, differing only where Minecraft `1.21.1` or NeoForge requires it:
 
 | Area | Forge 1.20.1 | NeoForge 1.21.1 |
 |---|---|---|
-| **Java / Loader** | Java 17, Forge `47.4.10+` | Java 21, NeoForge `21.1.248+` |
+| **Java / Loader** | Java 17, Forge `47.4.10+` (`47.4.28+` for Dwarf's/Goblin's Tyranny) | Java 21, NeoForge `21.1.248+` |
 | **MCA Reborn** | `[7.6,8)` (`forge.net.mca` or `forge.net.conczin.mca`) | `[7.7,8)` (`net.conczin.mca`, up to `7.8.0-beta.1`) |
 | **Villager Workers** | **Supported** (audited `2.0.3` & `2.1.0`) | **Unavailable** (no NeoForge 1.21.1 upstream release; adapter reports unavailable, config keys remain) |
 | **Villager Recruits** | Supported (`1.15.2`) | Supported (`1.15.2`, since `0.3.1`) |
@@ -118,6 +135,9 @@ Both editions share the same version (`0.3.7`), feature set, config schema, comm
 | **Better Mob Combat** | Better Mob Combat (`1.3.0` + Mob Player Animator `1.3.3`) and Reimagined (`1.1.17`–`1.1.19`) | Better Mob Combat - Reimagined (`1.1.19`–`1.1.22`) |
 | **Realm RPG: Sea Dwellers** | `2.9.9` (`11` Mermorph entity types + `seashell_of_*` replacement continuity) | `1.0.2_25.09.2026` Remastered (`seadwellers:mermorph` variants `1..12` via `DATA_variant`, `DATA_barter`, `seashell_of_random`, `ocean_dragon` untouched) |
 | **Goety - The Dark Arts** | `2.5.61.1` (`2.5.x` reflective state handles) | `3.2.3` (`3.x` reflective state handles, zero static Goety links) |
+| **Ribbits & Guard Ribbits** | Ribbits `3.0.5`, Guard Ribbits `1.0.7` (`net.minecraft.world.item.DyeColor` / GeckoLib `4.8.4`) | Ribbits `4.1.6`, Guard Ribbits `2.0.0` (GeckoLib `4.9.6`) |
+| **Kobolds!** | `2.12.0` (7 distinct eligible entity types + `Kobold->Warrior` promotion event listener) | `4.0.3` (unified `kobolds:kobold` with reflective dynamic getters `isEnchanter`/`isEngineer`/`isWarrior` + `!isBaby()`) |
+| **Dwarf's & Goblin's Tyranny** | Dwarf's `1.0.9`, Goblin's `1.2.5b` (6 eligible dwarves, 6 eligible goblins) | Dwarf's `1.0.9`, Goblin's `1.2.5` (identical reflection bindings over entity data/effects) |
 | **Townstead scaling** | Life-stage scale + mirrored expressed genes | Life-stage scale + `Attributes.SCALE` base value copy |
 | **Datapack tag path** | `data/mcamobcompat/tags/entity_types/` (`pack_format` `15`) | `data/mcamobcompat/tags/entity_type/` (`pack_format` `48`) |
 | **Networking channel** | Forge `SimpleChannel` (`mcamobcompat:proxy_pair`, protocol `3`) | NeoForge `CustomPacketPayload` (`mcamobcompat:proxy_pair` + `mcamobcompat:proxy_policy`, registrar `"3"`) |
