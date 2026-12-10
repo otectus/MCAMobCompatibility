@@ -17,6 +17,8 @@ import os, sys, time, shutil, subprocess, glob, re
 from pathlib import Path
 
 rt = Path(sys.argv[1]).resolve(); scenario = sys.argv[2]
+PORT = os.environ.get('MCAMOB_PROBE_PORT', '25576')
+os.environ.setdefault('MCAMOB_PROBE_SERVER', '127.0.0.1:' + PORT)
 java = (rt / 'java.txt').read_text().strip()
 launcher = (rt / 'launcher').read_text().strip()
 server = rt / 'server'; out = rt / 'results' / scenario
@@ -27,9 +29,9 @@ def reset_server(mods):
         shutil.rmtree(server / d, ignore_errors=True)
     shutil.copytree(mods, server / 'mods')
     (server / 'eula.txt').write_text('eula=true\n')
-    (server / 'server.properties').write_text('online-mode=false\nserver-port=25576\nserver-ip=127.0.0.1\n'
+    (server / 'server.properties').write_text('online-mode=false\nserver-port=%s\nserver-ip=127.0.0.1\n'
         'level-type=minecraft\\:flat\ndifficulty=peaceful\nspawn-protection=0\nmax-players=4\n'
-        'generate-structures=false\nspawn-monsters=false\nview-distance=6\nsimulation-distance=5\n')
+        'generate-structures=false\nspawn-monsters=false\nview-distance=6\nsimulation-distance=5\n' % PORT)
 
 def start_server():
     args = (rt / 'run-args.txt').read_text().split()
@@ -54,11 +56,19 @@ def stop_server(p):
         p.kill()
     shutil.copy2(server / 'logs' / 'latest.log', out / 'server.log')
 
-def client(user, mods, extra=(), timeout=900):
+def client(user, mods, extra=(), timeout=900, client_mods=(), packs=(), options=''):
     game = rt / 'games' / user
     shutil.rmtree(game, ignore_errors=True); game.mkdir(parents=True)
     shutil.copytree(mods, game / 'mods')
+    for jar in client_mods:
+        shutil.copy2(jar, game / 'mods')
+    if packs:
+        (game / 'resourcepacks').mkdir()
+        for pack in packs:
+            shutil.copy2(pack, game / 'resourcepacks')
     env = dict(os.environ)
+    if options:
+        env['MCAMOB_PROBE_OPTIONS'] = options
     cmd = ['gamescope', '--backend', 'headless', '-W', '960', '-H', '640', '--', 'python3', launcher,
            str(rt / 'client'), str(game), user, *extra]
     log = open(out / ('%s-stdout.log' % user), 'w')
@@ -95,6 +105,49 @@ elif scenario == 'minimal':
 elif scenario == 'missing':
     reset_server(rt / 'mods-base'); s = start_server()
     wait_clients([client('ProbeMissing', rt / 'mods-missing', timeout=240)]); stop_server(s)
+elif scenario.startswith('regress-') and scenario.endswith('-solo'):
+    # The regression probe in single player: a world the dedicated server writes, opened by RegressOne alone.
+    mods = rt / ('mods-regress-' + scenario.split('-')[1])
+    reset_server(mods); (server / 'defaultconfigs' / 'mcamobcompat-server.toml').unlink(missing_ok=True)
+    s = start_server(); stop_server(s)
+    game = rt / 'games' / 'RegressOne'
+    shutil.rmtree(game, ignore_errors=True); (game / 'saves').mkdir(parents=True)
+    shutil.copytree(server / 'world', game / 'saves' / 'regress-solo')
+    shutil.copytree(mods, game / 'mods')
+    log = open(out / 'RegressOne-stdout.log', 'w')
+    p = subprocess.Popen(['gamescope', '--backend', 'headless', '-W', '960', '-H', '640', '--', 'python3', launcher,
+                          str(rt / 'client'), str(game), 'RegressOne', '--solo', 'regress-solo'], stdout=log, stderr=subprocess.STDOUT)
+    wait_clients([(game, p, time.time() + 900)])
+elif scenario.startswith('regress-'):
+    # regress-<set>[-fa]: the regression probe on mods-regress-<set>. RegressOne drives, RegressTwo observes and edits
+    # another recruit; then the same world is restarted and RegressPersist checks what it kept. -fa adds the client
+    # mods and resource packs listed in regress-fa/ (client-mods/*.jar, packs/*.zip, in that order of packs).
+    tag = scenario.split('-')[1]
+    mods = rt / ('mods-regress-' + tag)
+    extra_mods, packs, options = (), (), ''
+    if scenario.endswith('-fa'):
+        fa = rt / 'regress-fa'
+        extra_mods = sorted(glob.glob(str(fa / 'client-mods' / '*.jar')))
+        packs = [Path(p) for p in (fa / 'packs.txt').read_text().split('\n') if p.strip()]
+        options = 'resourcePacks:["vanilla","mod_resources",' + ','.join('"file/%s"' % p.name for p in packs) + ']\n'
+    reset_server(mods)
+    native = server / 'defaultconfigs' / 'mcamobcompat-server.toml'
+    native.unlink(missing_ok=True)
+    if '-native' in scenario:
+        # The control: the same mods and world with every character bridge off, so each mob is its native self.
+        native.parent.mkdir(exist_ok=True)
+        native.write_text('[guard_villagers]\n\ttreatGuardsAsMcaGuards = false\n[recruits]\n\tmcaCharacters = false\n'
+                          '[pillagers]\n\tenabled = false\n[illagers]\n\tenabled = false\n')
+    s = start_server()
+    cs = [client('RegressOne', mods, timeout=600, client_mods=extra_mods, packs=packs, options=options)]
+    time.sleep(20)
+    cs.append(client('RegressTwo', mods, timeout=600, client_mods=extra_mods, packs=packs, options=options))
+    wait_clients(cs); stop_server(s)
+    shutil.copy2(out / 'server.log', out / 'server-phase1.log')
+    (server / 'logs' / 'latest.log').unlink(missing_ok=True)  # or the restart would look 'Done' at once
+    s = start_server()
+    wait_clients([client('RegressPersist', mods, timeout=300, client_mods=extra_mods, packs=packs, options=options)])
+    stop_server(s)
 elif scenario == 'solo':
     # A disposable single-player world: the dedicated server writes it, the client opens a copy.
     reset_server(rt / 'mods-base'); s = start_server(); stop_server(s)

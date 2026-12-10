@@ -17,7 +17,8 @@ import java.util.Set;
  * {@code docs/NATIVE_CHARACTER_COMPATIBILITY.md}.
  *
  * <p>Forge 1.20.1: Guard Villagers, Villager Recruits, Villager Workers, Realm RPG: Sea Dwellers
- * (2.9.9), and [Let's Do] Vinery (1.4.41), all audited.
+ * (2.9.9), [Let's Do] Vinery (1.4.41), Ribbits (3.0.5), Guard Ribbits (1.0.7), Kobolds! (2.12.0),
+ * Dwarf's Tyranny (1.0.9), and Goblin's Tyranny (1.2.5b), all audited.
  */
 public final class PlatformArtifacts {
 
@@ -25,7 +26,8 @@ public final class PlatformArtifacts {
     public static final String LOADER = "Forge";
 
     private static final Set<String> VERIFIED = Set.of(
-            ModIds.GUARD_VILLAGERS, ModIds.RECRUITS, ModIds.WORKERS, ModIds.SEA_DWELLERS, ModIds.VINERY);
+            ModIds.GUARD_VILLAGERS, ModIds.RECRUITS, ModIds.WORKERS, ModIds.SEA_DWELLERS, ModIds.VINERY,
+            ModIds.RIBBITS, ModIds.GUARD_RIBBITS, ModIds.KOBOLDS, ModIds.DWARFS_TYRANNY, ModIds.GOBLINS_TYRANNY);
 
     /**
      * The audited builds of the mods an accessory integration reaches inside of, by mod id: Mob Player Animator,

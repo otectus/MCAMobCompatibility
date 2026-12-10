@@ -718,5 +718,605 @@
     "gender": "neutral",
     "profession": "mcamobcompat:sea_axolotl_farmer",
     "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_nitwit/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_nitwit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_nitwit/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_nitwit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_nitwit/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_nitwit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_nitwit/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_nitwit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_gardener/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_gardener",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_gardener/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_gardener",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_gardener/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_gardener",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_gardener/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_gardener",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_sorcerer/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_sorcerer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_sorcerer/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_sorcerer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_sorcerer/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_sorcerer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_sorcerer/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_sorcerer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_fisherman/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_fisherman",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_fisherman/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_fisherman",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_fisherman/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_fisherman",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_fisherman/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_fisherman",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_merchant/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_merchant",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_merchant/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_merchant",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_merchant/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_merchant",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/ribbit_merchant/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:ribbit_merchant",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/guard_ribbit/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:guard_ribbit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/guard_ribbit/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:guard_ribbit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/guard_ribbit/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:guard_ribbit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/guard_ribbit/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:guard_ribbit",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_base/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_base",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_base/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_base",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_base/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_base",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_base/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_base",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_warrior/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_warrior",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_warrior/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_warrior",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_warrior/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_warrior",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_warrior/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_warrior",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_enchanter/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_enchanter",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_enchanter/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_enchanter",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_enchanter/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_enchanter",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_enchanter/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_enchanter",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_engineer/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_engineer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_engineer/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_engineer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_engineer/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_engineer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_engineer/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_engineer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_pirate/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_pirate",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_pirate/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_pirate",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_pirate/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_pirate",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_pirate/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_pirate",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_captain/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_captain",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_captain/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_captain",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_captain/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_captain",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_captain/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_captain",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_rascal/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_rascal",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_rascal/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_rascal",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_rascal/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_rascal",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/kobold_rascal/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:kobold_rascal",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_villager/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_villager",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_villager/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_villager",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_villager/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_villager",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_villager/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_villager",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_blacksmith/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_blacksmith",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_blacksmith/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_blacksmith",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_blacksmith/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_blacksmith",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_blacksmith/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_blacksmith",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_innkeeper/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_innkeeper",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_innkeeper/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_innkeeper",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_innkeeper/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_innkeeper",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_innkeeper/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_innkeeper",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_jeweler/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_jeweler",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_jeweler/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_jeweler",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_jeweler/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_jeweler",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_jeweler/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_jeweler",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_guard/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_guard",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_guard/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_guard",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_guard/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_guard",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_guard/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_guard",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_king/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_king",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_king/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_king",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_king/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_king",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/dwarf_king/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:dwarf_king",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_bartender/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_bartender",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_bartender/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_bartender",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_bartender/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_bartender",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_bartender/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_bartender",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_merchant/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_merchant",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_merchant/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_merchant",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_merchant/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_merchant",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_merchant/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_merchant",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_wanderer/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_wanderer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_wanderer/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_wanderer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_wanderer/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_wanderer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_wanderer/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_wanderer",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_blacksmith/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_blacksmith",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_blacksmith/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_blacksmith",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_blacksmith/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_blacksmith",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_blacksmith/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_blacksmith",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_bard/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_bard",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_bard/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_bard",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_bard/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_bard",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_bard/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_bard",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_drunk/0.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_drunk",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_drunk/1.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_drunk",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_drunk/2.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_drunk",
+    "exclude": true
+  },
+  {
+    "id": "mcamobcompat:skins/clothing/goblin_drunk/3.png",
+    "gender": "neutral",
+    "profession": "mcamobcompat:goblin_drunk",
+    "exclude": true
   }
 ]

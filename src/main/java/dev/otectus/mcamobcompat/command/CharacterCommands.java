@@ -133,7 +133,7 @@ public final class CharacterCommands {
         ServerPlayer player = source.getPlayerOrException();
         Mob actor = actorOf(lookedAt(source));
         NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.claimant(actor);
-        if (actor == null || adapter == null || GuardIdentityStore.record(actor) == null) {
+        if (actor == null || adapter == null || !adapter.mcaSocialBehavior() || GuardIdentityStore.record(actor) == null) {
             player.displayClientMessage(Component.translatable("message.mcamobcompat.character.not_bridged"), false);
             return 0;
         }

@@ -148,5 +148,130 @@
     "count": 4,
     "profession": "mcamobcompat:sea_axolotl_farmer",
     "exclude": true
+  },
+  "mcamobcompat:skins/clothing/ribbit_nitwit/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:ribbit_nitwit",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/ribbit_gardener/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:ribbit_gardener",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/ribbit_sorcerer/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:ribbit_sorcerer",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/ribbit_fisherman/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:ribbit_fisherman",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/ribbit_merchant/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:ribbit_merchant",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/guard_ribbit/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:guard_ribbit",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/kobold_base/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:kobold_base",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/kobold_warrior/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:kobold_warrior",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/kobold_enchanter/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:kobold_enchanter",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/kobold_engineer/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:kobold_engineer",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/kobold_pirate/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:kobold_pirate",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/kobold_captain/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:kobold_captain",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/kobold_rascal/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:kobold_rascal",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/dwarf_villager/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:dwarf_villager",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/dwarf_blacksmith/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:dwarf_blacksmith",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/dwarf_innkeeper/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:dwarf_innkeeper",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/dwarf_jeweler/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:dwarf_jeweler",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/dwarf_guard/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:dwarf_guard",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/dwarf_king/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:dwarf_king",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/goblin_bartender/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:goblin_bartender",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/goblin_merchant/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:goblin_merchant",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/goblin_wanderer/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:goblin_wanderer",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/goblin_blacksmith/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:goblin_blacksmith",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/goblin_bard/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:goblin_bard",
+    "exclude": true
+  },
+  "mcamobcompat:skins/clothing/goblin_drunk/%d.png": {
+    "count": 4,
+    "profession": "mcamobcompat:goblin_drunk",
+    "exclude": true
   }
 }

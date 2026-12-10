@@ -196,7 +196,7 @@ public final class CharacterSoundHandler {
                     continue;
                 }
             } else {
-                if (candidatePair != null) {
+                if (candidatePair != null && candidatePair.mcaAppearance()) {
                     continue;
                 }
                 if (sound.family() == CharacterVoices.SoundFamily.VILLAGER && !(candidate instanceof Villager)) {

@@ -137,6 +137,21 @@ public final class CharacterTransitions {
         });
     }
 
+    /**
+     * A native work block's own conversion, with no player: the person enlists as an unowned actor of
+     * {@code type}, exactly one, for a player to hire later through the native mod. The caller has already put
+     * the work block's profession back, so the civilian profession recorded is the person's own.
+     */
+    public static Outcome enlistAtWorkstation(ServerLevel level, Villager person, EntityType<?> type) {
+        ResourceLocation role = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        NativeCharacterAdapter adapter = adapterForRole(role);
+        if (adapter == null) {
+            return Outcome.refused("message.mcamobcompat.enlist.unknown_role");
+        }
+        return enlist(new EnlistContext(level, person, null, ItemStack.EMPTY, role, null), adapter, actor -> {
+        });
+    }
+
     /** The role action: give an MCA adult a native role, with the native mod's own costs. */
     public static Outcome enlistByCommand(ServerPlayer player, Villager person, ResourceLocation role) {
         if (!ConfigAccess.bool(McaMobCompatConfig.SERVER.playerEnlistment, true) && !player.hasPermissions(2)) {
@@ -224,10 +239,11 @@ public final class CharacterTransitions {
         UUID tx;
         try {
             entry = data.createEnlisted(actor.getUUID(), person.getUUID(),
-                    person.hasCustomName() ? person.getCustomName().getString() : "", genderOf(person),
+                    GuardProxy.personName(person), genderOf(person),
                     McaBinding.personality(person).orElse(""), now, adapter.id().toString(),
                     EntityType.getKey(actor.getType()).toString(), civilianProfession, civilianFlags);
-            tx = data.beginTransition(entry, TransitionKind.ENLIST, person.getUUID(), context.player().getUUID(), now,
+            tx = data.beginTransition(entry, TransitionKind.ENLIST, person.getUUID(),
+                    context.player() == null ? null : context.player().getUUID(), now,
                     context.receipt());
             data.advanceTransition(entry, tx, TransitionStage.ACTOR_READY, actor.getUUID(), now, "", null);
         } catch (RuntimeException failure) {
@@ -255,8 +271,8 @@ public final class CharacterTransitions {
             reprofession(person, actor, civilianProfession);
             clearEnlistedBrainState(person);
             McaBinding.setMoveState(person, "MOVE");
-            if (person.hasCustomName()) {
-                actor.setCustomName(person.getCustomName());
+            if (!GuardProxy.personName(person).isEmpty()) {
+                actor.setCustomName(Component.literal(GuardProxy.personName(person)));
             }
             data.advanceTransition(entry, tx, TransitionStage.ASSOCIATION_COMMITTED, null, now, "", null);
         } catch (RuntimeException failure) {
@@ -275,7 +291,8 @@ public final class CharacterTransitions {
         data.advanceTransition(entry, tx, TransitionStage.CLEANED, null, now, "", CharacterState.ACTIVE);
         GuardProxySync.invalidatePairing(actor.getUUID());
         ProxyPairs.broadcast(actor, person);
-        McaMobCompat.LOGGER.info("{} enlisted MCA villager {} ({}) as {} {}", context.player().getName().getString(),
+        McaMobCompat.LOGGER.info("{} enlisted MCA villager {} ({}) as {} {}",
+                context.player() == null ? "A native work block" : context.player().getName().getString(),
                 person.getName().getString(), person.getUUID(), EntityType.getKey(actor.getType()), actor.getUUID());
         return new Outcome(true, "message.mcamobcompat.enlist.done", actor);
     }

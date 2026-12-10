@@ -91,7 +91,7 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 ## Current focus
 
-**0.3.7** — Client render-view churn & spawn/unload lifecycle memory fixes, Iron's Arms 'n Artifice firearm poses (including Fresh Animations Player Extensions/Compats render-pass compatibility), MCA Apothecarist & wizard merchant voice routing, caravan leash continuity (`CaravanLeashes`), Villager Workers role order screens, and 0.3.5–0.3.6 integrations across Forge 1.20.1 (`main`) and NeoForge 1.21.1 (`../1.21.1 Ports/MCAMobCompatibility_1.21.1`, `neoforge/1.21.1`), kept in step by `scripts/parity.py`.
+**0.3.8** — Dedicated optional integrations for **Ribbits** (`3.0.5`), **Guard Ribbits** (`1.0.7`), **Kobolds!** (`2.12.0`), **Dwarf's Tyranny** (`1.0.9`), and **Goblin's Tyranny** (`1.2.5b`) on Forge 1.20.1 (`main`) beside NeoForge 1.21.1 (`../1.21.1 Ports/MCAMobCompatibility_1.21.1`, `neoforge/1.21.1`), kept in step by `scripts/parity.py`. Defaults to MCA social behavior ON (`mcaCharacters = true`) with native models/sounds preserved (`use*McaAppearance = false`), supports all 4 behavior×appearance combinations (including visual-only mode), adds themed 3D species rendering (`SpeciesRenderState`, `SpeciesRenderLayer`) with 26 64×64 entity textures and 25 new clothing pools (`100` variants), and enforces strict entity/variant exclusions and Guard Ribbit adapter priority.
 Player and operator documentation lives in `docs/README.md`, `docs/COMPATIBILITY.md`, and `docs/PACK_AUTHORS.md`.
 
 ## Roadmap
@@ -110,6 +110,7 @@ Player and operator documentation lives in `docs/README.md`, `docs/COMPATIBILITY
       patrol members as visitors and their despawns as departures, shops, `CharacterInteractEvent` and
       `CharacterIdentityCreatedEvent`; Workers 2.1.0; Recruits available on NeoForge 1.21.1
 - [x] 0.3.2–0.3.7: Complete Illager support & 11 archetypes, MCA Trade button (`mca.trader_constraint`), `mca.proxy_hurt` stray-hit shield, Sea Dwellers & Vinery integrations, In Control! spawn safety, Iron's Spells & Artifice (with CEM pack-safe gun poses & Apothecarist voices), `EntityRenderHook` (`minecraft.entity_render`), Goety outlaws, caravan leash continuity, Workers role order screens & render-view/lifecycle memory hardening
+- [x] 0.3.8: Ribbits, Guard Ribbits, Kobolds!, Dwarf's Tyranny, and Goblin's Tyranny integrations, independent behavior×appearance toggles (including visual-only mode), and themed 3D MCA appearances (`SpeciesRenderState`, `SpeciesRenderLayer`, 26 entity textures, 25 clothing pools)
 - [ ] Next: MCA farmer/livestock chores on modded animals
 - [ ] SWEM steering, only if SWEM adopts upstream steering support
 
@@ -171,7 +172,7 @@ Player and operator documentation lives in `docs/README.md`, `docs/COMPATIBILITY
   It happened again on 2026-11-27 (`killingTheProxyReleasesTheLink`, whose proxy never ticked in 300
   ticks, twice); that world is kept as `run-gametest/world.persisted-20261127`.
 - `aBurningFuseSendsEvenAGuardRunning` stays intermittent (cause not found; no proxy involved).
-- `aRecruitProfessionNeverConvertsAnMcaVillager` and `tippedArrowsKeepNativePotionEffects` checked at a
+- `aRecruitProfessionEnlistsTheSameMcaVillagerOnce` (formerly `aRecruitProfessionNeverConvertsAnMcaVillager`) and `tippedArrowsKeepNativePotionEffects` checked at a
   fixed tick and failed in some runs because their own entity never ticked: its chunk was not entity-ticking
   yet. The test world keeps every chunk a test has forced, and they all load again while the first batches
   run. Since the 0.3.1 parity work they, and `killingTheProxyReleasesTheLink`, wait for their entity to

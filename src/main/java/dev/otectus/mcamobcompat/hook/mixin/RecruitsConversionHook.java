@@ -41,7 +41,7 @@ public abstract class RecruitsConversionHook {
 
     @Inject(method = "createRecruit", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private static void mcamobcompat$createRecruit(Villager villager, EntityType<?> type, CallbackInfo callback) {
-        if (RecruitsConversions.refuseAutomatic(villager, RecruitsConversions.Path.PROFESSION)) {
+        if (RecruitsConversions.atWorkstation(villager, type)) {
             callback.cancel();
         }
     }

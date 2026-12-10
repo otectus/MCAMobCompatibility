@@ -114,6 +114,9 @@ final class NativePoseAdapter {
             ItemStack worn = actor.getItemBySlot(slot);
             if (worn.isEmpty() && (slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND)) {
                 worn = GoetyActorState.cosmeticViewItem(actor, slot);
+                if (worn.isEmpty()) {
+                    worn = SpeciesRenderState.cosmeticViewItem(actor, slot);
+                }
             }
             if (view.getItemBySlot(slot) != worn) {
                 view.setItemSlot(slot, worn);
@@ -253,6 +256,10 @@ final class NativePoseAdapter {
         if (actor.hasCustomName()) {
             return actor.getCustomName();
         }
+        ProxyPairs.Pair pair = actor instanceof Mob mob ? ProxyPairs.clientPairOfActor(mob) : null;
+        if (pair != null && !pair.enabled()) {
+            return actor.getDisplayName();
+        }
         Villager identity = facing instanceof Villager villager && villager != actor && villager.getCustomName() != null
                 ? villager : ProxyPairs.clientIdentityOf(actor);
         Component name = identity == null ? null : identity.getCustomName();
@@ -325,8 +332,11 @@ final class NativePoseAdapter {
     static HumanoidModel.ArmPose armPose(LivingEntity actor, InteractionHand hand) {
         ItemStack stack = actor.getItemInHand(hand);
         if (stack.isEmpty()) {
-            ItemStack cosmetic = GoetyActorState.cosmeticViewItem(actor,
-                    hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+            EquipmentSlot slot = hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
+            ItemStack cosmetic = GoetyActorState.cosmeticViewItem(actor, slot);
+            if (cosmetic.isEmpty()) {
+                cosmetic = SpeciesRenderState.cosmeticViewItem(actor, slot);
+            }
             return cosmetic.isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
         }
         HumanoidModel.ArmPose custom = customArmPose(actor, hand);
@@ -361,7 +371,10 @@ final class NativePoseAdapter {
                 }
             }
         }
-        if (stack.getItem() instanceof CrossbowItem && CrossbowItem.isCharged(stack)) {
+        if (stack.getItem() instanceof CrossbowItem && (CrossbowItem.isCharged(stack)
+                || (actor instanceof Mob mob && mob.isAggressive()))) {
+            // Levelled when loaded (Recruits' renderer) or while fighting (Guard Villagers' renderer holds an
+            // aggressive guard's crossbow up whether or not it is loaded).
             return HumanoidModel.ArmPose.CROSSBOW_HOLD;
         }
         if (stack.getItem() instanceof BowItem && actor instanceof Mob mob && mob.isAggressive()) {

@@ -103,6 +103,7 @@ public final class RuntimeProbe {
         var server = e.getServer();
         if (server.getTickCount() % 20 != 0) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (RegressProbe.isRegress(p.getName().getString())) continue;
             if (!prepared.add(p.getUUID())) continue;
             var level = p.serverLevel(); int x = nextSlot++ * 8;
             for (int dx=-5;dx<13;dx++) for(int dz=-5;dz<8;dz++) {

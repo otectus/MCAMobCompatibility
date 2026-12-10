@@ -402,7 +402,7 @@ public final class GuardProxy {
             // not a resident is temporary to MCA, whose residency would otherwise give it a village.
             isolate(proxy, adapter);
             markHostile(proxy, adapter != null && adapter.hostileRole());
-            if (adapter != null && !adapter.residency(guard).seeksHome()) {
+            if (adapter != null && (!adapter.mcaSocialBehavior() || !adapter.residency(guard).seeksHome())) {
                 McaBinding.markVisitor(proxy, true);
             }
 
@@ -458,10 +458,11 @@ public final class GuardProxy {
         // A resident's home village, the way MCA gives any villager one, so a deed against this guard has
         // a community to be charged to. Retried from the slow tick while the guard is outside every
         // village; nothing is invented when none is near. A raider or a visitor is given none.
-        if (adapter == null || adapter.residency(guard).seeksHome()) {
+        boolean socialActive = adapter == null || adapter.mcaSocialBehavior();
+        if (socialActive && (adapter == null || adapter.residency(guard).seeksHome())) {
             McaBinding.seekHome(proxy);
         }
-        if (adapter == null || adapter.namesActor()) {
+        if (socialActive && (adapter == null || adapter.namesActor())) {
             copyNameToGuard(guard, proxy);
         }
         ProxyPairs.broadcast(guard, proxy);
@@ -601,6 +602,17 @@ public final class GuardProxy {
     }
 
     /**
+     * A person's name as MCA keeps it, or "" when they have none. MCA keeps a villager's name in its own synced
+     * value and answers it from {@code getCustomName}; a name MCA rolled never sets vanilla's custom-name flag,
+     * so {@code hasCustomName} is false for it and must never gate reading a person's name.
+     */
+    public static String personName(Villager person) {
+        Component name = person == null ? null : person.getCustomName();
+        String text = name == null ? "" : name.getString();
+        return text.isBlank() ? "" : text;
+    }
+
+    /**
      * Puts the proxy's name on the actor, which is the name a player actually reads.
      *
      * <p>Its nameplate's visibility follows the actor's adapter's own option ({@code guardShowNameTag},
@@ -608,10 +620,11 @@ public final class GuardProxy {
      * already showing is a player-visible fact we do not quietly take away.
      */
     static void copyNameToGuard(Mob guard, Villager proxy) {
-        if (!proxy.hasCustomName()) {
+        String name = personName(proxy);
+        if (name.isEmpty()) {
             return;
         }
-        guard.setCustomName(proxy.getCustomName());
+        guard.setCustomName(Component.literal(name));
         NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(guard);
         if (!guard.isCustomNameVisible() && adapter != null && adapter.showsNameTag()) {
             guard.setCustomNameVisible(true);

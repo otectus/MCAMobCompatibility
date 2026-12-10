@@ -5,7 +5,7 @@
 On the surface, it solves two big problems in modded MCA worlds:
 
 1. **Protecting your MCA villagers and animals:** It stops Guard Villagers and Villager Recruits from discarding MCA villagers (along with their families, genetics, and inventories), stops MCA hunters from killing owned/named/leashed pets and mounts, refuses to strand villagers on player-only mounts, and helps villagers react to swelling creepers.
-2. **Giving native NPCs a real MCA life:** Guard Villagers guards, Villager Recruits soldiers and nobles, Villager Workers (Forge 1.20.1), Realm RPG: Sea Dwellers Mermorphs, [Let's Do] Vinery Wandering Winemakers, Iron's Spells 'n Spellbooks wizards, Goety outlaws, Wandering Traders, Witches, Pillagers, and vanilla or modded Illagers receive a persistent, hidden MCA person behind their native body. They keep their native combat AI, jobs, hitboxes, stats, and screens while gaining MCA appearance, voices, traits, dialogue, hearts, quests, and reputation integration.
+2. **Giving native NPCs a real MCA life:** Guard Villagers guards, Villager Recruits soldiers and nobles, Villager Workers (Forge 1.20.1), Realm RPG: Sea Dwellers Mermorphs, [Let's Do] Vinery Wandering Winemakers, Iron's Spells 'n Spellbooks wizards, Goety outlaws, Swamp Ribbits, Guard Ribbits, adult Kobolds, living colony Dwarves, peaceful tavern/trader Goblins, Wandering Traders, Witches, and vanilla or modded Illagers receive a persistent, hidden MCA person behind their native body. They keep their native combat AI, jobs, hitboxes, stats, and screens while gaining MCA social behavior, hearts, quests, and reputation integration (with original models and sounds preserved by default for Sea Dwellers and `0.3.8` species, plus opt-in themed MCA appearances).
 
 ---
 
@@ -41,6 +41,11 @@ Install **MCA: Mob Compatibility** on **both the server and every connecting cli
 | **Better Mob Combat / Reimagined** | Better Mob Combat `1.3.0` + Mob Player Animator `1.3.3`, or Reimagined `1.1.17`–`1.1.19` | Better Mob Combat - Reimagined `1.1.19`–`1.1.22` | Both / Client | Optional |
 | **Special Mobs (`specialmobs`)** | Any version | Any version | Both | Optional |
 | **Realm RPG: Sea Dwellers (`seadwellers`)** | Tested `2.9.9` | Tested `1.0.2_25.09.2026` Remastered | Both | Optional |
+| **Ribbits (`ribbits`)** | Tested `3.0.5` *(YUNG's API + GeckoLib)* | Tested `4.1.6` *(YUNG's API + GeckoLib)* | Both | Optional |
+| **Guard Ribbits (`guardribbits`)** | Tested `1.0.7` *(needs Ribbits)* | Tested `2.0.0` *(needs Ribbits)* | Both | Optional |
+| **Kobolds! (`kobolds`)** | Tested `2.12.0` | Tested `4.0.3` | Both | Optional |
+| **Dwarf's Tyranny (`dwarfs_tyranny`)** | Tested `1.0.9` *(Forge `>=47.4.28`)* | Tested `1.0.9` *(NeoForge `>=21.1.232`)* | Both | Optional |
+| **Goblin's Tyranny (`goblins_tyranny`)** | Tested `1.2.5b` *(needs GeckoLib, Forge `>=47.4.28`)* | Tested `1.2.5` *(needs GeckoLib `[4.9.3,5)`, NeoForge `>=21.1.232`)* | Both | Optional |
 | **[Let's Do] Vinery (`vinery`)** | Tested `1.4.41` | Tested `1.5.6` | Both | Optional |
 | **Iron's Spells 'n Spellbooks (`irons_spellbooks`)** | Any version (via GeckoLib) | Any version (via GeckoLib) | Both | Optional |
 | **Iron's Arms 'n Artifice (`irons_artifice`)** | Any version | Any version | Both | Optional |
@@ -60,9 +65,9 @@ MCA: Mob Compatibility adds **no custom keybinds**. Everything uses standard Min
 
 | Action | Gesture / Command | Result |
 |---|---|---|
-| **Talk / MCA Menu** | Plain **right-click** on a bridged guard, recruit, worker, or Wandering Trader | Opens MCA's interaction screen (chat, gifts, hearts, family, quests, orders) |
-| **Native Controls** | **Crouch + right-click** (or `/mcamobcompat character controls`) | Opens Guard Villagers' inventory, Recruits' hire/command screen, or Workers' management screen |
-| **Shop / Trade** | **Trade** on MCA's screen, **crouch + right-click** as customer, or `/mcamobcompat character trade` | Opens a Wandering Trader's trades, a Workers merchant's stall, or a Recruits noble's hire screen |
+| **Talk / MCA Menu** | Plain **right-click** on a bridged guard, recruit, worker, Wandering Trader, or eligible species NPC | Opens MCA's interaction screen (chat, gifts, hearts, family, quests, orders). *(Unfound Kobold Rascals & Dwarf Gem Requests pass directly to the upstream mod.)* |
+| **Native Controls** | **Crouch + right-click** (or `/mcamobcompat character controls`) | Opens Guard Villagers' inventory, Recruits' hire/command screen, Workers' management screen, Ribbits Amethyst Shard home-binding (while holding an Amethyst Shard), or native shop/quest/barter screens for 0.3.8 species NPCs |
+| **Shop / Trade / Quests** | **Trade** *(or **Quests** on Dwarf King)* on MCA's screen, **crouch + right-click**, or `/mcamobcompat character trade` | Opens a Wandering Trader's offers, a Workers merchant's stall, a Recruits noble's hire screen, Merchant/Fisherman Ribbit trades, Kobold/Goblin Wanderer barters (with required currency/Coin held), Dwarf Blacksmith/Innkeeper/Jeweler shops, Dwarf King Quest GUI, or Goblin Bartender/Merchant/Blacksmith menus |
 | **Enlist Villager as Guard** | **Crouch + right-click** an adult MCA villager holding a sword or crossbow | Enlists that exact MCA villager into a Guard Villagers guard without losing their identity |
 | **Enlist by Command** | Look at an adult MCA villager and run `/mcamobcompat character enlist <role>` | Enlists them as a guard, recruit, or worker using that mod's normal hiring rules and costs |
 | **Return to Civilian Life** | Look at an enlisted NPC and run `/mcamobcompat character release` | Returns that exact MCA person to civilian life with their inventory, job, and prior order |
@@ -75,7 +80,7 @@ MCA: Mob Compatibility adds **no custom keybinds**. Everything uses standard Min
 ## Your first 10 minutes
 
 1. **Install and launch:** Put MCA Reborn and MCA: Mob Compatibility (plus any optional mods you want) into both your client and server `mods/` folders.
-2. **Visit a village:** Any Guard Villagers guards, Villager Recruits, or Villager Workers already in the world immediately appear as their MCA persons (face, hair, genetics, role outfits) and use MCA villager voices. Plain-click to socialize; crouch-click for their native gear and commands.
+2. **Visit a village or settlement:** Any Guard Villagers guards, Villager Recruits, Villager Workers, Swamp Ribbits, Guard Ribbits, adult Kobolds, living colony Dwarves, or peaceful tavern/trader Goblins already in the world immediately join MCA's social systems (preserving their original appearance, sounds, and animations by default for `0.3.8` species and Sea Dwellers, or MCA appearance for villagers/guards/recruits/workers). Plain-click to socialize; use MCA's **Trade**/**Quests** button or crouch-click for their native gear, shops, quests, and commands.
 3. **Safely enlist a villager:** Hold a sword or crossbow, crouch, and right-click an unemployed adult MCA villager. Instead of deleting your villager, they enlist as a real Guard Villagers guard with their family, memories, and hearts intact behind the scenes.
 4. **Command from either screen:** Press **Follow**, **Stay**, or **Move** in MCA's interaction screen—the guard, recruit, or worker executes it through its own mod, and orders made in the native mod's screen sync back to MCA.
 5. **Invite a Wandering Trader to stay:** Plain-click a Wandering Trader to chat and build positive hearts, then click **"Ask to stay"** in their MCA dialogue (or run `/mcamobcompat character settle`) when your village has open beds/room.

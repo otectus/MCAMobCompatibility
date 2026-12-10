@@ -31,6 +31,11 @@ class ArtificeGunPoseTest {
         assertTrue(ArtificeGunPose.shouldRaiseForMobState(false, false, true, false, false));
         assertTrue(ArtificeGunPose.shouldRaiseForMobState(false, false, false, true, false));
         assertTrue(ArtificeGunPose.shouldRaiseForMobState(false, false, false, false, true));
+        // A recruit or guard holding an Artifice gun cannot fire it: aggression alone leaves it lowered.
+        assertFalse(ArtificeGunPose.shouldRaiseForMobState(false, true, false, false, false, false));
+        assertTrue(ArtificeGunPose.shouldRaiseForMobState(true, true, false, false, false, false));
+        assertTrue(ArtificeGunPose.shouldRaiseForMobState(false, true, true, false, false, false));
+        assertTrue(ArtificeGunPose.shouldRaiseForMobState(false, false, false, true, false, false));
     }
 
     @Test

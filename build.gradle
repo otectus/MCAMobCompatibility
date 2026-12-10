@@ -162,6 +162,11 @@ def gameTestNamespaces() {
     if (project.hasProperty('withVinery')) namespaces << 'mcamobcompat_vinery'
     if (project.hasProperty('withIrons')) namespaces << 'mcamobcompat_irons'
     if (project.hasProperty('withGoety')) namespaces << 'mcamobcompat_goety'
+    if (project.hasProperty('withRibbits') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_ribbits'
+    if (project.hasProperty('withGuardRibbits') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_guardribbits'
+    if (project.hasProperty('withKobolds') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_kobolds'
+    if (project.hasProperty('withDwarfs') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_dwarfs'
+    if (project.hasProperty('withGoblins') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_goblins'
     // MCA: Crime's law on a recruit's person: needs both mods.
     if (project.hasProperty('withCrime') && (project.hasProperty('withRecruits') || project.hasProperty('withWorkers'))) {
         namespaces << 'mcamobcompat_crime_recruits'
@@ -373,7 +378,7 @@ dependencies {
 
     // Optional mods and their libraries, for dev runs and GameTests only, one flag per mod. Pinned
     // in gradle.properties; runtime-only so that nothing can ever compile against them.
-    if (project.hasProperty('withSwem') || project.hasProperty('withIcy') || project.hasProperty('withCrime') || project.hasProperty('withSeaDwellers') || project.hasProperty('withIrons')) {
+    if (project.hasProperty('withSwem') || project.hasProperty('withIcy') || project.hasProperty('withCrime') || project.hasProperty('withSeaDwellers') || project.hasProperty('withIrons') || project.hasProperty('withRibbits') || project.hasProperty('withGuardRibbits') || project.hasProperty('withGoblins') || project.hasProperty('withAll038')) {
         devModSource "maven.modrinth:geckolib:${dev_geckolib_version}"
     }
     if (project.hasProperty('withSwem') || project.hasProperty('withIrons')) {
@@ -420,6 +425,22 @@ dependencies {
     if (project.hasProperty('withGoety') || project.hasProperty('goetyRestartPhase')
             || project.hasProperty('withGoetyProbe')) {
         devModSource "maven.modrinth:goety:${dev_goety_version}"
+    }
+    if (project.hasProperty('withRibbits') || project.hasProperty('withGuardRibbits') || project.hasProperty('withAll038')) {
+        devModSource "maven.modrinth:yungs-api:${dev_yungsapi_version}"
+        devModSource "maven.modrinth:ribbits:${dev_ribbits_version}"
+    }
+    if (project.hasProperty('withGuardRibbits') || project.hasProperty('withAll038')) {
+        devModSource "curse.maven:guard-ribbits-1148985:${dev_guardribbits_cf_file}"
+    }
+    if (project.hasProperty('withKobolds') || project.hasProperty('withAll038')) {
+        devModSource "maven.modrinth:kobolds:${dev_kobolds_version}"
+    }
+    if (project.hasProperty('withDwarfs') || project.hasProperty('withAll038')) {
+        devModSource "curse.maven:dwarfs-tyranny-1733245:${dev_dwarfs_cf_file}"
+    }
+    if (project.hasProperty('withGoblins') || project.hasProperty('withAll038')) {
+        devModSource "curse.maven:goblins-tyranny-1020500:${dev_goblins_cf_file}"
     }
     // MCA: Crime is not on Modrinth in the version the effect mirror targets, so -PwithCrime takes a
     // built jar: -PcrimeJar=<path to mcacrime-<version>.jar> (its Forge 1.20.1 release jar). It runs the
@@ -558,6 +579,9 @@ tasks.register('checkJarContents') {
                          'io/redspace/ironslib/', 'mcjty/incontrol/',
                          'software/bernie/geckolib/',
                          'com/Polarice3/Goety/', 'com/Vivideru/Goety/',
+                         'com/yungnickyoung/minecraft/ribbits/', 'com/yungnickyoung/minecraft/yungsapi/',
+                         'sunbatheproductions28/guardribbits/', 'net/salju/kobolds/',
+                         'net/nyra/dwarfstyranny/', 'goblinstyranny/',
                          'forge/net/mca/', 'net/mca/', 'forge/net/conczin/mca/',
                          'net/conczin/mca/', 'dev/architectury/',
                          // The GameTest mod is its own source set and must never reach this jar.
@@ -579,6 +603,9 @@ tasks.register('checkJarContents') {
                               'io/redspace/ironslib', 'mcjty/incontrol',
                               'software/bernie/geckolib',
                               'com/Polarice3/Goety', 'com/Vivideru/Goety',
+                              'com/yungnickyoung/minecraft/ribbits', 'com/yungnickyoung/minecraft/yungsapi',
+                              'sunbatheproductions28/guardribbits', 'net/salju/kobolds',
+                              'net/nyra/dwarfstyranny', 'goblinstyranny/',
                               // Optional mods' dotted names that no class may hold at all.
                               'tallestegg.guardvillagers', 'com.alaharranhonor.swem',
                               'mokiyoki.enhancedanimals', 'com.dragn0007', 'icy.betterhorses',
@@ -591,7 +618,10 @@ tasks.register('checkJarContents') {
                               'io.redspace.ironsspellbooks', 'io.redspace.irons_artifice',
                               'io.redspace.ironslib', 'mcjty.incontrol',
                               'software.bernie.geckolib', 'dev.architectury',
-                              'com.Polarice3.Goety', 'com.Vivideru.Goety']
+                              'com.Polarice3.Goety', 'com.Vivideru.Goety',
+                              'com.yungnickyoung.minecraft.ribbits', 'com.yungnickyoung.minecraft.yungsapi',
+                              'sunbatheproductions28.guardribbits', 'net.salju.kobolds',
+                              'net.nyra.dwarfstyranny', 'goblinstyranny.']
         // Dotted form is a Class.forName or Mixin target name. Each root may appear only in the exact
         // class files listed -- the reflective bindings and the optional hooks -- and no prefix matches.
         def dottedAllowlist = [

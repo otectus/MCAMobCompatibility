@@ -154,14 +154,20 @@ By default, Alex's Mobs predators only hunt vanilla `minecraft:villager` and `mi
 
 ## Resource pack customization (clothing & dialogue)
 
-### Custom clothing textures
+### Custom clothing & species entity textures
 
-Each character pool ships 4 PNG variants (`0.png` through `3.png`) under `assets/mcamobcompat/skins/clothing/<pool>/` (**30 pools** total):
+Each character pool ships 4 PNG variants (`0.png` through `3.png`) under `assets/mcamobcompat/skins/clothing/<pool>/` (**55 pools**, **220 variants** total):
 
 - **Vanilla, Witch & Trader pools:** `pillager`, `witch`, `wandering_trader`, `wandering_winemaker`
 - **Serving role overlays:** `recruit`, `noble`, `worker`, `cook`
 - **Illager archetype pools:** `illager_brute`, `illager_heavy`, `illager_conjurer`, `illager_illusionist`, `illager_necromancer`, `illager_alchemist`, `illager_pyromancer`, `illager_cryomancer`, `illager_scholar`, `illager_engineer`
 - **Sea Dwellers aquatic role pools (12 pools, 48 variants):** `sea_architect`, `sea_axolotl_farmer`, `sea_blacksmith`, `sea_cavern`, `sea_collector`, `sea_coral_orange`, `sea_coral_yellow`, `sea_farmer`, `sea_hunter`, `sea_polar`, `sea_river`, `sea_worker`
+- **Ribbits & Guard Ribbits (6 pools, 24 variants):** `ribbit_nitwit`, `ribbit_gardener`, `ribbit_sorcerer`, `ribbit_fisherman`, `ribbit_merchant`, `guard_ribbit`
+- **Kobolds! (7 pools, 28 variants):** `kobold_base`, `kobold_warrior`, `kobold_enchanter`, `kobold_engineer`, `kobold_pirate`, `kobold_captain`, `kobold_rascal`
+- **Dwarf's Tyranny (6 pools, 24 variants):** `dwarf_villager`, `dwarf_blacksmith`, `dwarf_innkeeper`, `dwarf_jeweler`, `dwarf_guard`, `dwarf_king`
+- **Goblin's Tyranny (6 pools, 24 variants):** `goblin_bartender`, `goblin_merchant`, `goblin_wanderer`, `goblin_blacksmith`, `goblin_bard`, `goblin_drunk`
+
+Themed species appearances (`0.3.8`) also load **26** 64×64 RGBA skin overlays, feature atlases, 4-color Dwarf beard sheets, headwear sheets, and emissive eye/lantern textures under `assets/mcamobcompat/textures/entity/{ribbits,guardribbits,kobolds,dwarfs,goblins}/` (plus `assets/mcamobcompat/textures/entity/sea_dwellers/` for Sea Dwellers). Every texture can be replaced via standard resource packs; mid-torso pixels on species skin overlays remain transparent so MCA clothing renders cleanly over them.
 
 You can replace any texture in a standard resource pack. **Do not** edit `data/mcamobcompat/skins/clothing/neutral.json` or `roles.json`—both are intentionally registered with `"exclude": true` across MCA 7.6 and 7.7 formats so regular villagers never spawn wearing raider or worker outfits. *(MCA logs one harmless format warning at startup for the file targeting the other MCA line.)*
 

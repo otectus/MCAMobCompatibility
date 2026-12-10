@@ -100,11 +100,12 @@ public final class CharacterRenderViews {
         String outfit;
         /** The synced value ids the outfit changed, which the identity need not hold. */
         final Set<Integer> outfitIds = new HashSet<>();
-        /** The actor type the role below was read for, its role and outfit, and Sea Dwellers variant, cached per view. */
+        /** The actor type the role below was read for, its role and outfit, and Sea Dwellers / species variants, cached per view. */
         EntityType<?> roleType;
         CharacterRole role;
         String roleOutfit;
         int seaVariant = Integer.MIN_VALUE;
+        Object speciesVariantKey;
         /** Whether Townstead client stores hold entries keyed to this view's runtime id. */
         boolean townsteadMirrored;
         /** Whether Townstead data was found on the identity during sync. */
@@ -249,16 +250,23 @@ public final class CharacterRenderViews {
         }
         EntityType<?> type = actor.getType();
         var key = EntityType.getKey(type);
-        boolean seaEntity = key != null
+        boolean speciesEntity = SpeciesRenderState.isSpeciesActor(actor);
+        Object speciesVariant = speciesEntity ? SpeciesRenderState.variantKey(actor) : null;
+        boolean seaEntity = !speciesEntity && key != null
                 && dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellerRole.isEligibleEntity(
                         key.getNamespace(), key.getPath());
         int seaVariant = seaEntity
                 ? dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersReflection.variant(actor).orElse(0)
                 : Integer.MIN_VALUE;
-        if (view.roleType != type || view.seaVariant != seaVariant) {
+        if (view.roleType != type || view.seaVariant != seaVariant
+                || !Objects.equals(view.speciesVariantKey, speciesVariant)) {
             view.roleType = type;
             view.seaVariant = seaVariant;
-            if (seaEntity) {
+            view.speciesVariantKey = speciesVariant;
+            if (speciesEntity) {
+                view.role = null;
+                view.roleOutfit = SpeciesRenderState.resolveOutfit(actor, pair.character());
+            } else if (seaEntity) {
                 view.role = null;
                 var seaRole = dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellerRole.of(
                         key.getNamespace(), key.getPath(), seaVariant);

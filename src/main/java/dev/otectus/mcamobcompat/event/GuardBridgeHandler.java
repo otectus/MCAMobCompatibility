@@ -210,7 +210,7 @@ public final class GuardBridgeHandler {
             }
             // The pre-proxy behaviour: offer a character's plain click to the addon suite, nothing more.
             if (event instanceof PlayerInteractEvent.EntityInteract && !crouch && adapter != null
-                    && CharacterBridge.isBridgedActor(actor)) {
+                    && adapter.mcaSocialBehavior() && CharacterBridge.isBridgedActor(actor)) {
                 if (!client && guard) {
                     GuardIdentityStore.getOrCreate(actor);
                 }
@@ -222,15 +222,15 @@ public final class GuardBridgeHandler {
             return;
         }
 
-        InteractionHand editorHand = McaEditorBridge.isEditor(player.getMainHandItem()) ? InteractionHand.MAIN_HAND
-                : McaEditorBridge.isEditor(player.getOffhandItem()) ? InteractionHand.OFF_HAND : null;
+        InteractionHand editorHand = McaEditorBridge.isAppearanceTool(player.getMainHandItem()) ? InteractionHand.MAIN_HAND
+                : McaEditorBridge.isAppearanceTool(player.getOffhandItem()) ? InteractionHand.OFF_HAND : null;
         if (editorHand == null && !selectedProxy && adapter != null
                 && (crouch ? !adapter.hasNativeInterface() : !adapter.clientMayTalk(actor))) {
             // Nothing to open: an actor with no native controls crouched at, or one that cannot talk (a hostile
             // raider). The click stays entirely native on both sides -- a shield raised at a Pillager still rises.
             return;
         }
-        if (editorHand == null && nativeTool(adapter, player.getMainHandItem())) {
+        if (editorHand == null && nativeTool(adapter, actor, player, event.getHand(), player.getMainHandItem())) {
             if (!selectedProxy) {
                 return; // the native mod's and vanilla's own click, untouched
             }
@@ -349,15 +349,19 @@ public final class GuardBridgeHandler {
                 || actor.getPersistentData().hasUUID(GuardProxy.KEY_PROXY);
     }
 
-    /** Whether the held item is one the actor's own mod, or vanilla, handles on the actor itself. */
-    private static boolean nativeTool(NativeCharacterAdapter adapter, ItemStack stack) {
+    /** Whether the held item or context belongs to the native mod's own controls on the actor itself. */
+    private static boolean nativeTool(NativeCharacterAdapter adapter, Mob actor, Player player,
+                                      InteractionHand hand, ItemStack stack) {
+        if (adapter != null && adapter.passesThroughNativeInteract(actor, player, hand)) {
+            return true;
+        }
         if (stack.isEmpty()) {
             return false;
         }
         if (stack.is(Items.LEAD) || stack.is(Items.NAME_TAG)) {
             return true;
         }
-        return adapter != null && adapter.isNativeTool(stack);
+        return adapter != null && adapter.isNativeTool(actor, stack);
     }
 
     /**

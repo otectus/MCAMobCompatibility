@@ -27,8 +27,9 @@ and `pack.mcmeta`. Never hard-code one elsewhere, this file included.
 - `./gradlew installMod -PmodsDir=<dir>` - copy the verified jar into a mods folder
   (falls back to `$MCAMOBCOMPAT_MODS_DIR`)
 - `./gradlew runGameTestServer` - GameTests on a real server with MCA 7.6 and Guard Villagers;
-  `-PmcaDev77` switches to MCA 7.7, and `-PwithSwem`, `-PwithIcy`, `-PwithAlex`, `-PwithGolems` add
-  those mods and their suites. `-PwithCrime -PcrimeJar=<path>` loads a built MCA: Crime jar and runs
+  `-PmcaDev77` switches to MCA 7.7, and `-PwithSwem`, `-PwithIcy`, `-PwithAlex`, `-PwithGolems`, `-PwithSeaDwellers`,
+  `-PwithVinery`, `-PwithIrons`, `-PwithGoety`, `-PwithRibbits`, `-PwithGuardRibbits`, `-PwithKobolds`,
+  `-PwithDwarfs`, `-PwithGoblins`, and `-PwithAll038` add those mods and their suites. `-PwithCrime -PcrimeJar=<path>` loads a built MCA: Crime jar and runs
   the `mcamobcompat_crime` suite (Crime's effects on a proxy reach the guard). `-PwithRecruits`
   runs `mcamobcompat_recruits` with Villager Recruits; `-PwithWorkers` adds Villager Workers (and
   Recruits) and also runs `mcamobcompat_workers`; either with `-PwithCrime` also runs
@@ -59,7 +60,8 @@ and `pack.mcmeta`. Never hard-code one elsewhere, this file included.
                 CharacterRenderViews (detached MCA render views, bounded cache, role outfits), NativePoseAdapter (actor pose onto a view,
                 a rider facing with its mount), AnimationBridge (Better Mob Combat through Mob Player Animator, and Better Mob Combat - Reimagined: state lease
                 and MCA model alignment), CharacterSoundHandler and CharacterVoices (MCA voices, `[voices]`),
-                TownsteadRenderBridge, NativeRenderTypes (the client's `nativeRenderTypes`)
+                TownsteadRenderBridge, NativeRenderTypes (the client's `nativeRenderTypes`),
+                AquaticRenderLayer/AquaticRenderSetup (0.3.5), SpeciesRenderState and SpeciesRenderLayer (0.3.8 themed 3D species geometry, scales, deterministic variants)
 .combat         loader-neutral NPC-versus-NPC rules: CombatPolicy (pure crossfire decision, `[combat]`), CombatRelations
                 (who is whose ally or enemy), VillageDefender (an adapter's village-defence contract)
 .command        /mcamobcompat command; CharacterCommands (`characters` for operators, `character` for players)
@@ -83,7 +85,10 @@ and `pack.mcmeta`. Never hard-code one elsewhere, this file included.
                 departures) and RecruitsEvents, workers holds WorkersBinding,
                 WorkersAdapter and WorkersChunkTickets; vanilla holds the built-in Pillager, Witch, Wandering Trader
                 and Illager adapters (VanillaCharacterAdapter, PillagerAdapter, WitchAdapter, WanderingTraderAdapter,
-                IllagerAdapter, VanillaPolicy, VanillaDepartures); bettermobcombat holds BetterMobCombatBridge; PlatformArtifacts says which native mods this loader verifies
+                IllagerAdapter, IronsWizardAdapter, GoetyActorState, VanillaPolicy, VanillaDepartures);
+                ribbits, guardribbits, kobolds, dwarfstyranny, and goblins hold the five 0.3.8 species integrations
+                (RibbitsAdapter, GuardRibbitsAdapter, KoboldsAdapter + KoboldsEventHandler, DwarfsTyrannyAdapter,
+                GoblinsTyrannyAdapter + GoblinsEffectHelper); bettermobcombat holds BetterMobCombatBridge; PlatformArtifacts says which native mods this loader verifies
 .mca            McaEntities (knows MCA entity ids), McaBinding (reflective layer), McaMemories (MCA memories by registry id)
 .mount          MountPolicy and its decision, refusal and policy types
 .network        ProxyPairs: the mcamobcompat:proxy_pair SimpleChannel, protocol 3, and its two messages (pair, policy)
@@ -134,17 +139,21 @@ mod (`CharacterGameTests` is in the core namespace).
   `integration/vanilla/IllagerOutfit`). `[wandering_traders]`:
   `enabled`, `appearance`, `allowSettlement`, `includeVinery`. `[sea_dwellers]`: `mcaCharacters`,
   `mcaInteraction`, `useAquaticMcaAppearance`, `blockVillagerConversion`, `showNameTag`. `[irons_spellbooks]`:
-  `wizardMerchants`, `appearance`. `[characters]`:
+  `wizardMerchants`, `appearance`. `[ribbits]`, `[guard_ribbits]`, `[kobolds]`, `[dwarfs_tyranny]`,
+  `[goblins_tyranny]` (0.3.8): `mcaCharacters` (default `true`), `use*McaAppearance` (default `false`),
+  `showNameTag` (default `false`), supporting all four behavior×appearance combinations including
+  visual-only mode. `[characters]`:
   `editorPermission`, `editorAdminPermissionLevel`, `editorSessionMinutes`, `playerEnlistment`,
   `playerCivilianReturn`, `forwardMcaCommands`, `socialPause`, `roleOutfits`, `roleDialogue`.
   `[carry_on]`: `carryCharacters`. Other sections: `[chores]` (hunting
   restraint, five options), `[threats]` (creeper awareness, five options), `[mounts] npcRidingPolicy`,
   `[combat]` (`protectAlliedFire`, `protectNeutralCivilians`), and the per-mod recognitions `[swem]`,
   `[genetic_animals]`, `[dragn_livestock]`, `[icys_better_horses]`, `[alexs_mobs]`.
-  COMMON `[modules]` also includes `seaDwellers`, `vinery`, `carryOn`, `townstead` and `betterMobCombat`; CLIENT `[rendering]` also
+  COMMON `[modules]` also includes `seaDwellers`, `vinery`, `ribbits`, `guardRibbits`, `kobolds`, `dwarfsTyranny`, `goblinsTyranny`, `carryOn`, `townstead` and `betterMobCombat`; CLIENT `[rendering]` also
   includes `animationBridge`, `roleOutfits`, `townsteadLayers`, `townsteadScale` and `townsteadLivery`, and CLIENT
   `[voices]` holds `mcaVoices` and one switch per kind of character (`guardVillagers`, `recruits`, `workers`,
-  `wanderingTraders`, `pillagers`, `witches`, `illagers`, `ironsWizards`, `seaDwellers`).
+  `wanderingTraders`, `pillagers`, `witches`, `illagers`, `ironsWizards`, `seaDwellers`, `ribbits`, `guardRibbits`,
+  `kobolds`, `dwarfsTyranny`, `goblinsTyranny`).
 - **A guard's behaviours go through the actor's adapter**, so each mod's characters follow their own rules
   and options: village defence (`villageDefender()`, which `GuardAlerts` asks), being defended as a civilian
   (`defendedAsCivilian`), the friendly-fire veto (`vetoesVillagerTarget`), MCA: Crime's restraint
@@ -258,7 +267,12 @@ mod (`CharacterGameTests` is in the core namespace).
   `WanderingTraderAdapter` visitor bridging for `vinery:wandering_winemaker` and caravan `vinery:mule` release,
   tested under `-PwithVinery` / `mcamobcompat_vinery` and `-PvineryRestartPhase=save|verify|stageLegacy|verifyLegacy`)
   is optional under `[modules] vinery` and `[wandering_traders] includeVinery` with zero Vinery or Architectury
-  imports. Alex's Mobs
+  imports. The five 0.3.8 species integrations (`integration/ribbits`, `integration/guardribbits`,
+  `integration/kobolds`, `integration/dwarfstyranny`, `integration/goblins`, tested under `-PwithRibbits`,
+  `-PwithGuardRibbits`, `-PwithKobolds`, `-PwithDwarfs`, `-PwithGoblins`, `-PwithAll038`) use zero upstream
+  imports, claim `GuardRibbitsAdapter` before `RibbitsAdapter`, keep `goblins_tyranny` internals in package
+  `goblins` with `"message.mcamobcompat.goblins.*"` lang keys for strict string-scan isolation, and ship 26
+  64×64 entity textures plus 25 clothing pools (`100` variants). Alex's Mobs
   needs no reflection at all.
 
 ## Parity with the NeoForge build

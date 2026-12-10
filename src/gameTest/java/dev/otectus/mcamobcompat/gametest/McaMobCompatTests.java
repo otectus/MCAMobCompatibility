@@ -35,6 +35,11 @@ public final class McaMobCompatTests {
     public static final String IRONS_RESTART = "mcamobcompat_irons_restart";
     public static final String GOETY = "mcamobcompat_goety";
     public static final String GOETY_RESTART = "mcamobcompat_goety_restart";
+    public static final String RIBBITS = "mcamobcompat_ribbits";
+    public static final String GUARD_RIBBITS = "mcamobcompat_guardribbits";
+    public static final String KOBOLDS = "mcamobcompat_kobolds";
+    public static final String DWARFS_TYRANNY = "mcamobcompat_dwarfs";
+    public static final String GOBLINS_TYRANNY = "mcamobcompat_goblins";
     /** MCA: Crime's law on a recruit's person: enabled with -PwithCrime and -PwithRecruits (or -PwithWorkers). */
     public static final String CRIME_RECRUITS = "mcamobcompat_crime_recruits";
 

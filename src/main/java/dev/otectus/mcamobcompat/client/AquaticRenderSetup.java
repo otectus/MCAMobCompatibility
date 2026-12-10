@@ -36,6 +36,7 @@ public final class AquaticRenderSetup {
             var renderer = event.getRenderer((EntityType<? extends LivingEntity>) type);
             if (renderer != null) {
                 renderer.addLayer(new AquaticRenderLayer(renderer));
+                renderer.addLayer(new SpeciesRenderLayer(renderer));
             }
         } catch (Throwable failure) {
             McaMobCompat.debug("Could not attach aquatic render layer to {}: {}", typeId, failure.toString());

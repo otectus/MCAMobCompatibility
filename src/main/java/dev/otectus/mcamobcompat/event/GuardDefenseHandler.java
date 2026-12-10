@@ -153,13 +153,13 @@ public final class GuardDefenseHandler {
         return defendedCivilian(actor);
     }
 
-    /** Whether this is a native actor its village defends as an MCA villager: a worker. */
+    /** Whether this is a native actor its village defends as an MCA villager: a worker or peaceful villager. */
     private static boolean defendedCivilian(LivingEntity entity) {
         if (!(entity instanceof Mob mob) || McaEntities.isMcaVillager(mob)) {
             return false;
         }
         NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(mob);
-        return adapter != null && adapter.defendedAsCivilian(mob);
+        return adapter != null && adapter.mcaSocialBehavior() && adapter.defendedAsCivilian(mob);
     }
 
     /**

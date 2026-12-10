@@ -63,7 +63,8 @@ class ClothingResourcesTest {
             }
         }
 
-        assertEquals(120, neutralIds.size(), "Expected 30 pools x 4 outfits (17 illager + 12 Sea Dwellers + 1 Vinery)");
+        assertEquals(220, neutralIds.size(),
+                "Expected 55 pools x 4 outfits (17 illager + 12 Sea Dwellers + 1 Vinery + 25 species)");
         for (dev.otectus.mcamobcompat.integration.vanilla.IllagerOutfit kind
                 : dev.otectus.mcamobcompat.integration.vanilla.IllagerOutfit.values()) {
             for (int i = 0; i < dev.otectus.mcamobcompat.integration.vanilla.IllagerOutfit.OUTFITS; i++) {
@@ -79,6 +80,38 @@ class ClothingResourcesTest {
                 : dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellerRole.values()) {
             for (int i = 0; i < dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellerRole.OUTFITS; i++) {
                 assertTrue(neutralIds.contains("mcamobcompat:skins/clothing/" + role.outfitPool() + "/" + i + ".png"),
+                        role + " has no listed outfit " + i);
+            }
+        }
+        for (dev.otectus.mcamobcompat.integration.ribbits.RibbitRole role
+                : dev.otectus.mcamobcompat.integration.ribbits.RibbitRole.values()) {
+            for (int i = 0; i < dev.otectus.mcamobcompat.integration.ribbits.RibbitRole.OUTFITS; i++) {
+                assertTrue(neutralIds.contains("mcamobcompat:skins/clothing/" + role.clothingPool() + "/" + i + ".png"),
+                        role + " has no listed outfit " + i);
+            }
+        }
+        for (int i = 0; i < dev.otectus.mcamobcompat.integration.guardribbits.GuardRibbitRole.OUTFITS; i++) {
+            assertTrue(neutralIds.contains("mcamobcompat:skins/clothing/guard_ribbit/" + i + ".png"),
+                    "guard_ribbit has no listed outfit " + i);
+        }
+        for (dev.otectus.mcamobcompat.integration.kobolds.KoboldRole role
+                : dev.otectus.mcamobcompat.integration.kobolds.KoboldRole.values()) {
+            for (int i = 0; i < dev.otectus.mcamobcompat.integration.kobolds.KoboldRole.OUTFITS; i++) {
+                assertTrue(neutralIds.contains("mcamobcompat:skins/clothing/" + role.clothingPool() + "/" + i + ".png"),
+                        role + " has no listed outfit " + i);
+            }
+        }
+        for (dev.otectus.mcamobcompat.integration.dwarfstyranny.DwarfRole role
+                : dev.otectus.mcamobcompat.integration.dwarfstyranny.DwarfRole.values()) {
+            for (int i = 0; i < dev.otectus.mcamobcompat.integration.dwarfstyranny.DwarfRole.OUTFITS; i++) {
+                assertTrue(neutralIds.contains("mcamobcompat:skins/clothing/" + role.clothingPool() + "/" + i + ".png"),
+                        role + " has no listed outfit " + i);
+            }
+        }
+        for (dev.otectus.mcamobcompat.integration.goblins.GoblinRole role
+                : dev.otectus.mcamobcompat.integration.goblins.GoblinRole.values()) {
+            for (int i = 0; i < dev.otectus.mcamobcompat.integration.goblins.GoblinRole.OUTFITS; i++) {
+                assertTrue(neutralIds.contains("mcamobcompat:skins/clothing/" + role.clothingPool() + "/" + i + ".png"),
                         role + " has no listed outfit " + i);
             }
         }

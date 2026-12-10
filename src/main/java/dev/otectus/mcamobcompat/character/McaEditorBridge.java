@@ -30,7 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * MCA's own editor, on a native NPC's MCA person.
  *
- * <p><b>Opening.</b> MCA's editor item does nothing on an entity that is not an MCA villager, so the
+ * <p><b>Opening.</b> MCA's editor item -- and its comb and needle and thread, which open the same screen on
+ * one page -- does nothing on an entity that is not an MCA villager, so the
  * interaction router hands the click to this class, which checks the server's editor policy, opens a
  * short-lived session, and then lets MCA's item act on the hidden identity -- MCA itself sends its
  * screen-open request for that villager. Every category, selector and preview is MCA's: its detached
@@ -53,6 +54,10 @@ public final class McaEditorBridge {
     /** MCA's villager editor item. */
     public static final ResourceLocation EDITOR_ITEM = McaMobCompat.location(ModIds.MCA, "villager_editor");
 
+    /** MCA's comb and needle and thread: its hair and clothing editors, saved through the same request. */
+    public static final ResourceLocation COMB_ITEM = McaMobCompat.location(ModIds.MCA, "comb");
+    public static final ResourceLocation NEEDLE_ITEM = McaMobCompat.location(ModIds.MCA, "needle_and_thread");
+
     /** How far a player may be from the actor and still save: an editor screen is used standing still. */
     private static final double SAVE_RANGE = 16.0D;
 
@@ -73,6 +78,28 @@ public final class McaEditorBridge {
     /** Whether this stack is MCA's villager editor. */
     public static boolean isEditor(ItemStack stack) {
         return !stack.isEmpty() && EDITOR_ITEM.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+    }
+
+    /**
+     * Whether this stack is one of MCA's editors: the villager editor, the comb or the needle and thread. MCA
+     * ignores all three on anything that is not an MCA villager, and each one's screen saves through MCA's
+     * editor request, so on a bridged character each opens on its person through a session, like the editor.
+     */
+    public static boolean isAppearanceTool(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return EDITOR_ITEM.equals(id) || COMB_ITEM.equals(id) || NEEDLE_ITEM.equals(id);
+    }
+
+    /** Whether this stack is MCA's comb or needle and thread, which change only what is drawn. */
+    static boolean isCosmeticTool(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return COMB_ITEM.equals(id) || NEEDLE_ITEM.equals(id);
     }
 
     /** Whether this player may open MCA's editor on this actor's person at all. */
@@ -108,6 +135,14 @@ public final class McaEditorBridge {
             player.displayClientMessage(Component.translatable("message.mcamobcompat.editor.denied", actor.getName()), true);
             return InteractionResult.FAIL;
         }
+        ItemStack stack = player.getItemInHand(hand);
+        if (isCosmeticTool(stack) && adapter != null && adapter.appearanceMode() != AppearanceMode.MCA) {
+            // The actor is drawn by its own model, which shows no MCA hair or clothes: the tool would
+            // change nothing anyone sees, so it is not opened and its durability is not spent.
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.editor.native_appearance",
+                    actor.getName()), true);
+            return InteractionResult.FAIL;
+        }
         GuardIdentityData.Entry entry = GuardIdentityStore.record(actor);
         int generation = entry == null ? 0 : entry.generation();
         int appearanceRevision = entry == null ? 0 : entry.appearanceRevision();
@@ -115,7 +150,6 @@ public final class McaEditorBridge {
                 + 20L * 60L * ConfigAccess.integer(McaMobCompatConfig.SERVER.editorSessionMinutes, 10);
         SESSIONS.put(player.getUUID(), new Session(identity.getUUID(), actor.getUUID(), generation,
                 appearanceRevision, SAVES.getOrDefault(identity.getUUID(), 0), expires));
-        ItemStack stack = player.getItemInHand(hand);
         return stack.interactLivingEntity(player, identity, hand);
     }
 
@@ -233,7 +267,7 @@ public final class McaEditorBridge {
     /** Opens MCA's editor again on the latest version, if the player still holds the editor. */
     private static void reopen(ServerPlayer player, Mob actor, Villager identity) {
         for (InteractionHand hand : InteractionHand.values()) {
-            if (isEditor(player.getItemInHand(hand))) {
+            if (isAppearanceTool(player.getItemInHand(hand))) {
                 open(player, actor, identity, hand);
                 return;
             }
