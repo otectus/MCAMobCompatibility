@@ -53,7 +53,7 @@ import java.util.UUID;
 /**
  * Realm RPG: Sea Dwellers GameTests on Forge 1.20.1 ({@code -PwithSeaDwellers}): verifies Mermorph
  * integration, exclusions ({@code random_mermorph}), nested bounds, underwater air maintenance on
- * hidden proxies, 1-for-1 barter routing (MCA Trade + crouch-click), Heart of the Sea conversion
+ * hidden proxies, 1-for-1 barter routing (MCA Trade + MCA's Other button), Heart of the Sea conversion
  * guard, Seashell replacement continuity, live {@code useAquaticMcaAppearance} toggles, underwater
  * Follow/Stay, multiplayer hearts, damage, and lethal cleanup.
  */
@@ -266,12 +266,14 @@ public final class SeaDwellersGameTests {
         }));
 
         h.runAtTickTime(h.getTick() + 4, () -> guardPlayers(players, () -> {
-            // Distinct tick so GuardBridgeHandler.firstRouteThisTick accepts crouch-click
-            player.setShiftKeyDown(true);
-            player.interactOn(worker, InteractionHand.MAIN_HAND);
-            player.setShiftKeyDown(false);
+            // MCA's Other button: the native barter, 1-for-1
+            if (Hooks.armed(Hooks.MCA_COMMAND)) {
+                mcaCommand(person, player, "mcamobcompat_other");
+            } else {
+                SeaDwellersAdapter.INSTANCE.openNativeControls(player, worker);
+            }
             h.assertTrue(player.getMainHandItem().getCount() == 6,
-                    "Crouch-click did not barter 1-for-1 (remaining cod: " + player.getMainHandItem().getCount() + ")");
+                    "MCA's Other button did not barter 1-for-1 (remaining cod: " + player.getMainHandItem().getCount() + ")");
             Item crateItem = seaItem(h, "mermorph_loot_crate");
             List<ItemEntity> crates = h.getLevel().getEntitiesOfClass(ItemEntity.class,
                     new AABB(h.absolutePos(new BlockPos(6, 1, 6))).inflate(5.0D),

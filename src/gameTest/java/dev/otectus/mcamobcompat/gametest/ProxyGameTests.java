@@ -97,7 +97,21 @@ public final class ProxyGameTests {
 
     static Villager proxy(GameTestHelper h, Mob guard) {
         Villager proxy = GuardProxy.create(h.getLevel(), guard);
-        h.assertTrue(proxy != null, "Proxy creation failed; see /mcamobcompat mca for the binding state");
+        if (proxy == null) {
+            ServerLevel level = h.getLevel();
+            GuardIdentityData data = GuardIdentityStore.get(level.getServer());
+            String diag = "present=" + GuardProxy.isPresentInLevel(level, guard)
+                    + " alive=" + guard.isAlive()
+                    + " ticks=" + guard.tickCount
+                    + " keyProxy=" + guard.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
+                    + " existing=" + (GuardProxy.proxyOf(guard) != null)
+                    + " storeLinked=" + GuardIdentityStore.proxyUuid(level.getServer(), guard.getUUID()).isPresent()
+                    + " blocks=" + data.blocksPairing(guard.getUUID())
+                    + " pendingOp=" + (data.pendingOperationFor(guard.getUUID()) != null)
+                    + " readOnly=" + data.isReadOnly()
+                    + " rollback=" + McaBinding.canRollbackSpawn();
+            h.fail("Proxy creation failed (" + diag + "); see /mcamobcompat mca for the binding state");
+        }
         return proxy;
     }
 
@@ -991,6 +1005,67 @@ public final class ProxyGameTests {
             }
             if (!evokerProxy.isRemoved()) {
                 evokerProxy.discard();
+            }
+        }
+        h.succeed();
+    }
+
+    /**
+     * Hidden MCA proxies must be unpickable so custom projectile raycasts (e.g., TaCZ {@code EntityUtil.PROJECTILE_TARGETS})
+     * and vanilla pick queries never select or consume hits on a hidden proxy inside a shooter's prone/crouching box
+     * or at a moving target's position, while ordinary MCA villagers and revealed identities remain pickable.
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, timeoutTicks = 80)
+    public static void hiddenProxyIsNotPickableAndRevealedVillagerIsPickable(GameTestHelper h) {
+        h.assertTrue(dev.otectus.mcamobcompat.hook.Hooks.armed(dev.otectus.mcamobcompat.hook.Hooks.LIVING_PROXY_PICKABLE),
+                "LivingEntity pickable hook did not arm");
+        Mob guard = guard(h);
+        Villager proxy = proxy(h, guard);
+        Villager ordinary = mcaVillager(h, new BlockPos(9, 1, 5));
+        Villager toReveal = mcaVillager(h, new BlockPos(3, 1, 5));
+        Mob enlistActor = EntityType.PILLAGER.create(h.getLevel());
+        h.assertTrue(enlistActor != null, "Could not create enlist actor");
+        try {
+            enlistActor.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(3, 1, 5))));
+            enlistActor.setNoAi(true);
+            enlistActor.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+            h.getLevel().addFreshEntity(enlistActor);
+            CompoundTag flags = GuardProxy.civilianFlags(toReveal);
+            GuardProxy.hide(toReveal, enlistActor);
+            toReveal.addTag(GuardProxy.TAG_PROXY);
+            toReveal.getPersistentData().putUUID(GuardProxy.KEY_GUARD, enlistActor.getUUID());
+            h.assertTrue(GuardProxy.isProxy(toReveal), "Temporary hidden proxy setup failed");
+            h.assertFalse(toReveal.isPickable(), "Revealing control setup: hidden proxy reported isPickable=true");
+
+            h.assertTrue(guard.isPickable(), "Visible guard must stay pickable");
+            h.assertTrue(ordinary.isPickable(), "Ordinary MCA villager must stay pickable");
+            h.assertFalse(proxy.isPickable(), "Hidden MCA proxy must return isPickable=false");
+
+            // Exact TaCZ EntityUtil.PROJECTILE_TARGETS predicate from inside shooter's prone/crouching box and target box
+            guard.setPose(net.minecraft.world.entity.Pose.SWIMMING);
+            GuardProxySync.pin(guard, proxy);
+            List<Entity> selfBox = h.getLevel().getEntities(guard, guard.getBoundingBox().inflate(0.5D),
+                    e -> e != null && e.isPickable() && !e.isSpectator());
+            h.assertFalse(selfBox.contains(proxy),
+                    "Projectile query from shooter's prone hitbox hit own hidden proxy: " + selfBox);
+
+            List<Entity> targetBox = h.getLevel().getEntities((Entity) null, guard.getBoundingBox().inflate(0.25D),
+                    e -> e != null && e.isPickable() && !e.isSpectator());
+            h.assertTrue(targetBox.contains(guard) && !targetBox.contains(proxy),
+                    "Projectile query at target returned wrong candidates: " + targetBox);
+
+            GuardProxy.reveal(toReveal, flags);
+            h.assertFalse(GuardProxy.isProxy(toReveal), "Revealed villager still reported as proxy");
+            h.assertTrue(toReveal.isPickable(), "Revealed MCA villager did not regain isPickable=true");
+        } finally {
+            guard.discard();
+            ordinary.discard();
+            enlistActor.discard();
+            if (!proxy.isRemoved()) {
+                proxy.discard();
+            }
+            if (!toReveal.isRemoved()) {
+                toReveal.discard();
             }
         }
         h.succeed();

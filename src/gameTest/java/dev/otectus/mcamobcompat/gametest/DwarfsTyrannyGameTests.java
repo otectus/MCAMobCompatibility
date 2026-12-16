@@ -131,7 +131,7 @@ public final class DwarfsTyrannyGameTests {
         ServerPlayer player = TestPlayers.join(h.getLevel(), "DwarfAlly",
                 h.absoluteVec(new Vec3(5.0D, 1.0D, 6.5D)), false);
         try {
-            // Plain click opens MCA interaction on Blacksmith; crouch-click opens Blacksmith GUI
+            // Plain click opens MCA interaction on Blacksmith; MCA's Other button opens the Blacksmith GUI
             player.setShiftKeyDown(false);
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             player.interactOn(blacksmith, InteractionHand.MAIN_HAND);

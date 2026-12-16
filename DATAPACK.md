@@ -66,6 +66,8 @@ fact about the mob, so it applies even when that mod's module is switched off.
 |---|---|---|
 | `mcamobcompat:illager` | vanilla Vindicators/Evokers/Illusioners + 51 curated humanoid Illagers across modded Illager mods, Goety, and Iron's mods (54 entries total), `"required": false` | Illagers that get an MCA person under `[illagers]`, whatever their size or class. Add a humanoid Illager the automatic detection misses. |
 | `mcamobcompat:excluded_illagers` | minions, beasts, bosses, cultists, constructs, and servant entities across modded Illager mods, Goety, and Iron's mods (83 entries total) | Never an Illager character, even when tagged `illager` or detected automatically. |
+| `mcamobcompat:surrender_elites` | `illagerinvasion:invoker`, `irons_spellbooks:archevoker`, `illagerinvasion:inquisitor`, `goety:minister`, `goety:crusher`, `magic_realms:tim` *(0.4.1)*, `"required": false` | Eligible minibosses/elites that never spawn surrendered, never disarm on heavy hits, never yield from missing equipment, and require a surviving direct player melee hit at or below `min(lowHealthFraction, eliteLowHealthFraction)` (`10%` default). |
+| `mcamobcompat:surrender_excluded` | `goety:apostle`, `goety:vizier`, `irons_spellbooks:dead_king`, `irons_spellbooks:fire_boss`, `magic_realms:endermage`, `magic_realms:chimera` *(0.4.1)*, `"required": false` | Hard-excludes scripted bosses and phase encounters from ever surrendering. |
 
 Without either tag, a modded `AbstractIllager` counts as humanoid when its box is at most 1.2 wide and
 1.5 to 2.6 tall. `[illagers] autoDetectModdedIllagers` switches that guess off for mods without a dedicated

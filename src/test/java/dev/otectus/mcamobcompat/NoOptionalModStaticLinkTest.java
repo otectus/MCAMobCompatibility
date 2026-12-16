@@ -107,6 +107,16 @@ class NoOptionalModStaticLinkTest {
             "net/salju/kobolds",             // Kobolds!
             "net/nyra/dwarfstyranny",        // Dwarf's Tyranny
             "goblinstyranny/",               // Goblin's Tyranny
+            "net/alshanex/magic_realms",     // Magic Realms
+            "net/pixeldreamstudios/rpgdialogue", // RPG Dialogue
+            "baguchan/hunters_return",       // Hunter's Return
+            "baguchan/bagus_lib",            // Bagus Lib
+            "net/mcreator/valarian_conquest", // Valarian Conquest
+            "net/redstonegames/visitingvillagers", // Visiting Villagers
+            "com/p1nero/bountiful_npc",      // Bountiful Villager
+            "com/p1nero/dialog_lib",         // P1nero's Dialog Lib
+            "io/ejekta/bountiful",           // Bountiful
+            "io/ejekta/kambrik",             // Kambrik
             // Architectury is a runtime dependency of MCA's Forge build, never ours.
             "dev/architectury",
             // Optional mods reached through tags, events and their own member names only: their
@@ -126,6 +136,8 @@ class NoOptionalModStaticLinkTest {
             "com.yungnickyoung.minecraft.ribbits", "com.yungnickyoung.minecraft.yungsapi",
             "sunbatheproductions28.guardribbits", "net.salju.kobolds",
             "net.nyra.dwarfstyranny", "goblinstyranny.",
+            "net.redstonegames.visitingvillagers",
+            "baguchan.bagus_lib",
     };
 
     /**
@@ -142,6 +154,7 @@ class NoOptionalModStaticLinkTest {
                 "dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class",
                 "dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class",
                 "dev/otectus/mcamobcompat/hook/mixin/McaProxyHurtHook.class",
+                "dev/otectus/mcamobcompat/hook/mixin/McaScreenButtonHook.class",
                 "dev/otectus/mcamobcompat/hook/mixin/McaTraderConstraintHook.class");
         Map<String, Set<String>> map = new LinkedHashMap<>();
         map.put("forge.net.mca", mca);
@@ -153,7 +166,8 @@ class NoOptionalModStaticLinkTest {
         map.put("com.talhanation.workers", Set.of(
                 "dev/otectus/mcamobcompat/integration/workers/WorkersBinding.class"));
         map.put("com.aetherianartificer.townstead", Set.of(
-                "dev/otectus/mcamobcompat/client/TownsteadRenderBridge.class"));
+                "dev/otectus/mcamobcompat/client/TownsteadRenderBridge.class",
+                "dev/otectus/mcamobcompat/integration/townstead/TownsteadServerBridge.class"));
         map.put("bmc_re.better_mob_combat", Set.of(
                 "dev/otectus/mcamobcompat/client/AnimationBridge.class"));
         map.put("dev.kosmx.playerAnim", Set.of(
@@ -162,6 +176,22 @@ class NoOptionalModStaticLinkTest {
                 "dev/otectus/mcamobcompat/integration/bettermobcombat/BetterMobCombatBridge.class"));
         map.put("net.bettercombat", Set.of(
                 "dev/otectus/mcamobcompat/integration/bettermobcombat/BetterMobCombatBridge.class"));
+        map.put("net.alshanex.magic_realms", Set.of(
+                "dev/otectus/mcamobcompat/integration/magicrealms/MagicRealmsReflection.class"));
+        map.put("net.pixeldreamstudios.rpgdialogue", Set.of(
+                "dev/otectus/mcamobcompat/integration/magicrealms/MagicRealmsReflection.class"));
+        map.put("baguchan.hunters_return", Set.of(
+                "dev/otectus/mcamobcompat/integration/huntersreturn/HuntersReturnBridge.class"));
+        map.put("net.mcreator.valarian_conquest", Set.of(
+                "dev/otectus/mcamobcompat/integration/valarian/ValarianConquestReflection.class"));
+        map.put("com.p1nero.bountiful_npc", Set.of(
+                "dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class"));
+        map.put("com.p1nero.dialog_lib", Set.of(
+                "dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class"));
+        map.put("io.ejekta.bountiful", Set.of(
+                "dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class"));
+        map.put("io.ejekta.kambrik", Set.of(
+                "dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class"));
         return map;
     }
 

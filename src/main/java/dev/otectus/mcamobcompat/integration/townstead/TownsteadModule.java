@@ -36,4 +36,24 @@ public final class TownsteadModule extends IntegrationModule {
         TownsteadModule module = instance;
         return module != null && module.isPresent() && module.isEnabled();
     }
+
+    /** Whether Townstead server-side physiological needs bridging is enabled. */
+    public static boolean needsEnabled() {
+        return isModuleActive() && safeBoolean(McaMobCompatConfig.SERVER.townsteadNeeds, true);
+    }
+
+    /** Whether Townstead starvation/dehydration/thermal harm mirroring is enabled. */
+    public static boolean needsHarmEnabled() {
+        return needsEnabled() && safeBoolean(McaMobCompatConfig.SERVER.townsteadNeedsHarm, true);
+    }
+
+    /** Whether autonomous bed/rest seeking is enabled for fatigued land characters. */
+    public static boolean needsRestEnabled() {
+        return needsEnabled() && safeBoolean(McaMobCompatConfig.SERVER.townsteadNeedsRest, true);
+    }
+
+    /** Whether autonomous shelter/thermal relief seeking is enabled on Townstead 0.8+. */
+    public static boolean needsThermalReliefEnabled() {
+        return needsEnabled() && safeBoolean(McaMobCompatConfig.SERVER.townsteadNeedsThermalRelief, true);
+    }
 }

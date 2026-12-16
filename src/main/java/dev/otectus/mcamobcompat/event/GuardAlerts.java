@@ -5,6 +5,7 @@ import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.combat.VillageDefender;
 import dev.otectus.mcamobcompat.mca.McaEntities;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -37,7 +38,8 @@ public final class GuardAlerts {
      * -- to {@code threat}. Returns how many were alerted.
      */
     public static int alert(ServerLevel level, LivingEntity centre, LivingEntity threat) {
-        if (level == null || centre == null || threat == null || !threat.isAlive()) {
+        if (level == null || centre == null || threat == null || !threat.isAlive()
+                || SurrenderState.isCalm(threat)) {
             return 0;
         }
         int alerted = 0;

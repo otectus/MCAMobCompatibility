@@ -35,12 +35,15 @@ public final class CharacterVoices {
         WITCH,
         ILLAGER,
         MODDED_ILLAGER,
+        HOSTILE,
         SEA_DWELLER,
         PIGLIN,
         RIBBIT,
         KOBOLD,
         DWARF,
-        GOBLIN
+        GOBLIN,
+        VALARIAN,
+        VISITOR
     }
 
     public enum VoiceCategory {
@@ -57,7 +60,11 @@ public final class CharacterVoices {
         GUARD_RIBBITS,
         KOBOLDS,
         DWARFS_TYRANNY,
-        GOBLINS_TYRANNY
+        GOBLINS_TYRANNY,
+        MAGIC_REALMS,
+        HUNTERS_RETURN,
+        VALARIAN_CONQUEST,
+        VISITING_VILLAGERS
     }
 
     public record Classification(SoundKind kind, SoundFamily family, String namespace, String entityHint) {
@@ -98,6 +105,8 @@ public final class CharacterVoices {
             entry("minecraft", "entity.villager.trade", SoundKind.AMBIENT, SoundFamily.VILLAGER, "villager"),
             entry("minecraft", "entity.generic.hurt", SoundKind.HURT, SoundFamily.GENERIC, "generic"),
             entry("minecraft", "entity.generic.death", SoundKind.DEATH, SoundFamily.GENERIC, "generic"),
+            entry("minecraft", "entity.hostile.hurt", SoundKind.HURT, SoundFamily.HOSTILE, "hostile"),
+            entry("minecraft", "entity.hostile.death", SoundKind.DEATH, SoundFamily.HOSTILE, "hostile"),
             // Wandering Trader
             entry("minecraft", "entity.wandering_trader.ambient", SoundKind.AMBIENT, SoundFamily.WANDERING_TRADER, "wandering_trader"),
             entry("minecraft", "entity.wandering_trader.hurt", SoundKind.HURT, SoundFamily.WANDERING_TRADER, "wandering_trader"),
@@ -172,7 +181,27 @@ public final class CharacterVoices {
             entry(ModIds.GOBLINS_TYRANNY, "goblin_death", SoundKind.DEATH, SoundFamily.GOBLIN, "goblin"),
             entry(ModIds.GOBLINS_TYRANNY, "mid_goblin_death", SoundKind.DEATH, SoundFamily.GOBLIN, "goblin"),
             entry(ModIds.GOBLINS_TYRANNY, "blacksmith_no", SoundKind.NO, SoundFamily.GOBLIN, "goblin"),
-            entry(ModIds.GOBLINS_TYRANNY, "bard_em11", SoundKind.HURT, SoundFamily.GOBLIN, "goblin")
+            entry(ModIds.GOBLINS_TYRANNY, "bard_em11", SoundKind.HURT, SoundFamily.GOBLIN, "goblin"),
+            // Hunter's Return (hunter illager voices)
+            entry(ModIds.HUNTERS_RETURN, "mob.hunterillager.idle", SoundKind.AMBIENT, SoundFamily.MODDED_ILLAGER, "hunter"),
+            entry(ModIds.HUNTERS_RETURN, "mob.hunterillager.hurt", SoundKind.HURT, SoundFamily.MODDED_ILLAGER, "hunter"),
+            entry(ModIds.HUNTERS_RETURN, "mob.hunterillager.death", SoundKind.DEATH, SoundFamily.MODDED_ILLAGER, "hunter"),
+            entry(ModIds.HUNTERS_RETURN, "mob.hunterillager.cheer", SoundKind.CELEBRATE, SoundFamily.MODDED_ILLAGER, "hunter"),
+            entry(ModIds.HUNTERS_RETURN, "mob.hunterillager.laugh", SoundKind.CELEBRATE, SoundFamily.MODDED_ILLAGER, "hunter"),
+            // Valarian Conquest (eligible citizens & soldiers/archers only; troll/orc/draugr excluded)
+            entry(ModIds.VALARIAN_CONQUEST, "malehmm", SoundKind.AMBIENT, SoundFamily.VALARIAN, "male"),
+            entry(ModIds.VALARIAN_CONQUEST, "malehurt", SoundKind.HURT, SoundFamily.VALARIAN, "male"),
+            entry(ModIds.VALARIAN_CONQUEST, "maledie", SoundKind.DEATH, SoundFamily.VALARIAN, "male"),
+            entry(ModIds.VALARIAN_CONQUEST, "femalehmm", SoundKind.AMBIENT, SoundFamily.VALARIAN, "female"),
+            entry(ModIds.VALARIAN_CONQUEST, "femalehurt", SoundKind.HURT, SoundFamily.VALARIAN, "female"),
+            entry(ModIds.VALARIAN_CONQUEST, "femaledie", SoundKind.DEATH, SoundFamily.VALARIAN, "female"),
+            entry(ModIds.VALARIAN_CONQUEST, "hurt", SoundKind.HURT, SoundFamily.VALARIAN, "generic"),
+            entry(ModIds.VALARIAN_CONQUEST, "death", SoundKind.DEATH, SoundFamily.VALARIAN, "generic"),
+            // Visiting Villagers
+            entry(ModIds.VISITING_VILLAGERS, "entity.visitor.pillager_yes", SoundKind.YES, SoundFamily.VISITOR, "visitor"),
+            entry(ModIds.VISITING_VILLAGERS, "entity.visitor.pillager_no", SoundKind.NO, SoundFamily.VISITOR, "visitor"),
+            entry(ModIds.VISITING_VILLAGERS, "entity.visitor.piglin_yes", SoundKind.YES, SoundFamily.VISITOR, "visitor"),
+            entry(ModIds.VISITING_VILLAGERS, "entity.visitor.piglin_no", SoundKind.NO, SoundFamily.VISITOR, "visitor")
     );
 
     private CharacterVoices() {
@@ -219,6 +248,14 @@ public final class CharacterVoices {
         return kind == null ? null : new Classification(kind, SoundFamily.MODDED_ILLAGER, namespace, entityHint);
     }
 
+    /**
+     * Whether {@code location} is a vocal speech/hurt/death event that should be routed with exact
+     * actor identity rather than left as a position-only sound (excludes fall impact thuds and steps).
+     */
+    public static boolean isRoutableVocalSound(ResourceLocation location) {
+        return classify(location) != null;
+    }
+
     /** Maps an adapter to its client voice configuration category. */
     public static VoiceCategory categoryOf(NativeCharacterAdapter adapter) {
         return adapter == null ? null : categoryOfAdapter(adapter.id());
@@ -246,6 +283,10 @@ public final class CharacterVoices {
             case "kobolds" -> VoiceCategory.KOBOLDS;
             case "dwarfs_tyranny" -> VoiceCategory.DWARFS_TYRANNY;
             case "goblins_tyranny" -> VoiceCategory.GOBLINS_TYRANNY;
+            case "magic_realms", "magic_realms_hostiles" -> VoiceCategory.MAGIC_REALMS;
+            case "hunters_return" -> VoiceCategory.HUNTERS_RETURN;
+            case "valarian_conquest" -> VoiceCategory.VALARIAN_CONQUEST;
+            case "visitingvillagers" -> VoiceCategory.VISITING_VILLAGERS;
             default -> null;
         };
     }
@@ -264,16 +305,22 @@ public final class CharacterVoices {
                     || actorCategory == VoiceCategory.RECRUITS
                     || actorCategory == VoiceCategory.WORKERS
                     || actorCategory == VoiceCategory.IRONS_WIZARDS
+                    || actorCategory == VoiceCategory.MAGIC_REALMS
+                    || actorCategory == VoiceCategory.VISITING_VILLAGERS
                     || (actorCategory == VoiceCategory.ILLAGERS && actorEntityId != null
                     && ModIds.IRONS_SPELLBOOKS.equals(actorEntityId.getNamespace()));
             case GENERIC -> actorCategory == VoiceCategory.RECRUITS
                     || actorCategory == VoiceCategory.WORKERS
                     || actorCategory == VoiceCategory.IRONS_WIZARDS
                     || actorCategory == VoiceCategory.GUARD_RIBBITS
-                    || actorCategory == VoiceCategory.GOBLINS_TYRANNY;
+                    || actorCategory == VoiceCategory.GOBLINS_TYRANNY
+                    || actorCategory == VoiceCategory.MAGIC_REALMS
+                    || actorCategory == VoiceCategory.VALARIAN_CONQUEST
+                    || actorCategory == VoiceCategory.HUNTERS_RETURN;
             case WANDERING_TRADER -> actorCategory == VoiceCategory.WANDERING_TRADERS
                     || actorCategory == VoiceCategory.IRONS_WIZARDS;
             case PILLAGER -> actorCategory == VoiceCategory.PILLAGERS
+                    || actorCategory == VoiceCategory.VISITING_VILLAGERS
                     || (actorCategory == VoiceCategory.ILLAGERS && actorEntityId != null
                     && !"minecraft".equals(actorEntityId.getNamespace()));
             case WITCH -> actorCategory == VoiceCategory.WITCHES;
@@ -282,18 +329,28 @@ public final class CharacterVoices {
                     || (!"minecraft".equals(actorEntityId.getNamespace())
                     || actorEntityId.getPath().equals(sound.entityHint())));
             case MODDED_ILLAGER -> (actorCategory == VoiceCategory.ILLAGERS
-                    || actorCategory == VoiceCategory.IRONS_WIZARDS)
+                    || actorCategory == VoiceCategory.IRONS_WIZARDS
+                    || actorCategory == VoiceCategory.MAGIC_REALMS
+                    || actorCategory == VoiceCategory.HUNTERS_RETURN)
                     && actorEntityId != null
                     && actorEntityId.getNamespace().equals(sound.namespace());
+            case HOSTILE -> actorCategory == VoiceCategory.PILLAGERS
+                    || actorCategory == VoiceCategory.WITCHES
+                    || actorCategory == VoiceCategory.ILLAGERS
+                    || actorCategory == VoiceCategory.HUNTERS_RETURN
+                    || actorCategory == VoiceCategory.MAGIC_REALMS;
             case SEA_DWELLER -> actorCategory == VoiceCategory.SEA_DWELLERS;
             case RIBBIT -> actorCategory == VoiceCategory.RIBBITS || actorCategory == VoiceCategory.GUARD_RIBBITS;
             case KOBOLD -> actorCategory == VoiceCategory.KOBOLDS;
             case DWARF -> actorCategory == VoiceCategory.DWARFS_TYRANNY;
             case GOBLIN -> actorCategory == VoiceCategory.GOBLINS_TYRANNY;
-            case PIGLIN -> actorCategory == VoiceCategory.IRONS_WIZARDS
+            case VALARIAN -> actorCategory == VoiceCategory.VALARIAN_CONQUEST;
+            case VISITOR -> actorCategory == VoiceCategory.VISITING_VILLAGERS;
+            case PIGLIN -> (actorCategory == VoiceCategory.IRONS_WIZARDS
                     && actorEntityId != null
                     && ModIds.IRONS_SPELLBOOKS.equals(actorEntityId.getNamespace())
-                    && "apothecarist".equals(actorEntityId.getPath());
+                    && "apothecarist".equals(actorEntityId.getPath()))
+                    || actorCategory == VoiceCategory.VISITING_VILLAGERS;
         };
     }
 
@@ -317,6 +374,10 @@ public final class CharacterVoices {
             case KOBOLDS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.koboldsVoices, true);
             case DWARFS_TYRANNY -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.dwarfsTyrannyVoices, true);
             case GOBLINS_TYRANNY -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.goblinsTyrannyVoices, true);
+            case MAGIC_REALMS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.magicRealmsVoices, true);
+            case HUNTERS_RETURN -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.huntersReturnVoices, true);
+            case VALARIAN_CONQUEST -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.valarianConquestVoices, true);
+            case VISITING_VILLAGERS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.visitingVillagersVoices, true);
         };
     }
 

@@ -42,6 +42,16 @@ public final class McaMobCompatTests {
     public static final String GOBLINS_TYRANNY = "mcamobcompat_goblins";
     /** MCA: Crime's law on a recruit's person: enabled with -PwithCrime and -PwithRecruits (or -PwithWorkers). */
     public static final String CRIME_RECRUITS = "mcamobcompat_crime_recruits";
+    /** NeoForge Magic Realms integration tests: enabled with -PwithMagicRealms. */
+    public static final String MAGIC_REALMS = "mcamobcompat_magicrealms";
+    /** Hunter's Return integration tests: enabled with -PwithHuntersReturn. */
+    public static final String HUNTERS_RETURN = "mcamobcompat_huntersreturn";
+    /** Valarian Conquest integration tests: enabled with -PwithValarianConquest. */
+    public static final String VALARIAN = "mcamobcompat_valarian";
+    /** Visiting Villagers integration tests: enabled with -PwithVisitingVillagers. */
+    public static final String VISITING_VILLAGERS = "mcamobcompat_visitingvillagers";
+    /** Bountiful Villager integration tests: enabled with -PwithBountiful. */
+    public static final String BOUNTIFUL = "mcamobcompat_bountiful";
 
     /** The one template: a 16x8x16 air box; each test lays its own floor. */
     public static final String EMPTY = "empty";

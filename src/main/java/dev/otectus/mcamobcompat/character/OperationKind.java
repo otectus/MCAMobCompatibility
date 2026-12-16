@@ -43,7 +43,13 @@ public enum OperationKind {
      * removed as a role change and the person revealed, moving the actor's possessions only when the
      * person's own stamp proves it had not received them.
      */
-    RESOLVE_SETTLE;
+    RESOLVE_SETTLE,
+
+    /**
+     * A redemption committed in the store, found against entities saved before it: the stale hostile actor
+     * is removed as a role change and the redeemed person revealed, transferring possessions once if unstamped.
+     */
+    RESOLVE_REDEEM;
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);

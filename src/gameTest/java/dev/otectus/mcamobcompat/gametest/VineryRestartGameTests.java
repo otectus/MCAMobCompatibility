@@ -253,11 +253,9 @@ public final class VineryRestartGameTests {
 
             ServerPlayer crouchBuyer = TestPlayers.join(level, "VerifyCrouch", Vec3.atBottomCenterOf(SAVE_ANCHOR.south(2)), false);
             try {
-                crouchBuyer.setShiftKeyDown(true);
-                crouchBuyer.interactOn(winemaker, InteractionHand.MAIN_HAND);
-                crouchBuyer.setShiftKeyDown(false);
+                mcaCommand(person, crouchBuyer, "mcamobcompat_other");
                 h.assertTrue(crouchBuyer.containerMenu instanceof MerchantMenu,
-                        "Crouch-click after restart did not open Vinery merchant menu");
+                        "MCA's Other button after restart did not open Vinery merchant menu");
                 MerchantMenu menu = (MerchantMenu) crouchBuyer.containerMenu;
                 h.assertTrue(menu.getOffers().size() > offerIdx
                                 && menu.getOffers().get(offerIdx).getUses() == 1

@@ -76,8 +76,12 @@ public final class RecoveryOperations {
                         data.advanceTransition(entry, open.id(), TransitionStage.ASSOCIATION_COMMITTED, null, time,
                                 "committed at server start: the record had already moved to its new actor", null);
                     }
+                    CharacterState nextState = settledState(open.kind(), entry);
+                    if (nextState == CharacterState.RELEASED) {
+                        GuardIdentityStore.unlink(server, entry.uuid());
+                    }
                     data.advanceTransition(entry, open.id(), TransitionStage.CLEANED, null, time,
-                            "settled at server start from " + open.stage().id(), settledState(open.kind(), entry));
+                            "settled at server start from " + open.stage().id(), nextState);
                 }
                 case KEEP_FOR_REPAIR -> McaMobCompat.LOGGER.warn("Character {}: {} transition {} still needs an "
                         + "operator's repair: {}", entry.characterUuid(), open.kind().id(), open.id(), open.note());
@@ -110,7 +114,7 @@ public final class RecoveryOperations {
 
     private static CharacterState settledState(TransitionKind kind, GuardIdentityData.Entry entry) {
         return switch (kind) {
-            case RETURN_TO_CIVILIAN, SETTLE -> CharacterState.RELEASED;
+            case RETURN_TO_CIVILIAN, SETTLE, REDEEM -> CharacterState.RELEASED;
             case ENLIST, HOST_REPLACEMENT -> entry.proxyUuid() != null ? CharacterState.ACTIVE : null;
         };
     }
@@ -157,6 +161,7 @@ public final class RecoveryOperations {
                     case TRANSPORT -> CharacterTransport.tick(server, data, operation);
                     case FINISH_DEPARTURE -> CharacterDepartures.finishOperation(server, data, operation);
                     case RESOLVE_SETTLE -> CharacterSettlement.resolveOperation(server, data, operation);
+                    case RESOLVE_REDEEM -> CharacterRedemption.resolveOperation(server, data, operation);
                     default -> {
                     }
                 }

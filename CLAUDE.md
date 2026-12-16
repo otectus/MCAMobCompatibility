@@ -46,7 +46,7 @@ and `pack.mcmeta`. Never hard-code one elsewhere, this file included.
 .api.event      Forge-bus events: CharacterInteractEvent (a plain click on any character's actor; GuardInteractEvent
                 extends it), CharacterIdentityCreatedEvent (any new person), GuardIdentityCreatedEvent, GuardHeartsChangedEvent
 .bridge         character store and identity lifecycle: GuardIdentityData (schema 5 records, journal), GuardIdentityStore,
-                GuardIdentityView, GuardNames, GuardInteractions (the crouch gesture), GuardProxy (hidden MCA villager
+                GuardIdentityView, GuardNames, GuardInteractions (native-click replays with the crouch set), GuardProxy (hidden MCA villager
                 lifecycle, hide/reveal), GuardProxySync (per-tick mirroring), ProxyEffects
 .character      the adapter layer, loader-neutral: NativeCharacterAdapter(s) (selection order Workers, Recruits,
                 Pillager, Witch, Wandering Trader, the Illager adapters, Guard Villagers), CharacterTransitions (enlist, civilian return, promotion bracket, recovery),
@@ -65,15 +65,17 @@ and `pack.mcmeta`. Never hard-code one elsewhere, this file included.
 .combat         loader-neutral NPC-versus-NPC rules: CombatPolicy (pure crossfire decision, `[combat]`), CombatRelations
                 (who is whose ally or enemy), VillageDefender (an adapter's village-defence contract)
 .command        /mcamobcompat command; CharacterCommands (`characters` for operators, `character` for players)
-.hook           Hooks (12 contracts, armed & skipped state), HookPlugin (skips absent targets, counts injected call sites)
-.hook.mixin     9 optional Mixin classes: McaEditorSaveHook, McaCommandHook, McaDialogueHook (dialogue requests, and MCA's
+.hook           Hooks (13 contracts, armed & skipped state), HookPlugin (skips absent targets, counts injected call sites)
+.hook.mixin     10 optional Mixin classes: McaEditorSaveHook, McaCommandHook, McaDialogueHook (dialogue requests, and MCA's
                 answer list: mca.dialogue_answers), RecruitsConversionHook, McaModelAnimationHook (client only:
                 MCA's villager models under combat animations), McaCombatTaskHook (MCA 7.7.1+'s melee task to
                 Better Mob Combat), McaProxyHurtHook (0.3.4: MCA's villager hurt, so a hidden person takes only
                 this mod's relay before MCA reacts), McaTraderConstraintHook (0.3.5: MCA's constraint matching, so
                 the person of an actor with a shop shows MCA's Trade button: mca.trader_constraint),
                 EntityRenderHook (0.3.6, client only: EntityRenderDispatcher#render for non-LivingEntityRenderer
-                bridged characters such as GeckoLib casters: minecraft.entity_render)
+                bridged characters such as GeckoLib casters: minecraft.entity_render), McaScreenButtonHook (0.3.8,
+                client only: MCA's MCAScreens#getScreen, so a bridged person's main page gains the Other button
+                that opens the actor's native controls through MCA's own command: mca.other_button; client/OtherButton)
 .event          Forge-bus handlers: reload, conversion guard and recruit, village defence (GuardDefenseHandler) and
                 GuardAlerts (each adapter's defenders, by its own VillageDefender), chore safety,
                 GuardBridgeHandler (the interaction router), GuardProxyHandler (proxy lifecycle and redirects),
@@ -121,8 +123,8 @@ mod (`CharacterGameTests` is in the core namespace).
   options to SERVER. Current `[guard_villagers]` options: `blockGuardConversion`, `protectMcaVillagers`,
   `preventGuardFriendlyFire`, `retaliateAgainstPlayers`, `guardHelpRange`, `maxGuardsAlerted`,
   `treatGuardsAsMcaGuards` (bridges a guard to an MCA identity at all), `guardMcaInteraction`
-  (plain click opens MCA's own screen through the hidden proxy; crouch opens Guard Villagers'
-  inventory; off means stock gestures and no proxy), `recruitMcaVillagersAsGuards` (crouch-click
+  (plain click, standing or crouching, opens MCA's own screen through the hidden proxy, whose
+  Other button opens Guard Villagers' inventory; off means stock gestures and no proxy), `recruitMcaVillagersAsGuards` (crouch-click
   with a weapon recruits an MCA villager instead of blocking the conversion), `guardRecruitmentMode`
   (`NATIVE_GUARD`: enlist as a real guard, the default; `MCA_PROFESSION`: the 0.2 profession in place),
   `guardAppearance`, `guardShowNameTag`, `followAddonTargets` (an attack target an addon set on the
@@ -241,10 +243,10 @@ mod (`CharacterGameTests` is in the core namespace).
 - **Never import a class from MCA or an optional mod.** Detect with `ModList.get().isLoaded(...)`
   during `FMLCommonSetupEvent.enqueueWork`; refer to their content by registry-id string or `TagKey`.
   `checkJarContents` and `NoOptionalModStaticLinkTest` fail the build if this rule is broken.
-  **Exception:** fourteen exact classes in `NoOptionalModStaticLinkTest.DOTTED_ALLOWLIST` / `checkJarContents` may name a foreign root as dot-form string literals, for reflection or as
+  **Exception:** fifteen exact classes in `NoOptionalModStaticLinkTest.DOTTED_ALLOWLIST` / `checkJarContents` may name a foreign root as dot-form string literals, for reflection or as
   a Mixin target, each for its own roots only: `mca/McaBinding` and `hook/mixin/` `McaEditorSaveHook`,
-  `McaCommandHook`, `McaDialogueHook`, `McaModelAnimationHook`, `McaCombatTaskHook`, `McaProxyHurtHook` and
-  `McaTraderConstraintHook` (MCA's three roots);
+  `McaCommandHook`, `McaDialogueHook`, `McaModelAnimationHook`, `McaCombatTaskHook`, `McaProxyHurtHook`,
+  `McaScreenButtonHook` and `McaTraderConstraintHook` (MCA's three roots);
   `integration/recruits/RecruitsBinding` and `hook/mixin/RecruitsConversionHook` (`com.talhanation.recruits`);
   `integration/workers/WorkersBinding` (`com.talhanation.workers`); `client/TownsteadRenderBridge`
   (`com.aetherianartificer.townstead`); `client/AnimationBridge` (`bmc_re.better_mob_combat`, `dev.kosmx.playerAnim`);

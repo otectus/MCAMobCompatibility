@@ -2,20 +2,25 @@ package dev.otectus.mcamobcompat.integration;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.integration.alexsmobs.AlexsMobsModule;
+import dev.otectus.mcamobcompat.integration.bountiful.BountifulVillagerModule;
 import dev.otectus.mcamobcompat.integration.dragnlivestock.DragnLivestockModule;
 import dev.otectus.mcamobcompat.integration.dwarfstyranny.DwarfsTyrannyModule;
 import dev.otectus.mcamobcompat.integration.geneticanimals.GeneticAnimalsModule;
 import dev.otectus.mcamobcompat.integration.goblins.GoblinsTyrannyModule;
 import dev.otectus.mcamobcompat.integration.guardribbits.GuardRibbitsModule;
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersModule;
+import dev.otectus.mcamobcompat.integration.huntersreturn.HuntersReturnModule;
 import dev.otectus.mcamobcompat.integration.icysbetterhorses.IcysBetterHorsesModule;
 import dev.otectus.mcamobcompat.integration.kobolds.KoboldsModule;
+import dev.otectus.mcamobcompat.integration.magicrealms.MagicRealmsModule;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsModule;
 import dev.otectus.mcamobcompat.integration.ribbits.RibbitsModule;
 import dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersModule;
 import dev.otectus.mcamobcompat.integration.swem.SwemModule;
+import dev.otectus.mcamobcompat.integration.valarian.ValarianConquestModule;
 import dev.otectus.mcamobcompat.integration.vanilla.VanillaCharactersModule;
 import dev.otectus.mcamobcompat.integration.vinery.VineryModule;
+import dev.otectus.mcamobcompat.integration.visitingvillagers.VisitingVillagersModule;
 import dev.otectus.mcamobcompat.integration.workers.WorkersModule;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
@@ -47,6 +52,11 @@ public final class ModIntegrations {
     private static final KoboldsModule KOBOLDS = new KoboldsModule();
     private static final DwarfsTyrannyModule DWARFS_TYRANNY = new DwarfsTyrannyModule();
     private static final GoblinsTyrannyModule GOBLINS_TYRANNY = new GoblinsTyrannyModule();
+    private static final MagicRealmsModule MAGIC_REALMS = new MagicRealmsModule();
+    private static final HuntersReturnModule HUNTERS_RETURN = new HuntersReturnModule();
+    private static final ValarianConquestModule VALARIAN_CONQUEST = new ValarianConquestModule();
+    private static final VisitingVillagersModule VISITING_VILLAGERS = new VisitingVillagersModule();
+    private static final BountifulVillagerModule BOUNTIFUL_VILLAGER = new BountifulVillagerModule();
     private static final VanillaCharactersModule VANILLA = new VanillaCharactersModule();
     private static final dev.otectus.mcamobcompat.integration.carryon.CarryOnModule CARRY_ON =
             new dev.otectus.mcamobcompat.integration.carryon.CarryOnModule();
@@ -61,7 +71,8 @@ public final class ModIntegrations {
 
     private static final List<IntegrationModule> MODULES = List.of(GUARD_VILLAGERS, SWEM, GENETIC_ANIMALS,
             DRAGN_LIVESTOCK, ICYS_BETTER_HORSES, ALEXS_MOBS, RECRUITS, WORKERS, SEA_DWELLERS, VINERY,
-            RIBBITS, GUARD_RIBBITS, KOBOLDS, DWARFS_TYRANNY, GOBLINS_TYRANNY, VANILLA, CARRY_ON,
+            RIBBITS, GUARD_RIBBITS, KOBOLDS, DWARFS_TYRANNY, GOBLINS_TYRANNY, MAGIC_REALMS, HUNTERS_RETURN,
+            VALARIAN_CONQUEST, VISITING_VILLAGERS, BOUNTIFUL_VILLAGER, VANILLA, CARRY_ON,
             MOB_PLAYER_ANIMATOR, BETTER_MOB_COMBAT, BETTER_MOB_COMBAT_REIMAGINED, TOWNSTEAD);
 
     private static final Map<String, IntegrationModule> BY_NAMESPACE = new HashMap<>();
@@ -235,6 +246,26 @@ public final class ModIntegrations {
 
     public static GoblinsTyrannyModule goblinsTyranny() {
         return GOBLINS_TYRANNY;
+    }
+
+    public static MagicRealmsModule magicRealms() {
+        return MAGIC_REALMS;
+    }
+
+    public static HuntersReturnModule huntersReturn() {
+        return HUNTERS_RETURN;
+    }
+
+    public static ValarianConquestModule valarianConquest() {
+        return VALARIAN_CONQUEST;
+    }
+
+    public static VisitingVillagersModule visitingVillagers() {
+        return VISITING_VILLAGERS;
+    }
+
+    public static BountifulVillagerModule bountifulVillager() {
+        return BOUNTIFUL_VILLAGER;
     }
 
     /** Pillagers and Wandering Traders as MCA characters: built in, needing no optional mod. */

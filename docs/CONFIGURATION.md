@@ -42,6 +42,11 @@ Disabling a module makes MCA: Mob Compatibility completely ignore that mod's ent
 | `kobolds` | boolean | `true` | Enables Kobolds! (`kobolds`) adult Kobold integration (`0.3.8`), excluding juveniles and undead Kobolds. |
 | `dwarfsTyranny` | boolean | `true` | Enables Dwarf's Tyranny (`dwarfs_tyranny`) living colony Dwarf integration (`0.3.8`). |
 | `goblinsTyranny` | boolean | `true` | Enables Goblin's Tyranny (`goblins_tyranny`) peaceful/neutral tavern and trader Goblin integration (`0.3.8`). |
+| `magicRealms` | boolean | `true` | Enables Magic Realms (`magic_realms`, NeoForge 1.21.1 only) Tavernkeep, mercenaries, and Bandits (`0.4.1`). Dormant on Forge 1.20.1. |
+| `huntersReturn` | boolean | `true` | Enables Hunter's Return (`hunters_return`) Hunter Illager integration (`0.4.1`). |
+| `valarianConquest` | boolean | `true` | Enables Valarian Conquest (`valarian_conquest`) Citizens, Soldiers, and Archers integration (`0.4.1`). |
+| `visitingVillagers` | boolean | `true` | Enables Visiting Villagers (`visitingvillagers` by `redstone3game`) temporary guest integration (`0.4.1`). |
+| `bountifulVillager` | boolean | `true` | Enables Bountiful Villager (`bountiful_npc`) receptionist and Bounty Board integration directly on real MCA villagers (`0.4.1`). |
 | `carryOn` | boolean | `true` | Enables Carry On (`carryon`) transport tracking for bridged characters. Off: characters cannot be carried. |
 | `townstead` | boolean | `true` | Enables Townstead (`townstead`) Roots, species rig, scale, and livery visual mirroring onto MCA render views. |
 | `betterMobCombat` | boolean | `true` | Enables combat animation bridging and MCA model alignment for Better Mob Combat (via Mob Player Animator) and Better Mob Combat - Reimagined. |
@@ -57,6 +62,7 @@ Client options can only fall back to native rendering or native sounds; they nev
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `mcaAppearance` | boolean | `true` | Master client toggle to draw bridged characters as their MCA persons where allowed by the server. `false` draws every NPC using its own mod's model. |
+| `keepOriginalGuardRecruitWorkerModels` | boolean | `false` | *(Added in `0.4.1`.)* Keeps original models, renderers, textures, animations, and armor for **Guard Villagers**, **Villager Recruits**, and **Villager Workers** (including promoted roles) on this client while preserving MCA identities, voice-follows-native rules, AI, inventories, and permissions. Other guards (such as **Guard Ribbits**) and unrelated characters stay unchanged. |
 | `nativeRenderTypes` | list of strings | `[]` | List of entity type IDs (e.g., `["recruits:nomad"]`) this client always draws with their native model. |
 | `animationBridge` | boolean | `true` | Animates MCA-drawn characters and villagers with Better Mob Combat / Better Mob Combat - Reimagined weapon stances, combos, and ranged recoil. |
 | `roleOutfits` | boolean | `true` | Draws role overlays (`recruit`, `noble`, `worker`, `cook`) over serving characters' own clothes where enabled on the server. |
@@ -85,6 +91,16 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 | `kobolds` | boolean | `true` | Use MCA voices for adult Kobolds while `[kobolds] useKoboldMcaAppearance = true` (music items like `music_kobblestone` stay untouched). |
 | `dwarfsTyranny` | boolean | `true` | Use MCA voices for living Dwarves while `[dwarfs_tyranny] useDwarfMcaAppearance = true`. |
 | `goblinsTyranny` | boolean | `true` | Use MCA voices for eligible Goblins while `[goblins_tyranny] useGoblinMcaAppearance = true` (Bard music and anvil/ambient cues stay native). |
+| `magicRealms` | boolean | `true` | Use MCA voices for Magic Realms Tavernkeep, mercenaries, and humans while rendered as MCA *(NeoForge 1.21.1)*. |
+| `huntersReturn` | boolean | `true` | Use MCA voices for Hunter's Return Hunter Illagers while rendered as MCA. |
+| `valarianConquest` | boolean | `true` | Use MCA voices for Valarian Conquest Citizens, Soldiers, and Archers while rendered as MCA. |
+| `visitingVillagers` | boolean | `true` | Use MCA voices for Visiting Villagers while rendered as MCA. |
+
+### `[surrender]` *(Client)*
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `showSurrenderText` | boolean | `true` | *(Added in `0.4.1`.)* Shows automatic unsolicited action-bar surrender notices when an eligible enemy yields nearby or after combat. `false` hides those unsolicited notices on this client only while keeping raised hands, native white flags, state sync, intentional right-click interaction help, and redemption feedback intact. |
 
 ---
 
@@ -98,7 +114,7 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 | `recruitMcaVillagersAsGuards` | boolean | `true` | — | Turns the blocked crouch-right-click weapon gesture into safe enlistment (`guardRecruitmentMode`). Requires `blockGuardConversion = true`. |
 | `guardRecruitmentMode` | `NATIVE_GUARD`, `MCA_PROFESSION` | `NATIVE_GUARD` | — | `NATIVE_GUARD`: creates a Guard Villagers guard keeping the exact MCA villager hidden behind it (needs `treatGuardsAsMcaGuards` & `guardMcaInteraction`). `MCA_PROFESSION`: assigns MCA's `mca:guard` profession in place. |
 | `treatGuardsAsMcaGuards` | boolean | `true` | — | Gives `#mcamobcompat:guard` entities persistent MCA identities (name, gender, personality, hearts) while Guard Villagers is active. |
-| `guardMcaInteraction` | boolean | `true` | — | Pairs each bridged guard with a hidden MCA villager so plain right-click opens MCA's screen and crouch-right-click opens Guard Villagers' inventory. Requires `treatGuardsAsMcaGuards`. |
+| `guardMcaInteraction` | boolean | `true` | — | Pairs each bridged guard with a hidden MCA villager so plain right-click opens MCA's screen and its **Other** button opens Guard Villagers' inventory. Requires `treatGuardsAsMcaGuards`. |
 | `guardAppearance` | `MCA`, `NATIVE` | `MCA` | — | Server policy for drawing bridged guards as their MCA person (`MCA`) or Guard Villagers' model (`NATIVE`). |
 | `guardShowNameTag` | boolean | `true` | — | Permanently shows the guard's rolled/MCA name above its head. Turning off stops new guards from receiving one without stripping existing nameplates. |
 | `protectMcaVillagers` | boolean | `true` | — | Alerts nearby guards when a hostile mob attacks or targets an MCA villager or Villager Workers worker. |
@@ -114,7 +130,7 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 | Key | Type / Values | Default | Range | Effect |
 |---|---|---|---|---|
 | `mcaCharacters` | boolean | `true` | — | Gives all Villager Recruits soldiers, companions, and nobles persistent MCA persons. |
-| `mcaInteraction` | boolean | `true` | — | Plain right-click opens MCA's screen; crouch-right-click opens Recruits' inventory/orders or hire screen. |
+| `mcaInteraction` | boolean | `true` | — | Plain right-click opens MCA's screen; its **Other** button opens Recruits' inventory/orders or hire screen. |
 | `appearance` | `MCA`, `NATIVE` | `MCA` | — | Server policy for drawing recruits as MCA persons or Recruits models. |
 | `villagerConversion` | `ENLIST`, `BLOCK` | `ENLIST` | — | `ENLIST`: noble hires targeting an MCA villager enlist that same person through Recruits' emerald payment/ownership. `BLOCK`: refuses the hire unpaid. At a Recruits work block, `ENLIST` makes the same person one unowned recruit of that block's type and `BLOCK` leaves them jobless. Noble conversions are always blocked. |
 | `lawEnforcement` | boolean | `false` | — | Assigns MCA's `mca:guard` profession to recruits' hidden persons so MCA: Crime and MCA: Reputation treat them as law enforcement. |
@@ -133,7 +149,7 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 | Key | Type / Values | Default | Effect |
 |---|---|---|---|
 | `mcaCharacters` | boolean | `true` | Gives Villager Workers villagers persistent MCA persons. |
-| `mcaInteraction` | boolean | `true` | Plain right-click opens MCA's screen; crouch-right-click opens Workers' management screen (for owners) or merchant stall (for customers). |
+| `mcaInteraction` | boolean | `true` | Plain right-click opens MCA's screen; its **Other** button opens Workers' management screen (for owners) or merchant stall (for customers). |
 | `appearance` | `MCA`, `NATIVE` | `MCA` | Server policy for drawing workers as MCA persons or Workers models. |
 | `preventFriendlyFire` | boolean | `false` | Stops workers from targeting MCA villagers under inherited Recruits owner-attack rules. |
 | `showNameTag` | boolean | `false` | Permanently shows the worker's MCA name above its head. |
@@ -175,6 +191,22 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 | `appearance` | `MCA`, `NATIVE` | `MCA` | Draws bridged Witches as MCA persons or vanilla models. |
 | `includeSpecialMobs` | boolean | `true` | Also bridges Special Mobs (`specialmobs`) themed Witch subclasses while `[witches] enabled` is `true`. |
 
+### `[surrender]`
+
+*(Added in `0.4.0`. Server-authoritative rules synced automatically to connected clients over protocol `4`. Out-of-range numbers clamp safely; invalid `redemptionItem` IDs log one warning and fall back to `minecraft:emerald`.)*
+
+| Key | Type / Values | Default | Range | Effect |
+|---|---|---|---|---|
+| `enabled` | boolean | `true` | — | Enables hostile surrender, disarming, retaliation truces, and item-offer redemption. Switching off cleans active surrender goals/state safely. |
+| `unarmedSpawnChance` | double | `0.10` | `0.0`–`1.0` | Probability (`10%`) that a freshly spawned normally armed eligible hostile starts calmly surrendered without generating a free weapon drop. Never rerolled on load. |
+| `disarmChance` | double | `0.10` | `0.0`–`1.0` | Probability (`10%`) per surviving direct primary player melee hit dealing at least `disarmMinDamage` to disarm/surrender the target (also applies to casters and naturally unarmed actors). |
+| `disarmMinDamage` | double | `4.0` | `0.0`–`1024.0` | Minimum actual post-mitigation health damage (`4.0` = `2` hearts) required to roll `disarmChance`. |
+| `lowHealthFraction` | double | `0.25` | `0.0`–`1.0` | Surviving direct primary player melee hits leaving health at or below this fraction of max health (`25%`) guarantee surrender even without a weapon or successful disarm roll. `0.0` disables health-threshold surrender. |
+| `eliteLowHealthFraction` | double | `0.10` | `0.0`–`1.0` | *(Added in `0.4.1`.)* Maximum fraction of effective max health at or below which an eligible elite/miniboss in `#mcamobcompat:surrender_elites` guarantees surrender from a surviving direct primary player melee hit (effective gate is `min(lowHealthFraction, eliteLowHealthFraction)`). Elites never spawn surrendered, never disarm on heavy hits, and never yield from missing equipment; mobs in `#mcamobcompat:surrender_excluded` never surrender. |
+| `retaliationTicks` | integer | `600` | `0`–`72000` | Duration (`600` ticks = `30` seconds) that a subsequent damaging hit from a living aggressor breaks calm surrender and permits retaliation before calming down again. `0` disables retaliation. |
+| `redemptionItem` | string | `"minecraft:emerald"` | Valid item ID | Registry ID (`namespace:path`) of the item consumed (1 per redemption in Survival; free in Creative) when right-clicking a calmly surrendered hostile to redeem them into a resident MCA villager. |
+| `allowDialogue` | boolean | `true` | — | *(Added in `0.4.1`.)* Allows players to open MCA dialogue on calmly surrendered hostiles when interacting empty-handed (supporting parley and in-dialogue redemption when paired with MCA: Conversations; synced via `ProxyPairs.Policy.SURRENDER_DIALOGUE`). |
+
 ### `[wandering_traders]`
 
 | Key | Type / Values | Default | Effect |
@@ -191,10 +223,59 @@ Applies only to bridged actors currently drawn as their MCA persons, honoring MC
 | Key | Type | Default | Effect |
 |---|---|---|---|
 | `mcaCharacters` | boolean | `true` | Bridges eligible Mermorph traders (`11` types on 1.20.1; variants `1..12` on `seadwellers:mermorph` on 1.21.1) into persistent `RESIDENT` MCA identities automatically, including existing worlds. `random_mermorph`, `ocean_dragon`, wildlife, and enemies remain unbridged. |
-| `mcaInteraction` | boolean | `true` | Plain right-click opens MCA's screen; MCA's **Trade** button, crouch + right-click, and `/mcamobcompat character trade` execute a 1-for-1 native barter. Holding a Seashell in main hand continues to perform native role/variant switching directly. |
+| `mcaInteraction` | boolean | `true` | Plain right-click opens MCA's screen; MCA's **Trade** or **Other** button, and `/mcamobcompat character trade` execute a 1-for-1 native barter. Holding a Seashell in main hand continues to perform native role/variant switching directly. |
 | `useAquaticMcaAppearance` | boolean | `false` | Default `false` keeps Sea Dwellers' own model, textures, and animations. Setting `true` renders eligible Mermorphs as custom water-themed MCA villagers (original gill/scale/fin/glow art and role outfits). Server-authoritative world setting synced to clients within ~1s on reload without respawning traders or altering identities, hearts, or trade behavior. |
 | `blockVillagerConversion` | boolean | `true` | Blocks `#seadwellers:mermorph_turn_items` (Heart of the Sea) from discarding adult MCA villagers and bridged Wandering Traders underwater. |
 | `showNameTag` | boolean | `false` | Shows a persistent nameplate above bridged Mermorphs. |
+
+### `[magic_realms]`
+
+*(Added in `0.4.1`. Applicable on NeoForge `1.21.1` when Magic Realms `magic_realms` is installed and `[modules] magicRealms = true`; dormant on Forge `1.20.1`.)*
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `mcaCharacters` | boolean | `true` | Bridges `magic_realms:tavernkeep` and all 9 mercenary types (`SERVICE`) into persistent MCA villager identities while preserving contracts, ownership, and native items. |
+| `appearance` | `MCA`, `NATIVE` | `MCA` | Client display policy for bridged Magic Realms humanoids. |
+| `bandits` | boolean | `true` | Bridges hostile `magic_realms:bandit` actors as surrender-eligible hostiles *(undead `magic_realms:tim`, creatures/summons, and spell helpers stay excluded)*. |
+| `showNameTag` | boolean | `false` | Shows a persistent nameplate above bridged Magic Realms NPCs drawn as MCA. |
+
+### `[hunters_return]`
+
+*(Added in `0.4.1`. Enabled when Hunter's Return `hunters_return` is installed and `[modules] huntersReturn = true`.)*
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `mcaCharacters` | boolean | `true` | Gives Hunter Illagers (`hunters_return:hunter`) persistent hostile MCA identities eligible for surrender & redemption while preserving hunting, bow/boomerang combat, food healing, and secondary gear. |
+| `appearance` | `MCA`, `NATIVE` | `MCA` | Client display policy for bridged Hunter Illagers. |
+| `showNameTag` | boolean | `false` | Shows a persistent nameplate above bridged Hunter Illagers drawn as MCA. |
+
+### `[valarian_conquest]`
+
+*(Added in `0.4.1`. Enabled when Valarian Conquest `valarian_conquest` is installed and `[modules] valarianConquest = true`.)*
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `mcaCharacters` | boolean | `true` | Bridges Citizens (`male_citizen`, `female_citizen`), Soldiers (`soldier`), and Archers (`archer`) with Scoreboard Team faction allegiance, owner-only controls, and citizen-to-fighter promotion continuity. |
+| `appearance` | `MCA`, `NATIVE` | `MCA` | Client display policy for bridged Valarian Conquest citizens and fighters. |
+| `showNameTag` | boolean | `false` | Shows a persistent nameplate above bridged Valarian Conquest NPCs drawn as MCA. |
+
+### `[visiting_villagers]`
+
+*(Added in `0.4.1`. Enabled when redstone3game's Visiting Villagers `visitingvillagers` is installed and `[modules] visitingVillagers = true`.)*
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `mcaCharacters` | boolean | `true` | Treats temporary `visitor`, `baby_visitor`, and `wandering_visitor` guests as `VISITOR` MCA identities with live offers and schedules while refusing permanent population settlement. |
+| `appearance` | `MCA`, `NATIVE` | `NATIVE` | Client display policy (`NATIVE` default preserves native guest models and upstream spawn checks). |
+| `showNameTag` | boolean | `false` | Shows a persistent nameplate above bridged Visiting Villagers drawn as MCA. |
+
+### `[bountiful_villager]`
+
+*(Added in `0.4.1`. Enabled when Bountiful Villager `bountiful_npc` is installed and `[modules] bountifulVillager = true`.)*
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `enabled` | boolean | `true` | Connects `bountiful_npc:receptionist` directly on real MCA villagers (`VillagerEntityMCA`), preserving board links across MCA conversion, sneak-click MCA access alongside plain-click Bounty Board / atomic turn-in / dialogue access, and role cleanup when changing professions. |
 
 ### `[irons_spellbooks]`
 
@@ -211,7 +292,7 @@ Each `0.3.8` species section lives in `<world>/serverconfig/mcamobcompat-server.
 
 | Section | Social Behavior Key (`default = true`) | Themed Appearance Key (`default = false`) | Nameplate Key (`default = false`) | Special Preservation & Role Notes |
 |---|---|---|---|---|
-| `[ribbits]` | `mcaCharacters` | `useRibbitMcaAppearance` | `showNameTag` | All 5 Ribbit professions; Merchant & Fisherman trades via **Trade** / crouch-click; crouch + Amethyst Shard sets home; instrument music untouched. |
+| `[ribbits]` | `mcaCharacters` | `useRibbitMcaAppearance` | `showNameTag` | All 5 Ribbit professions; Merchant & Fisherman trades via **Trade** / **Other**; crouch + Amethyst Shard sets home; instrument music untouched. |
 | `[guard_ribbits]` | `mcaCharacters` | `useGuardRibbitMcaAppearance` | `showNameTag` | Marsh Guard Ribbit (`SERVICE` defender); preserves native shield blocking, spears, targeting, and Ribbits coexistence. |
 | `[kobolds]` | `mcaCharacters` | `useKoboldMcaAppearance` | `showNameTag` | Adult Kobolds (`kobold_child`/babies, `kobold_zombie`, `kobold_skeleton` excluded); preserves Emerald/Captain barter, Amethyst Shard breeding/healing, unfound Rascal loot, and 1.20.1 promotion continuity. |
 | `[dwarfs_tyranny]` | `mcaCharacters` | `useDwarfMcaAppearance` | `showNameTag` | 6 living colony Dwarves (`skeleton_dwarf_*` & `golem_mole` excluded); preserves shops, King **Quests** (no move/follow), Gem Requests, Dwarf Reputation rules, and 4-color braided beards. |
@@ -292,3 +373,14 @@ All four combinations of `mcaCharacters` and `use*McaAppearance` are supported a
 | `[dragn_livestock]` | `recognizeLivestock` | boolean | `true` | Recognizes DragN's Livestock Overhaul O-Animals as livestock/mounts. |
 | `[icys_better_horses]` | `recognizeOwnership` | boolean | `true` | Reads Icy's Better Horses ownership for hunting and riding protection. |
 | `[alexs_mobs]` | `recognizeAnimals` | boolean | `true` | Classifies Alex's Mobs' 4 ground mounts and 20 tamable pets (when off, tamed animals are still protected by vanilla ownership). |
+
+### `[townstead]` *(Added in `0.4.2`)*
+
+Configures Townstead physiological needs simulation for eligible bridged MCA characters when **Townstead** (`townstead`) is installed alongside `[modules] townstead = true`:
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `needs` | boolean | `true` | Enables Townstead physiological needs AI (`TownsteadNeedsGoal` / `TownsteadNeedsController`), speed/health bridging, and natural recovery for participating bridged characters. |
+| `needsHarm` | boolean | `true` | Mirrors Townstead starvation, dehydration, and thermal crisis harm onto participating bridged actors (capped non-lethally unless Townstead's own `needsCanKill` setting allows fatality). |
+| `needsRest` | boolean | `true` | Allows fatigued land-based bridged characters (`RESIDENT_STANDARD` and `VISITOR_GUEST`) to seek nearby unoccupied beds and recover energy when off-duty or exhausted. |
+| `needsThermalRelief` | boolean | `true` | Allows thermally stressed bridged characters (Townstead `0.8+`) to seek nearby warmth, cooling, or shelter when safe. |

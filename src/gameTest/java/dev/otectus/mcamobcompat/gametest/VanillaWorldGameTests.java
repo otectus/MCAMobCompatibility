@@ -145,10 +145,12 @@ public final class VanillaWorldGameTests {
         normal(level);
         noTraderArrivals(level);
         TestPlayers.clearLeftovers(level);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance, 0.0D);
     }
 
     @AfterBatch(batch = "vanilla_raid")
     public static void afterRaid(ServerLevel level) {
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance);
         restore(level);
     }
 
@@ -161,13 +163,21 @@ public final class VanillaWorldGameTests {
         ConfigAccess.pin(McaMobCompatConfig.SERVER.witchesEnabled, false);
         // A raid's Vindicators and Evokers are characters too since 0.3.2: the control bridges none of its raiders.
         ConfigAccess.pin(McaMobCompatConfig.SERVER.illagersEnabled, false);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.huntersReturnMcaCharacters, false);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.valarianConquestMcaCharacters, false);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.magicRealmsMcaCharacters, false);
+        dev.otectus.mcamobcompat.classification.ClassificationCache.invalidate();
     }
 
     @AfterBatch(batch = "vanilla_raid_control")
     public static void afterRaidControl(ServerLevel level) {
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.magicRealmsMcaCharacters);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.valarianConquestMcaCharacters);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.huntersReturnMcaCharacters);
         ConfigAccess.unpin(McaMobCompatConfig.SERVER.illagersEnabled);
         ConfigAccess.unpin(McaMobCompatConfig.SERVER.witchesEnabled);
         ConfigAccess.unpin(McaMobCompatConfig.SERVER.pillagersEnabled);
+        dev.otectus.mcamobcompat.classification.ClassificationCache.invalidate();
         restore(level);
     }
 
@@ -175,10 +185,12 @@ public final class VanillaWorldGameTests {
     public static void beforePatrol(ServerLevel level) {
         normal(level);
         TestPlayers.clearLeftovers(level);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance, 0.0D);
     }
 
     @AfterBatch(batch = "vanilla_patrol")
     public static void afterPatrol(ServerLevel level) {
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance);
         restore(level);
     }
 
@@ -188,12 +200,16 @@ public final class VanillaWorldGameTests {
         TestPlayers.clearLeftovers(level);
         ConfigAccess.pin(McaMobCompatConfig.SERVER.pillagersEnabled, false);
         ConfigAccess.pin(McaMobCompatConfig.SERVER.illagersEnabled, false);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.huntersReturnMcaCharacters, false);
+        dev.otectus.mcamobcompat.classification.ClassificationCache.invalidate();
     }
 
     @AfterBatch(batch = "vanilla_patrol_control")
     public static void afterPatrolControl(ServerLevel level) {
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.huntersReturnMcaCharacters);
         ConfigAccess.unpin(McaMobCompatConfig.SERVER.illagersEnabled);
         ConfigAccess.unpin(McaMobCompatConfig.SERVER.pillagersEnabled);
+        dev.otectus.mcamobcompat.classification.ClassificationCache.invalidate();
         restore(level);
     }
 

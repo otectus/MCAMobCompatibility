@@ -132,6 +132,14 @@ public final class CharacterCommandRouter {
             return null;
         }
         Mob owner = GuardProxy.guardOf(identity);
+        if (OTHER.equals(command.trim().toLowerCase(Locale.ROOT))) {
+            Hooks.called(Hooks.MCA_COMMAND);
+            return openOther(owner, identity, player);
+        }
+        if (CharacterActions.blockGatedCommand(owner, identity, player, command)) {
+            Hooks.called(Hooks.MCA_COMMAND);
+            return Boolean.TRUE;
+        }
         NativeCharacterAdapter deciding = owner != null ? NativeCharacterAdapters.claimant(owner)
                 : CharacterActions.adapterOfIdentity(player.getServer(), identity.getUUID());
         if (deciding != null && deciding.decidesMcaActions()) {
@@ -176,6 +184,43 @@ public final class CharacterCommandRouter {
         }
         tell(player, result.reasonKey(), actor == null ? identity : actor);
         return Boolean.TRUE;
+    }
+
+    /**
+     * The command MCA sends for this mod's Other button on its screen ({@code client.OtherButton}): the button's
+     * identifier, {@code gui.button.mcamobcompat_other}, without MCA's prefix.
+     */
+    public static final String OTHER = "mcamobcompat_other";
+
+    /**
+     * MCA's Other button: the actor's native controls, opened as {@code /mcamobcompat character controls} opens them,
+     * with the same checks. MCA's own session with the player is closed first, as MCA's own Trade does, and MCA is
+     * answered {@code false}, so it closes nothing after the native screen has opened.
+     */
+    private static Boolean openOther(Mob actor, Villager identity, ServerPlayer player) {
+        NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.bridging(actor);
+        if (adapter == null || !adapter.hasNativeInterface(actor)) {
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.character.not_bridged"), true);
+            return Boolean.TRUE;
+        }
+        if (!actor.isAlive() || actor.isRemoved()) {
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.command.actor_unavailable",
+                    identity.getName()), true);
+            return Boolean.TRUE;
+        }
+        if (actor.level() != player.level() || player.distanceToSqr(actor) > 8.0D * 8.0D) {
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.character.too_far"), true);
+            return Boolean.TRUE;
+        }
+        SocialAccess access = adapter.socialAccess(actor, player);
+        if (!access.allowed()) {
+            player.displayClientMessage(Component.translatable(access.reasonKey(), actor.getName()), true);
+            return Boolean.TRUE;
+        }
+        McaBinding.stopInteracting(identity);
+        McaBinding.clearInteractingPlayer(identity);
+        adapter.openNativeControls(player, actor);
+        return Boolean.FALSE;
     }
 
     /** MCA's Go Home command, from its Locations page. */
@@ -500,6 +545,11 @@ public final class CharacterCommandRouter {
                 && !adapter.socialPauseInterrupted(actor)) {
             PAUSES.put(actor.getUUID(), new Pause(player, actor.level().getGameTime() + ticks));
         }
+    }
+
+    /** Whether {@code actor} is currently paused for an open MCA conversation. */
+    public static boolean isPaused(Mob actor) {
+        return actor != null && PAUSES.containsKey(actor.getUUID());
     }
 
     /** Holds a paused actor still for this tick, or ends the pause. */

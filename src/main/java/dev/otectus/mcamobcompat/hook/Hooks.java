@@ -67,10 +67,31 @@ public final class Hooks {
     public static final String MCA_TRADER_CONSTRAINT = "mca.trader_constraint";
 
     /**
+     * MCA's screen layouts, on their way out (client only): the main page of a bridged person whose actor has native
+     * controls gains an Other button, which opens those controls through MCA's own command.
+     */
+    public static final String MCA_OTHER_BUTTON = "mca.other_button";
+
+    /**
      * Vanilla's {@code EntityRenderDispatcher#render}, at its head (client only): bridged characters whose native
      * renderer does not extend {@code LivingEntityRenderer} (such as GeckoLib casters) swap in their MCA view here.
      */
     public static final String ENTITY_RENDER = "minecraft.entity_render";
+
+    /**
+     * Vanilla's {@code Entity#playSound(SoundEvent, float, float)}, at its head (server and client):
+     * upgrades vocal sounds on paired actors to entity-bound broadcasts on the server and resolves
+     * client-originated vocal cries directly by actor identity, leaving fall impact thuds untouched.
+     */
+    public static final String ENTITY_SOUND = "minecraft.entity_sound";
+
+    /**
+     * Vanilla's {@code LivingEntity#isPickable()}, at its head (server and client): returns {@code false} for
+     * hidden MCA identity proxies so custom raycast projectiles (such as TaCZ bullets) and pick queries pass
+     * cleanly through to the live actor without consuming pierce or cancelling the shot, while ordinary and
+     * revealed MCA villagers stay pickable.
+     */
+    public static final String LIVING_PROXY_PICKABLE = "minecraft.living_proxy_pickable";
 
     /**
      * One hook's contract: what it hooks, where, and what happens when it is missing. Targets are
@@ -165,8 +186,16 @@ public final class Hooks {
                     "MCA Reborn 7.6.20-7.7.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "server",
                     "runs for every villager; the person of an actor that keeps a shop of its own gains MCA's "
                             + "trader standing (TRADER, never NOT_TRADER), in MCA's own set", "return",
-                    "MCA's screen shows no Trade button for such a person; a crouching click and "
-                            + "/mcamobcompat character trade still open the shop, as before 0.3.5"),
+                    "MCA's screen shows no Trade button for such a person; its Other button and "
+                            + "/mcamobcompat character trade still open the shop"),
+            new Contract(MCA_OTHER_BUTTON, "mca",
+                    "<mca root>.client.gui.MCAScreens",
+                    "getScreen(Ljava/lang/String;)Ljava/util/Optional;",
+                    "MCA Reborn 7.6.20-7.7.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "client",
+                    "runs for every layout; MCA's main page of a bridged person whose actor has native controls "
+                            + "gains an Other button, sent to the server as MCA's own command", "return",
+                    "MCA's screen shows no Other button; /mcamobcompat character controls still opens the native "
+                            + "controls"),
             new Contract(ENTITY_RENDER, "minecraft",
                     "net.minecraft.client.renderer.entity.EntityRenderDispatcher",
                     "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;"
@@ -175,7 +204,25 @@ public final class Hooks {
                     "runs for every entity; replaces non-LivingEntityRenderer bridged mobs (such as GeckoLib casters) "
                             + "with their MCA character view",
                     "head",
-                    "mobs rendered outside LivingEntityRenderer keep their native non-MCA model"));
+                    "mobs rendered outside LivingEntityRenderer keep their native non-MCA model"),
+            new Contract(ENTITY_SOUND, "minecraft",
+                    "net.minecraft.world.entity.Entity",
+                    "playSound(Lnet/minecraft/sounds/SoundEvent;FF)V (m_5496_ on Forge)",
+                    "Minecraft 1.20.1 (Forge), 1.21.1 (NeoForge)", "server",
+                    "routes vocal Entity#playSound calls on paired actors with exact actor identity so falls "
+                            + "and adjacent mobs never drop or cross-talk MCA voices",
+                    "head",
+                    "fall hurt/ambient sounds emitted via Entity#playSound stay position-only"),
+            new Contract(LIVING_PROXY_PICKABLE, "minecraft",
+                    "net.minecraft.world.entity.LivingEntity",
+                    "isPickable()Z (m_6087_ on Forge)",
+                    "Minecraft 1.20.1 (Forge), 1.21.1 (NeoForge)", "server",
+                    "returns false for hidden MCA identity proxies on both sides so raycasts, vanilla "
+                            + "projectiles, and custom projectile queries (e.g. TaCZ) never intercept or consume hits "
+                            + "on a hidden proxy while ordinary and revealed MCA villagers stay pickable",
+                    "head",
+                    "vanilla projectiles still skip via ProjectileImpactEvent, but custom raycast projectiles "
+                            + "(such as TaCZ pierce <= 1 bullets) can be intercepted and discarded by hidden proxies"));
 
     /** Injected handler name fragment to the hook it belongs to, and how many of that kind it needs. */
     static final Map<String, String> HANDLERS = Map.ofEntries(
@@ -195,7 +242,10 @@ public final class Hooks {
             Map.entry("mcamobcompat$bmcStart", MCA_COMBAT_TASK),
             Map.entry("mcamobcompat$proxyHurt", MCA_PROXY_HURT),
             Map.entry("mcamobcompat$traderConstraint", MCA_TRADER_CONSTRAINT),
-            Map.entry("mcamobcompat$renderNonLivingMob", ENTITY_RENDER));
+            Map.entry("mcamobcompat$otherButton", MCA_OTHER_BUTTON),
+            Map.entry("mcamobcompat$renderNonLivingMob", ENTITY_RENDER),
+            Map.entry("mcamobcompat$entityPlaySound", ENTITY_SOUND),
+            Map.entry("mcamobcompat$livingProxyPickable", LIVING_PROXY_PICKABLE));
 
     /**
      * Handler name fragment to the call sites it needs before its hook counts as armed, where that is more

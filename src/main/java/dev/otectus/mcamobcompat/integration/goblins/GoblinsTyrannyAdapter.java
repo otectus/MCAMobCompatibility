@@ -200,6 +200,11 @@ public final class GoblinsTyrannyAdapter extends NativeCharacterAdapter {
     }
 
     @Override
+    public boolean hasNativeInterface(Mob actor) {
+        return tradesNatively(actor);
+    }
+
+    @Override
     public InteractionResult openNativeTrade(ServerPlayer player, Mob actor) {
         GoblinRole role = resolveRole(actor);
         if (role == GoblinRole.WANDERER) {
@@ -221,13 +226,17 @@ public final class GoblinsTyrannyAdapter extends NativeCharacterAdapter {
             player.displayClientMessage(Component.translatable("message.mcamobcompat.goblins.no_shop"), true);
             return InteractionResult.SUCCESS;
         }
+        if (role == GoblinRole.WANDERER) {
+            ItemStack main = player.getItemInHand(hand);
+            ResourceLocation heldId = main.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(main.getItem());
+            if (!COIN_ID.equals(heldId) && !isNativeTool(actor, main)) {
+                player.displayClientMessage(
+                        Component.translatable("message.mcamobcompat.goblins.wanderer_coin"), true);
+                return InteractionResult.CONSUME;
+            }
+        }
         return GuardInteractions.withCrouch(player, false,
                 () -> GuardInteractions.interactAfterHook(player, actor, hand));
-    }
-
-    @Override
-    public String hintKey() {
-        return "message.mcamobcompat.goblins.hint";
     }
 
     @Override

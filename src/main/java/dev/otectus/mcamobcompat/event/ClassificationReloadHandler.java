@@ -3,6 +3,7 @@ package dev.otectus.mcamobcompat.event;
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.RoleDialogue;
+import dev.otectus.mcamobcompat.character.SurrenderDialogue;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
 import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -30,6 +31,7 @@ public final class ClassificationReloadHandler {
         NativeCharacterAdapters.invalidate();
         if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.SERVER_DATA_LOAD) {
             RoleDialogue.extend();
+            SurrenderDialogue.extend();
         }
         McaMobCompat.LOGGER.debug("Tags updated; dropped {} cached entity classification(s).", dropped);
     }

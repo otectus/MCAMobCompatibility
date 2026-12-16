@@ -70,14 +70,20 @@ minecraft {
 
         client {
             property 'forge.enabledGameTestNamespaces', mod_id
-            if (project.hasProperty('withIronsProbe') || project.hasProperty('withGoetyProbe')) {
+            if (project.hasProperty('withIronsProbe') || project.hasProperty('withGoetyProbe') || project.hasProperty('withAlexCavesProbe')) {
                 workingDirectory project.file('run-client')
                 if (project.hasProperty('withIronsProbe')) {
                     property 'mcamobcompat.ironsProbe', 'true'
                     args '--username', 'ProbeIrons', '--quickPlayMultiplayer', '127.0.0.1:25577'
-                } else {
+                } else if (project.hasProperty('withGoetyProbe')) {
                     property 'mcamobcompat.goetyProbe', 'true'
                     args '--username', 'ProbeGoety', '--quickPlayMultiplayer', '127.0.0.1:25578'
+                } else {
+                    property 'mcamobcompat.alexCavesProbe', 'true'
+                    if (project.hasProperty('alexCavesTag')) {
+                        property 'mcamobcompat.alexCavesTag', project.property('alexCavesTag').toString()
+                    }
+                    args '--username', 'ProbeAlexCaves', '--quickPlayMultiplayer', '127.0.0.1:25579'
                 }
                 mods {
                     mcamobcompat_probe {
@@ -90,14 +96,20 @@ minecraft {
         server {
             property 'forge.enabledGameTestNamespaces', mod_id
             args '--nogui'
-            if (project.hasProperty('withIronsProbe') || project.hasProperty('withGoetyProbe') || project.hasProperty('mcaOnly')) {
+            if (project.hasProperty('withIronsProbe') || project.hasProperty('withGoetyProbe') || project.hasProperty('withAlexCavesProbe') || project.hasProperty('mcaOnly')) {
                 workingDirectory project.file('run-server')
             }
-            if (project.hasProperty('withIronsProbe') || project.hasProperty('withGoetyProbe')) {
+            if (project.hasProperty('withIronsProbe') || project.hasProperty('withGoetyProbe') || project.hasProperty('withAlexCavesProbe')) {
                 if (project.hasProperty('withIronsProbe')) {
                     property 'mcamobcompat.ironsProbe', 'true'
-                } else {
+                } else if (project.hasProperty('withGoetyProbe')) {
                     property 'mcamobcompat.goetyProbe', 'true'
+                } else {
+                    property 'mcamobcompat.alexCavesProbe', 'true'
+                    if (project.hasProperty('alexCavesTag')) {
+                        property 'mcamobcompat.alexCavesTag', project.property('alexCavesTag').toString()
+                    }
+                    args '--port', '25579', '--world', 'world_ac_probe'
                 }
                 mods {
                     mcamobcompat_probe {
@@ -167,6 +179,10 @@ def gameTestNamespaces() {
     if (project.hasProperty('withKobolds') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_kobolds'
     if (project.hasProperty('withDwarfs') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_dwarfs'
     if (project.hasProperty('withGoblins') || project.hasProperty('withAll038')) namespaces << 'mcamobcompat_goblins'
+    if (project.hasProperty('withHuntersReturn') || project.hasProperty('withAll041')) namespaces << 'mcamobcompat_huntersreturn'
+    if (project.hasProperty('withValarianConquest') || project.hasProperty('withAll041')) namespaces << 'mcamobcompat_valarian'
+    if (project.hasProperty('withVisitingVillagers') || project.hasProperty('withAll041')) namespaces << 'mcamobcompat_visitingvillagers'
+    if (project.hasProperty('withBountiful') || project.hasProperty('withAll041')) namespaces << 'mcamobcompat_bountiful'
     // MCA: Crime's law on a recruit's person: needs both mods.
     if (project.hasProperty('withCrime') && (project.hasProperty('withRecruits') || project.hasProperty('withWorkers'))) {
         namespaces << 'mcamobcompat_crime_recruits'
@@ -442,6 +458,26 @@ dependencies {
     if (project.hasProperty('withGoblins') || project.hasProperty('withAll038')) {
         devModSource "curse.maven:goblins-tyranny-1020500:${dev_goblins_cf_file}"
     }
+    def auditModsDir = project.findProperty('auditModsDir') ?: '/tmp/mcamobcompat_041_audit'
+    if (project.hasProperty('withHuntersReturn') || project.hasProperty('withAll041')) {
+        devModSource "maven.modrinth:bagus-lib:${dev_bagus_lib_version}"
+        devModSource files("${auditModsDir}/hunters_return-1.20.1-11.8.0.jar")
+    }
+    if (project.hasProperty('withValarianConquest') || project.hasProperty('withAll041')) {
+        devModSource files("${auditModsDir}/valarian_conquest-4.2.2-forge-1.20.1.jar")
+    }
+    if (project.hasProperty('withVisitingVillagers') || project.hasProperty('withAll041')) {
+        devModSource files("${auditModsDir}/visitingvillagers-1.0.4-forge-1.20.1.jar")
+    }
+    if (project.hasProperty('withBountiful') || project.hasProperty('withAll041')) {
+        devModSource "maven.modrinth:kotlin-for-forge:${dev_kotlinforforge_version}"
+        devModSource "maven.modrinth:kambrik:${dev_kambrik_version}"
+        devModSource "maven.modrinth:bountiful:${dev_bountiful_version}"
+        devModSource files("${auditModsDir}/bountiful_npc-forge-1.20.1-1.1.0.jar")
+    }
+    if (project.hasProperty('withP1neroDialog') || project.hasProperty('withAll041')) {
+        devModSource files("${auditModsDir}/p1neros-dialogue-lib-2.3.0-mc1.20.1-forge.jar")
+    }
     // MCA: Crime is not on Modrinth in the version the effect mirror targets, so -PwithCrime takes a
     // built jar: -PcrimeJar=<path to mcacrime-<version>.jar> (its Forge 1.20.1 release jar). It runs the
     // mcamobcompat_crime suite, which checks that Crime's effects on a hidden proxy reach the guard.
@@ -606,6 +642,11 @@ tasks.register('checkJarContents') {
                               'com/yungnickyoung/minecraft/ribbits', 'com/yungnickyoung/minecraft/yungsapi',
                               'sunbatheproductions28/guardribbits', 'net/salju/kobolds',
                               'net/nyra/dwarfstyranny', 'goblinstyranny/',
+                              'net/alshanex/magic_realms', 'net/pixeldreamstudios/rpgdialogue',
+                              'baguchan/hunters_return', 'baguchan/bagus_lib',
+                              'net/mcreator/valarian_conquest', 'net/redstonegames/visitingvillagers',
+                              'com/p1nero/bountiful_npc', 'com/p1nero/dialog_lib',
+                              'io/ejekta/bountiful', 'io/ejekta/kambrik',
                               // Optional mods' dotted names that no class may hold at all.
                               'tallestegg.guardvillagers', 'com.alaharranhonor.swem',
                               'mokiyoki.enhancedanimals', 'com.dragn0007', 'icy.betterhorses',
@@ -621,7 +662,8 @@ tasks.register('checkJarContents') {
                               'com.Polarice3.Goety', 'com.Vivideru.Goety',
                               'com.yungnickyoung.minecraft.ribbits', 'com.yungnickyoung.minecraft.yungsapi',
                               'sunbatheproductions28.guardribbits', 'net.salju.kobolds',
-                              'net.nyra.dwarfstyranny', 'goblinstyranny.']
+                              'net.nyra.dwarfstyranny', 'goblinstyranny.',
+                              'net.redstonegames.visitingvillagers', 'baguchan.bagus_lib']
         // Dotted form is a Class.forName or Mixin target name. Each root may appear only in the exact
         // class files listed -- the reflective bindings and the optional hooks -- and no prefix matches.
         def dottedAllowlist = [
@@ -632,6 +674,7 @@ tasks.register('checkJarContents') {
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaProxyHurtHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaScreenButtonHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaTraderConstraintHook.class'],
                 'net.conczin.mca'                 : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
@@ -640,6 +683,7 @@ tasks.register('checkJarContents') {
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaProxyHurtHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaScreenButtonHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaTraderConstraintHook.class'],
                 'net.mca.'                        : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
@@ -648,15 +692,25 @@ tasks.register('checkJarContents') {
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaProxyHurtHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaScreenButtonHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaTraderConstraintHook.class'],
                 'com.talhanation.recruits'        : ['dev/otectus/mcamobcompat/integration/recruits/RecruitsBinding.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/RecruitsConversionHook.class'],
                 'com.talhanation.workers'         : ['dev/otectus/mcamobcompat/integration/workers/WorkersBinding.class'],
-                'com.aetherianartificer.townstead': ['dev/otectus/mcamobcompat/client/TownsteadRenderBridge.class'],
+                'com.aetherianartificer.townstead': ['dev/otectus/mcamobcompat/client/TownsteadRenderBridge.class',
+                                                     'dev/otectus/mcamobcompat/integration/townstead/TownsteadServerBridge.class'],
                 'bmc_re.better_mob_combat'        : ['dev/otectus/mcamobcompat/client/AnimationBridge.class'],
                 'dev.kosmx.playerAnim'            : ['dev/otectus/mcamobcompat/client/AnimationBridge.class'],
                 'me.Thelnfamous1.bettermobcombat' : ['dev/otectus/mcamobcompat/integration/bettermobcombat/BetterMobCombatBridge.class'],
                 'net.bettercombat'                : ['dev/otectus/mcamobcompat/integration/bettermobcombat/BetterMobCombatBridge.class'],
+                'net.alshanex.magic_realms'       : ['dev/otectus/mcamobcompat/integration/magicrealms/MagicRealmsReflection.class'],
+                'net.pixeldreamstudios.rpgdialogue': ['dev/otectus/mcamobcompat/integration/magicrealms/MagicRealmsReflection.class'],
+                'baguchan.hunters_return'         : ['dev/otectus/mcamobcompat/integration/huntersreturn/HuntersReturnBridge.class'],
+                'net.mcreator.valarian_conquest'  : ['dev/otectus/mcamobcompat/integration/valarian/ValarianConquestReflection.class'],
+                'com.p1nero.bountiful_npc'        : ['dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class'],
+                'com.p1nero.dialog_lib'           : ['dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class'],
+                'io.ejekta.bountiful'             : ['dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class'],
+                'io.ejekta.kambrik'               : ['dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class'],
         ]
         def allowlisted = dottedAllowlist.values().flatten() as Set
 
@@ -765,19 +819,22 @@ tasks.register('verifyProductionJar') {
             }
             ['cattle', 'excluded_illagers', 'guard', 'horse', 'humanoid_npc', 'illager', 'livestock',
              'mca_villagers', 'mount', 'npc_threats', 'pet', 'pig', 'player_only_mounts', 'poultry',
-             'sheep'].each {
+             'sheep', 'surrender_elites', 'surrender_excluded'].each {
                 if (zip.getEntry("data/mcamobcompat/tags/entity_types/${it}.json") == null) {
                     throw new GradleException("${jarFile.name} is missing the entity tag ${it}")
                 }
             }
             ['assets/mcamobcompat/lang/en_us.json', 'pack.mcmeta', 'mcamobcompat.mixins.json',
              'dev/otectus/mcamobcompat/hook/mixin/EntityRenderHook.class',
+             'dev/otectus/mcamobcompat/hook/mixin/EntitySoundHook.class',
+             'dev/otectus/mcamobcompat/hook/mixin/LivingEntityPickableHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaProxyHurtHook.class',
+             'dev/otectus/mcamobcompat/hook/mixin/McaScreenButtonHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaTraderConstraintHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/RecruitsConversionHook.class',
              'dev/otectus/mcamobcompat/hook/HookPlugin.class'].each {

@@ -36,4 +36,18 @@ public abstract class EntityRenderHook {
             callback.cancel();
         }
     }
+
+    @Inject(method = {
+            "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            "m_114384_(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
+    }, at = @At("RETURN"), remap = false, require = 0)
+    private void mcamobcompat$postRenderNonLivingMob(Entity entity, double x, double y, double z,
+                                                     float yaw, float partialTick,
+                                                     PoseStack poseStack, MultiBufferSource bufferSource,
+                                                     int packedLight, CallbackInfo callback) {
+        if (entity instanceof Mob actor) {
+            CharacterRenderHandler.onPostRenderNonLivingMob(
+                    (EntityRenderDispatcher) (Object) this, actor, x, y, z, partialTick, poseStack, bufferSource);
+        }
+    }
 }

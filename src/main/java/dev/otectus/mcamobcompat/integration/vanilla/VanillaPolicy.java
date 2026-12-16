@@ -79,34 +79,49 @@ public final class VanillaPolicy {
 
     /**
      * Whether a player may talk to a Pillager's person. A Pillager is hostile by nature: it is presumed
-     * hostile with no target, between targets and just after losing one. The only vanilla state in which
-     * its hostility provably cannot act is a Pillager whose AI is off (a command or another mod set
-     * {@code NoAI}): its goals, targeting included, never run. Even then a target, aggression or a raid
-     * keeps it closed. Nothing here pacifies anyone: it reads, and refuses.
+     * hostile with no target, between targets and just after losing one. The only states in which
+     * its hostility provably cannot act are a Pillager whose AI is off ({@code NoAI}) or a Pillager in
+     * calm surrender under Mob Compat's Surrender system. Even then a target, aggression or a raid
+     * keeps it closed.
      */
     public static SocialAccess pillagerAccess(boolean alive, boolean noAi, boolean hasTarget, boolean aggressive,
                                               boolean raiding) {
-        return hostileAccess(alive, noAi, hasTarget, aggressive, raiding, HOSTILE);
+        return pillagerAccess(alive, noAi, hasTarget, aggressive, raiding, false);
+    }
+
+    public static SocialAccess pillagerAccess(boolean alive, boolean noAi, boolean hasTarget, boolean aggressive,
+                                              boolean raiding, boolean calmlySurrendered) {
+        return hostileAccess(alive, noAi, hasTarget, aggressive, raiding, calmlySurrendered, HOSTILE);
     }
 
     /** Whether a player may talk to a Witch's person; same hostile-role rule as Pillagers. */
     public static SocialAccess witchAccess(boolean alive, boolean noAi, boolean hasTarget, boolean aggressive,
                                            boolean raiding) {
-        return hostileAccess(alive, noAi, hasTarget, aggressive, raiding, WITCH_HOSTILE);
+        return witchAccess(alive, noAi, hasTarget, aggressive, raiding, false);
+    }
+
+    public static SocialAccess witchAccess(boolean alive, boolean noAi, boolean hasTarget, boolean aggressive,
+                                           boolean raiding, boolean calmlySurrendered) {
+        return hostileAccess(alive, noAi, hasTarget, aggressive, raiding, calmlySurrendered, WITCH_HOSTILE);
     }
 
     /** Whether a player may talk to an Illager's person; same hostile-role rule as Pillagers. */
     public static SocialAccess illagerAccess(boolean alive, boolean noAi, boolean hasTarget, boolean aggressive,
                                              boolean raiding) {
-        return hostileAccess(alive, noAi, hasTarget, aggressive, raiding, ILLAGER_HOSTILE);
+        return illagerAccess(alive, noAi, hasTarget, aggressive, raiding, false);
+    }
+
+    public static SocialAccess illagerAccess(boolean alive, boolean noAi, boolean hasTarget, boolean aggressive,
+                                             boolean raiding, boolean calmlySurrendered) {
+        return hostileAccess(alive, noAi, hasTarget, aggressive, raiding, calmlySurrendered, ILLAGER_HOSTILE);
     }
 
     private static SocialAccess hostileAccess(boolean alive, boolean noAi, boolean hasTarget, boolean aggressive,
-                                              boolean raiding, String hostileKey) {
+                                              boolean raiding, boolean calmlySurrendered, String hostileKey) {
         if (!alive) {
             return SocialAccess.refused(ACTOR_UNAVAILABLE);
         }
-        if (!noAi || hasTarget || aggressive || raiding) {
+        if ((!noAi && !calmlySurrendered) || hasTarget || aggressive || raiding) {
             return SocialAccess.refused(hostileKey);
         }
         return SocialAccess.ALLOWED;
@@ -355,7 +370,9 @@ public final class VanillaPolicy {
     static final Set<String> DEDICATED_ILLAGER_NAMESPACES = Set.of(
             "illagerinvasion", "savage_and_ravage", "takesapillage",
             "friendsandfoes", "enchantwithmob", "illageandspillage",
-            "irons_spellbooks", "irons_artifice", "goety");
+            "irons_spellbooks", "irons_artifice", "goety",
+            "hunters_return", "magic_realms", "valarian_conquest",
+            "visitingvillagers", "bountiful_npc");
 
     /** Whether {@code namespace:path} is a neutral merchant wizard from Iron's Spells 'n Spellbooks. */
     public static boolean isIronsMerchantWizard(String namespace, String path) {

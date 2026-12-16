@@ -74,7 +74,7 @@ public final class GuardVillagersModule extends IntegrationModule {
 
     /**
      * Whether a plain right-click on a bridged guard opens MCA's own interaction screen, through
-     * the hidden proxy villager, and crouching opens Guard Villagers' inventory instead.
+     * the hidden proxy villager, whose screen's Other button opens Guard Villagers' inventory.
      *
      * <p>Gated on the module the same way {@link #bridgesGuards()} is: the proxy is seeded from the
      * bridged identity, so with Guard Villagers absent there is nothing to stand in for.

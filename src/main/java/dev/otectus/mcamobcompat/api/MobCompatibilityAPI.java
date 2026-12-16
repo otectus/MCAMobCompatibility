@@ -5,14 +5,25 @@ import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.character.CharacterBridge;
+import dev.otectus.mcamobcompat.character.CharacterRedemption;
+import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
+import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.classification.ProviderRegistry;
 import dev.otectus.mcamobcompat.classification.TagClassifier;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
+import dev.otectus.mcamobcompat.mca.McaEntities;
+import dev.otectus.mcamobcompat.network.ProxyPairs;
+import dev.otectus.mcamobcompat.surrender.SurrenderConfig;
+import dev.otectus.mcamobcompat.surrender.SurrenderStage;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.npc.Villager;
 
 import java.util.Optional;
 import java.util.Set;
@@ -159,7 +170,15 @@ public final class MobCompatibilityAPI {
         if (entry == null) {
             entry = data.findByProxy(actorOrIdentity.getUUID());
         }
-        return entry == null ? Optional.empty() : Optional.of(entry.characterUuid());
+        if (entry != null) {
+            return Optional.of(entry.characterUuid());
+        }
+        if (actorOrIdentity instanceof net.minecraft.world.entity.npc.Villager villager
+                && (dev.otectus.mcamobcompat.character.CharacterSettlement.settledStamp(villager) != null
+                || dev.otectus.mcamobcompat.character.CharacterRedemption.redeemedStamp(villager) != null)) {
+            return Optional.of(villager.getUUID());
+        }
+        return Optional.empty();
     }
 
     /**
@@ -209,6 +228,227 @@ public final class MobCompatibilityAPI {
     /** Whether this is a visiting character's body or person (a bridged Wandering Trader). Server side. */
     public static boolean isVisitorCharacter(Entity actorOrIdentity) {
         return characterInfo(actorOrIdentity).map(info -> info.standing() == CharacterInfo.Standing.VISITOR).orElse(false);
+    }
+
+    /** Outcome of a dialogue-triggered redemption request. */
+    public record RedemptionResult(boolean succeeded, String messageKey, Optional<UUID> residentUuid) {
+    }
+
+    /** Full Surrender &amp; Redemption state snapshot for an actor, proxy, or redeemed resident villager. */
+    public static Optional<SurrenderInfo> surrenderInfo(Entity actorOrIdentity) {
+        if (actorOrIdentity == null) {
+            return Optional.empty();
+        }
+        try {
+            if (actorOrIdentity.level().isClientSide) {
+                Mob clientActor = actorOrIdentity instanceof Mob m && !McaEntities.isMcaVillager(m) ? m
+                        : ProxyPairs.isClientProxy(actorOrIdentity) ? ProxyPairs.clientGuardOf(actorOrIdentity) : null;
+                if (clientActor != null) {
+                    SurrenderStage stage = ProxyPairs.clientSurrenderState(clientActor);
+                    if (stage != SurrenderStage.NONE) {
+                        return Optional.of(new SurrenderInfo(Optional.of(actorOrIdentity.getUUID()),
+                                stage.id(), "unknown", "unknown", Optional.empty(), 0, Optional.empty(),
+                                false, Optional.empty(), "", "", SurrenderConfig.DEFAULT_REDEMPTION_ITEM_ID));
+                    }
+                }
+                return Optional.empty();
+            }
+            if (actorOrIdentity instanceof Villager villager && CharacterRedemption.redeemedStamp(villager) != null) {
+                Optional<RedemptionInfo> ri = redemptionInfo(villager);
+                UUID redeemedBy = Optional.ofNullable(CharacterRedemption.redeemedBy(villager))
+                        .or(() -> ri.map(RedemptionInfo::redeemedBy))
+                        .orElse(null);
+                String formerAdapter = CharacterRedemption.redeemedAdapter(villager);
+                if (formerAdapter.isBlank() && ri.isPresent()) {
+                    formerAdapter = ri.get().formerAdapter();
+                }
+                String formerActorType = CharacterRedemption.redeemedActorType(villager);
+                if (formerActorType.isBlank() && ri.isPresent()) {
+                    formerActorType = ri.get().formerActorType();
+                }
+                String cause = CharacterRedemption.redeemedCause(villager);
+                int betrayals = CharacterRedemption.redeemedBetrayalCount(villager);
+                UUID lastBetrayer = CharacterRedemption.redeemedLastBetrayer(villager);
+                return Optional.of(new SurrenderInfo(
+                        Optional.of(villager.getUUID()),
+                        SurrenderStage.NONE.id(),
+                        cause,
+                        cause,
+                        Optional.ofNullable(redeemedBy),
+                        betrayals,
+                        Optional.ofNullable(lastBetrayer),
+                        true,
+                        Optional.ofNullable(redeemedBy),
+                        formerAdapter,
+                        formerActorType,
+                        SurrenderConfig.redemptionItemId()));
+            }
+            Mob actor = actorOrIdentity instanceof Mob m && !McaEntities.isMcaVillager(m) ? m
+                    : GuardProxy.isProxy(actorOrIdentity) ? GuardProxy.guardOf(actorOrIdentity) : null;
+            if (actor == null) {
+                return Optional.empty();
+            }
+            SurrenderStage stage = SurrenderState.stage(actor);
+            NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(actor);
+            boolean relevant = stage != SurrenderStage.NONE || SurrenderState.hasRecord(actor)
+                    || (adapter != null && adapter.hostileRole());
+            if (!relevant) {
+                return Optional.empty();
+            }
+            Optional<CharacterInfo> info = characterInfo(actor);
+            Optional<UUID> charUuid = info.map(CharacterInfo::character).or(() -> Optional.of(actor.getUUID()));
+            String adapterId = info.map(CharacterInfo::adapter)
+                    .filter(s -> !s.isBlank())
+                    .orElse(adapter != null ? String.valueOf(adapter.id()) : "");
+            String actorType = info.map(CharacterInfo::actorType)
+                    .filter(s -> !s.isBlank())
+                    .orElse(String.valueOf(EntityType.getKey(actor.getType())));
+            return Optional.of(new SurrenderInfo(
+                    charUuid,
+                    stage.id(),
+                    SurrenderState.cause(actor),
+                    SurrenderState.initialCause(actor),
+                    Optional.ofNullable(SurrenderState.triggerPlayer(actor)),
+                    SurrenderState.betrayalCount(actor),
+                    Optional.ofNullable(SurrenderState.lastBetrayer(actor)),
+                    false,
+                    Optional.empty(),
+                    adapterId,
+                    actorType,
+                    SurrenderConfig.redemptionItemId()));
+        } catch (RuntimeException failure) {
+            return Optional.empty();
+        }
+    }
+
+    /** Whether {@code actorOrIdentity} is currently calmly surrendered (safe on server and client). */
+    public static boolean isCalmlySurrendered(Entity actorOrIdentity) {
+        if (actorOrIdentity == null) {
+            return false;
+        }
+        try {
+            if (actorOrIdentity.level().isClientSide) {
+                Mob actor = actorOrIdentity instanceof Mob m && !McaEntities.isMcaVillager(m) ? m
+                        : ProxyPairs.isClientProxy(actorOrIdentity) ? ProxyPairs.clientGuardOf(actorOrIdentity) : null;
+                return actor != null && ProxyPairs.isClientSurrendered(actor);
+            }
+            Mob actor = actorOrIdentity instanceof Mob m && !McaEntities.isMcaVillager(m) ? m
+                    : GuardProxy.isProxy(actorOrIdentity) ? GuardProxy.guardOf(actorOrIdentity) : null;
+            return actor != null && SurrenderConfig.enabled() && SurrenderState.isCalm(actor);
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
+    /** Whether {@code villager} is a former hostile released into civilian life via redemption. */
+    public static boolean isRedeemedCharacter(Entity villager) {
+        try {
+            return villager instanceof Villager v && !villager.level().isClientSide
+                    && CharacterRedemption.redeemedStamp(v) != null;
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
+    /** Registry id of the configured redemption item (server side, default {@code minecraft:emerald}). */
+    public static String redemptionItemId() {
+        try {
+            return SurrenderConfig.redemptionItemId();
+        } catch (RuntimeException failure) {
+            return SurrenderConfig.DEFAULT_REDEMPTION_ITEM_ID;
+        }
+    }
+
+    /** Localized display name of the configured redemption item. */
+    public static Component redemptionItemDisplayName() {
+        try {
+            return SurrenderConfig.redemptionItemDisplayName();
+        } catch (RuntimeException failure) {
+            return Component.literal("Emerald");
+        }
+    }
+
+    /**
+     * Requests redemption of a calmly surrendered character from MCA dialogue, running the exact
+     * same server validation and atomic item-consuming transaction as direct item right-click.
+     */
+    public static RedemptionResult redeemFromDialogue(ServerPlayer player, Entity actorOrIdentity) {
+        if (player == null || actorOrIdentity == null || player.level().isClientSide) {
+            return new RedemptionResult(false, "message.mcamobcompat.redeem.failed", Optional.empty());
+        }
+        try {
+            Mob actor = actorOrIdentity instanceof Mob m && !McaEntities.isMcaVillager(m) ? m
+                    : GuardProxy.isProxy(actorOrIdentity) ? GuardProxy.guardOf(actorOrIdentity) : null;
+            if (actor == null) {
+                return new RedemptionResult(false, "message.mcamobcompat.command.actor_unavailable", Optional.empty());
+            }
+            CharacterRedemption.Outcome outcome = CharacterRedemption.redeemFromDialogue(player, actor);
+            return new RedemptionResult(outcome.done(), outcome.messageKey(), Optional.ofNullable(outcome.residentUuid()));
+        } catch (RuntimeException failure) {
+            return new RedemptionResult(false, "message.mcamobcompat.redeem.failed", Optional.empty());
+        }
+    }
+
+    /** Whether the server currently has Surrender &amp; Redemption enabled (config-backed). */
+    public static boolean isSurrenderEnabled() {
+        try {
+            return dev.otectus.mcamobcompat.surrender.SurrenderConfig.enabled();
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
+    /**
+     * Surrender stage for a native hostile actor or its hidden MCA identity ({@code "none"},
+     * {@code "surrendered"}, or {@code "retaliating"}). Side-agnostic and null-safe.
+     */
+    public static String surrenderStage(Entity actorOrIdentity) {
+        try {
+            if (actorOrIdentity == null) {
+                return dev.otectus.mcamobcompat.surrender.SurrenderStage.NONE.id();
+            }
+            Mob actor = actorOrIdentity instanceof Mob mob && !GuardProxy.isProxy(mob) ? mob
+                    : GuardProxy.isProxy(actorOrIdentity) ? GuardProxy.guardOf(actorOrIdentity) : null;
+            if (actor == null) {
+                return dev.otectus.mcamobcompat.surrender.SurrenderStage.NONE.id();
+            }
+            dev.otectus.mcamobcompat.surrender.SurrenderStage stage = actor.level().isClientSide
+                    ? dev.otectus.mcamobcompat.network.ProxyPairs.clientSurrenderState(actor)
+                    : dev.otectus.mcamobcompat.surrender.SurrenderState.stage(actor);
+            return stage.id();
+        } catch (RuntimeException failure) {
+            return dev.otectus.mcamobcompat.surrender.SurrenderStage.NONE.id();
+        }
+    }
+
+    /** True only while the character is calmly surrendered (truce active, redeemable). */
+    public static boolean isSurrendered(Entity actorOrIdentity) {
+        return dev.otectus.mcamobcompat.surrender.SurrenderStage.SURRENDERED.id().equals(surrenderStage(actorOrIdentity));
+    }
+
+    /** True while the surrendered character has temporarily broken truce to retaliate against an attacker. */
+    public static boolean isRetaliating(Entity actorOrIdentity) {
+        return dev.otectus.mcamobcompat.surrender.SurrenderStage.RETALIATING.id().equals(surrenderStage(actorOrIdentity));
+    }
+
+    /** True when {@code entity} is a former hostile character redeemed into resident MCA villager life. */
+    public static boolean isRedeemed(Entity entity) {
+        try {
+            return entity instanceof net.minecraft.world.entity.npc.Villager villager
+                    && !entity.level().isClientSide
+                    && dev.otectus.mcamobcompat.character.CharacterRedemption.redeemedStamp(villager) != null;
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
+    /** Server-side provenance snapshot for a redeemed MCA villager, or empty otherwise. */
+    public static Optional<RedemptionInfo> redemptionInfo(Entity entity) {
+        try {
+            return dev.otectus.mcamobcompat.character.CharacterInfos.redemptionInfo(entity);
+        } catch (RuntimeException failure) {
+            return Optional.empty();
+        }
     }
 
     /** Every role this entity holds: its type's tags plus anything the providers add. */

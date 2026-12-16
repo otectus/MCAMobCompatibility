@@ -16,6 +16,7 @@ import dev.otectus.mcamobcompat.combat.CombatPolicy;
 import dev.otectus.mcamobcompat.hook.Hooks;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.mca.McaBinding;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -124,7 +125,7 @@ public final class IronsWizardAdapter extends NativeCharacterAdapter {
     @Override
     public SocialAccess socialAccess(Mob actor, ServerPlayer player) {
         return VanillaPolicy.wizardAccess(actor.isAlive() && !actor.isRemoved(),
-                isAngryOrHostile(actor, player), isTrading(actor));
+                isAngryOrHostile(actor, player), isTradingWithOther(actor, player));
     }
 
     @Override
@@ -252,14 +253,13 @@ public final class IronsWizardAdapter extends NativeCharacterAdapter {
     }
 
     @Override
-    public String hintKey() {
-        return "message.mcamobcompat.wizard.hint";
-    }
-
-    @Override
     public NativeRoleState inspect(Mob actor) {
         String activity;
-        if (isTrading(actor)) {
+        if (SurrenderState.isCalm(actor)) {
+            activity = "activity.mcamobcompat.surrendered";
+        } else if (SurrenderState.isRetaliating(actor)) {
+            activity = "activity.mcamobcompat.retaliating";
+        } else if (isTrading(actor)) {
             activity = "activity.mcamobcompat.trading";
         } else if (isAngryOrHostile(actor, null)) {
             activity = "activity.mcamobcompat.fighting";
@@ -280,6 +280,12 @@ public final class IronsWizardAdapter extends NativeCharacterAdapter {
 
     private static boolean isTrading(Mob actor) {
         return actor instanceof Merchant merchant && merchant.getTradingPlayer() != null;
+    }
+
+    private static boolean isTradingWithOther(Mob actor, Player player) {
+        return actor instanceof Merchant merchant
+                && merchant.getTradingPlayer() != null
+                && merchant.getTradingPlayer() != player;
     }
 
     private static boolean isAngryOrHostile(Mob actor, Player player) {

@@ -13,7 +13,7 @@
       "nav_title": "Getting Started",
       "section": "players",
       "order": 1,
-      "summary": "Installing MCA: Mob Compatibility on Forge 1.20.1 or NeoForge 1.21.1, mod requirements, click gestures, and your first steps in an MCA world."
+      "summary": "Installing MCA: Mob Compatibility on Forge 1.20.1 or NeoForge 1.21.1, mod requirements, MCA's Other button and controls, and your first steps in an MCA world."
     },
     {
       "file": "COMPANIONS_AND_RECRUITMENT.md",
@@ -31,7 +31,7 @@
       "nav_title": "Wandering Traders & Illagers",
       "section": "players",
       "order": 3,
-      "summary": "Visiting Wandering Traders and Vinery Winemakers, Sea Dwellers, Ribbits, Guard Ribbits, Kobolds!, Dwarf's & Goblin's Tyranny, Iron's Spells wizards, Goety outlaws, hostile Pillagers and Witches, supported Illager mods, and archetype outfits."
+      "summary": "Visiting Wandering Traders, Vinery Winemakers, Visiting Villagers, Sea Dwellers, Ribbits, Guard Ribbits, Kobolds!, Dwarf's & Goblin's Tyranny, Magic Realms, Hunter's Return, Valarian Conquest, Bountiful Villager, Surrender & Redemption, and archetype outfits."
     },
     {
       "file": "ANIMALS_MOUNTS_AND_THREATS.md",
@@ -67,7 +67,7 @@
       "nav_title": "Compatibility & Ports",
       "section": "pack-makers",
       "order": 7,
-      "summary": "MCA addon suite integration, Townstead and Better Mob Combat bridging, Carry On transport, optional Mixin hooks, and 1.21.1 NeoForge port notes."
+      "summary": "MCA addon suite integration (including Conversations 2.0.1 surrender parley), Magic Realms, Hunter's Return, Valarian Conquest, Visiting Villagers, Bountiful Villager, Alex's Caves Neo, optional Mixin hooks, and 1.21.1 NeoForge port notes."
     },
     {
       "file": "PACK_AUTHORS.md",

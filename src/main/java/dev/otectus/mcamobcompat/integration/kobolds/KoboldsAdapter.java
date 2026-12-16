@@ -190,6 +190,14 @@ public final class KoboldsAdapter extends NativeCharacterAdapter {
 
     @Override
     public InteractionResult openNativeInterface(ServerPlayer player, Mob actor, InteractionHand hand) {
+        KoboldRole role = resolveRole(actor);
+        ItemStack held = player.getItemInHand(hand);
+        if (role != null && role.tradesNatively()
+                && !acceptsBarterCurrency(role, held)
+                && !isNativeTool(actor, held)) {
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.kobolds.trade_currency"), true);
+            return InteractionResult.CONSUME;
+        }
         return GuardInteractions.withCrouch(player, false,
                 () -> GuardInteractions.interactAfterHook(player, actor, hand));
     }
@@ -215,11 +223,6 @@ public final class KoboldsAdapter extends NativeCharacterAdapter {
                     || stack.is(KoboldsModule.CAPTAIN_TIER_THREE);
         }
         return stack.is(Items.EMERALD);
-    }
-
-    @Override
-    public String hintKey() {
-        return "message.mcamobcompat.kobolds.hint";
     }
 
     @Override

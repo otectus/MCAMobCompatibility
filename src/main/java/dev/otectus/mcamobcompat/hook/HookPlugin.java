@@ -43,6 +43,7 @@ public final class HookPlugin implements IMixinConfigPlugin {
             "McaEditorSaveHook", "mca",
             "McaModelAnimationHook", "mca",
             "McaProxyHurtHook", "mca",
+            "McaScreenButtonHook", "mca",
             "McaTraderConstraintHook", "mca",
             "RecruitsConversionHook", "recruits");
 

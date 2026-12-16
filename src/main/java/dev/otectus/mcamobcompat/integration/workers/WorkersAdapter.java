@@ -168,21 +168,6 @@ public final class WorkersAdapter extends RecruitsAdapter {
                 && RecruitsBinding.owner(actor).map(player.getUUID()::equals).orElse(false);
     }
 
-    /** Multi-menu workers get role-specific hints explaining how to reach both native menus and MCA. */
-    @Override
-    public String hintKey(Mob actor) {
-        if (merchant(actor)) {
-            return "message.mcamobcompat.workers.merchant_hint";
-        }
-        if (craftsman(actor)) {
-            return "message.mcamobcompat.workers.craftsman_hint";
-        }
-        if (courier(actor)) {
-            return "message.mcamobcompat.workers.courier_hint";
-        }
-        return hintKey();
-    }
-
     /** Whether this worker exposes a primary role screen or stall beyond standard Recruits management. */
     @Override
     public boolean tradesNatively(Mob actor) {
@@ -243,8 +228,8 @@ public final class WorkersAdapter extends RecruitsAdapter {
     }
 
     /**
-     * A crouching click opens Workers' own management for the worker's owner (or Recruits' hire screen when unhired),
-     * matching Recruits. When a hired worker is crouch-clicked by a non-owner: on a merchant, opens the stall for
+     * The native controls (MCA's Other button) open Workers' own management for the worker's owner (or Recruits'
+     * hire screen when unhired), matching Recruits. When a non-owner opens a hired worker's controls: on a merchant, opens the stall for
      * customers; on a craftsman, opens Workshop Crafting Orders for teammates or operators permitted by the assigned
      * {@code WorkshopArea}; otherwise delegates to Recruits' native handling (including faction takeover or no-op).
      */

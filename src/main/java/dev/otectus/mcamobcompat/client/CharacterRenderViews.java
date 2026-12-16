@@ -102,7 +102,6 @@ public final class CharacterRenderViews {
         final Set<Integer> outfitIds = new HashSet<>();
         /** The actor type the role below was read for, its role and outfit, and Sea Dwellers / species variants, cached per view. */
         EntityType<?> roleType;
-        CharacterRole role;
         String roleOutfit;
         int seaVariant = Integer.MIN_VALUE;
         Object speciesVariantKey;
@@ -263,20 +262,22 @@ public final class CharacterRenderViews {
             view.roleType = type;
             view.seaVariant = seaVariant;
             view.speciesVariantKey = speciesVariant;
-            if (speciesEntity) {
-                view.role = null;
-                view.roleOutfit = SpeciesRenderState.resolveOutfit(actor, pair.character());
-            } else if (seaEntity) {
-                view.role = null;
-                var seaRole = dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellerRole.of(
-                        key.getNamespace(), key.getPath(), seaVariant);
-                view.roleOutfit = seaRole == null ? null : seaRole.outfit(pair.character());
-            } else {
-                view.role = CharacterRole.of(key);
-                view.roleOutfit = view.role == null ? null : view.role.outfit(pair.character());
-            }
+            view.roleOutfit = resolveRoleOutfit(actor, pair.character());
         }
         return view.roleOutfit;
+    }
+
+    static String resolveRoleOutfit(LivingEntity actor, UUID character) {
+        if (SpeciesRenderState.isSpeciesActor(actor)) {
+            return SpeciesRenderState.resolveOutfit(actor, character);
+        }
+        var role = actor instanceof net.minecraft.world.entity.Mob mob
+                ? dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersAdapter.resolveRole(mob) : null;
+        if (role != null) {
+            return role.outfit(character);
+        }
+        CharacterRole characterRole = CharacterRole.of(EntityType.getKey(actor.getType()));
+        return characterRole == null ? null : characterRole.outfit(character);
     }
 
     /** Sets this outfit on the view alone, noting which synced values it changed. */

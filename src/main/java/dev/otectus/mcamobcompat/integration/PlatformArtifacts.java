@@ -27,7 +27,8 @@ public final class PlatformArtifacts {
 
     private static final Set<String> VERIFIED = Set.of(
             ModIds.GUARD_VILLAGERS, ModIds.RECRUITS, ModIds.WORKERS, ModIds.SEA_DWELLERS, ModIds.VINERY,
-            ModIds.RIBBITS, ModIds.GUARD_RIBBITS, ModIds.KOBOLDS, ModIds.DWARFS_TYRANNY, ModIds.GOBLINS_TYRANNY);
+            ModIds.RIBBITS, ModIds.GUARD_RIBBITS, ModIds.KOBOLDS, ModIds.DWARFS_TYRANNY, ModIds.GOBLINS_TYRANNY,
+            ModIds.HUNTERS_RETURN, ModIds.VALARIAN_CONQUEST, ModIds.VISITING_VILLAGERS, ModIds.BOUNTIFUL_NPC);
 
     /**
      * The audited builds of the mods an accessory integration reaches inside of, by mod id: Mob Player Animator,

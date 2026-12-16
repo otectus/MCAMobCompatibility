@@ -470,15 +470,19 @@ public final class VanillaCharacterGameTests {
     }
 
     @GameTest(template = McaMobCompatTests.EMPTY, batch = "vanilla_quiet", timeoutTicks = 60)
-    public static void aPlainClickTalksAndACrouchingClickTrades(GameTestHelper h) {
+    public static void aPlainClickTalksAndMcasOtherButtonTrades(GameTestHelper h) {
         floor(h);
         WanderingTrader trader = spawn(h, EntityType.WANDERING_TRADER, new BlockPos(5, 1, 5), true);
         trader.getOffers();
         Villager person = person(h, trader);
         ServerPlayer player = player(h, "Customer");
-        h.assertTrue(click(player, trader, true) && trader.getTradingPlayer() == player,
-                "A crouching click did not open the trader's own shop");
+        h.assertTrue(click(player, trader, true) && trader.getTradingPlayer() == null,
+                "A crouching click was not the person's, or opened the trader's shop");
+        h.assertFalse(mcaCommand(person, player, "mcamobcompat_other"),
+                "MCA was told to close its session after the trader's shop opened");
+        h.assertTrue(trader.getTradingPlayer() == player, "MCA's Other button did not open the trader's own shop");
         trader.setTradingPlayer(null);
+        player.closeContainer();
         h.runAtTickTime(h.getTick() + 2, () -> {
             h.assertTrue(click(player, trader, false), "A plain click was not routed to MCA");
             h.assertTrue(trader.getTradingPlayer() == null, "A plain click opened the shop instead of MCA");

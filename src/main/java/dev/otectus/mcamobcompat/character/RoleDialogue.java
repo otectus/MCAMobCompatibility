@@ -141,6 +141,10 @@ public final class RoleDialogue {
         if (wanted == null || !GuardProxy.isProxy(villager)) {
             return 0.0F;
         }
+        if (villager instanceof net.minecraft.world.entity.npc.Villager mcaVillager
+                && SurrenderDialogue.classify(mcaVillager, player) != SurrenderDialogue.SurrenderContext.NONE) {
+            return 0.0F;
+        }
         Mob actor = GuardProxy.guardOf(villager);
         return serves(actor, player.getUUID(), wanted) ? 1.0F : 0.0F;
     }

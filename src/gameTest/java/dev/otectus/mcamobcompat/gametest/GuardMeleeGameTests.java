@@ -7,6 +7,9 @@ import dev.otectus.mcamobcompat.bridge.EntityVitalsMirror;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.character.GuardRecruitmentMode;
 import dev.otectus.mcamobcompat.mca.McaBinding;
+import dev.otectus.mcamobcompat.surrender.SurrenderStage;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
+import dev.otectus.mcamobcompat.surrender.SurrenderSystem;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -44,6 +47,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -184,6 +188,28 @@ public final class GuardMeleeGameTests {
 
     @AfterBatch(batch = "guard_vitals_mirror")
     public static void afterVitals(ServerLevel level) {
+        restore(level);
+    }
+
+    @BeforeBatch(batch = "guard_surrender")
+    public static void beforeGuardSurrender(ServerLevel level) {
+        normal(level);
+        TestPlayers.clearLeftovers(level);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderEnabled, true);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance, 0.0D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderDisarmChance, 1.0D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderDisarmMinDamage, 4.0D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderLowHealthFraction, 0.25D);
+    }
+
+    @AfterBatch(batch = "guard_surrender")
+    public static void afterGuardSurrender(ServerLevel level) {
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderEnabled);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderDisarmChance);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderDisarmMinDamage);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderLowHealthFraction);
+        List.copyOf(level.players()).forEach(TestPlayers::leave);
         restore(level);
     }
 
@@ -507,5 +533,59 @@ public final class GuardMeleeGameTests {
             actor.discard();
             view.discard();
         }
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "guard_surrender", timeoutTicks = 80)
+    public static void surrenderedPillagerDisengagesGuardVillagerAndProvokedGuardStaysIneligible(GameTestHelper h) {
+        floor(h);
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = TestPlayers.join(level, "GuardTester",
+                Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(6, 1, 8))), false);
+        Mob guard = nativeGuard(h, new BlockPos(4, 1, 5), new ItemStack(Items.IRON_SWORD));
+        Mob pillager = EntityType.PILLAGER.create(level);
+        h.assertTrue(pillager != null, "Could not create Pillager");
+        pillager.setPersistenceRequired();
+        pillager.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(8, 1, 5))));
+        pillager.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
+        level.addFreshEntity(pillager);
+
+        h.runAtTickTime(4, () -> {
+            try {
+                if (GuardProxy.proxyOf(guard) == null) {
+                    GuardProxy.create(level, guard);
+                }
+                if (GuardProxy.proxyOf(pillager) == null) {
+                    GuardProxy.create(level, pillager);
+                }
+                guard.setTarget(pillager);
+                h.assertTrue(guard.getTarget() == pillager, "Guard failed to target fighting Pillager");
+
+                pillager.hurt(level.damageSources().playerAttack(player), 4.0F);
+                h.assertTrue(SurrenderState.stage(pillager) == SurrenderStage.SURRENDERED,
+                        "Pillager did not surrender");
+                h.assertTrue(guard.getTarget() == null, "Guard kept targeting calmly surrendered Pillager");
+                guard.setTarget(pillager);
+                h.assertTrue(guard.getTarget() == null, "Guard re-targeted calmly surrendered Pillager");
+
+                float calmHp = pillager.getHealth();
+                pillager.invulnerableTime = 0;
+                pillager.hurt(level.damageSources().mobAttack(guard), 5.0F);
+                h.assertTrue(Math.abs(calmHp - pillager.getHealth()) < 1.0E-4F,
+                        "Guard damaged calmly surrendered Pillager");
+
+                // Provoked or low-health Guard Villagers guard stays strictly ineligible for surrender.
+                guard.setTarget(player);
+                guard.hurt(level.damageSources().playerAttack(player), Math.max(4.0F, guard.getHealth() - 2.0F));
+                h.assertFalse(SurrenderSystem.isEligible(guard), "Guard Villagers guard must stay ineligible");
+                h.assertTrue(SurrenderState.stage(guard) == SurrenderStage.NONE,
+                        "Provoked/low-health Guard Villagers guard surrendered");
+
+                guard.discard();
+                pillager.discard();
+                h.succeed();
+            } finally {
+                TestPlayers.leave(player);
+            }
+        });
     }
 }

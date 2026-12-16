@@ -147,6 +147,11 @@ public final class ProxyEffects {
         }
     }
 
+    /** Whether {@code guard} is currently held in place by a mirrored MCA: Crime restraint. */
+    public static boolean isHeld(Mob guard) {
+        return guard != null && HELD.contains(guard.getUUID());
+    }
+
     /** Drops all bookkeeping. Called when the server stops. */
     static void clear() {
         APPLIED.clear();

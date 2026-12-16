@@ -81,4 +81,14 @@ class TransitionRecoveryTest {
                 "A civilian return keeps its rule: its native release may have changed the world before the commit.");
     }
 
+    @Test
+    void aRedemptionFollowsTheSameCommitAndRepairBoundaries() {
+        assertEquals(TransitionRecovery.StartAction.ROLL_BACK_UNCHANGED,
+                TransitionRecovery.atStart(TransitionKind.REDEEM, TransitionStage.PREPARED, false));
+        assertEquals(TransitionRecovery.StartAction.ROLL_FORWARD,
+                TransitionRecovery.atStart(TransitionKind.REDEEM, TransitionStage.ASSOCIATION_COMMITTED, false));
+        assertEquals(TransitionRecovery.StartAction.KEEP_FOR_REPAIR,
+                TransitionRecovery.atStart(TransitionKind.REDEEM, TransitionStage.REPAIR_REQUIRED, false));
+    }
+
 }

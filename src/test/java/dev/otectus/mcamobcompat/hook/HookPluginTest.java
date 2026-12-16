@@ -133,6 +133,16 @@ class HookPluginTest {
     }
 
     @Test
+    void theOtherButtonHookIsItsOwnAndArmedByItsOneHandler() {
+        assertFalse(Hooks.armed(Hooks.MCA_OTHER_BUTTON), "Nothing has landed yet.");
+        Hooks.recordInjections("mcamobcompat$traderConstraint", "a.Constraint", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_OTHER_BUTTON), "The trader hook says nothing about MCA's layouts.");
+        Hooks.recordInjections("mcamobcompat$otherButton", "a.MCAScreens", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_OTHER_BUTTON));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_OTHER_BUTTON)));
+    }
+
+    @Test
     void theEntityRenderHookIsItsOwnAndArmedByItsOneHandler() {
         assertFalse(Hooks.armed(Hooks.ENTITY_RENDER), "Nothing has landed yet.");
         Hooks.recordInjections("mcamobcompat$proxyHurt", "a.VillagerEntityMCA", 1);
@@ -142,6 +152,17 @@ class HookPluginTest {
         assertTrue(Hooks.armed(Hooks.ENTITY_RENDER));
         assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.ENTITY_RENDER)));
         assertTrue(Hooks.describe().stream().anyMatch(line -> line.startsWith(Hooks.ENTITY_RENDER + ": armed")));
+    }
+
+    @Test
+    void theLivingProxyPickableHookIsItsOwnAndArmedByItsOneHandler() {
+        assertFalse(Hooks.armed(Hooks.LIVING_PROXY_PICKABLE), "Nothing has landed yet.");
+        Hooks.recordInjections("mcamobcompat$entityPlaySound", "net.minecraft.world.entity.Entity", 1);
+        assertFalse(Hooks.armed(Hooks.LIVING_PROXY_PICKABLE), "The sound hook says nothing about LivingEntity#isPickable.");
+        Hooks.recordInjections("mcamobcompat$livingProxyPickable", "net.minecraft.world.entity.LivingEntity", 1);
+        assertTrue(Hooks.armed(Hooks.LIVING_PROXY_PICKABLE));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.LIVING_PROXY_PICKABLE)));
+        assertTrue(Hooks.describe().stream().anyMatch(line -> line.startsWith(Hooks.LIVING_PROXY_PICKABLE + ": armed")));
     }
 
 }

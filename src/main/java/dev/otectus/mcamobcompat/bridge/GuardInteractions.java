@@ -24,11 +24,10 @@ public final class GuardInteractions {
     /**
      * Runs Guard Villagers' own right-click on this guard, as though the player were standing up.
      *
-     * <p>This is the gesture swap. Guard Villagers opens its inventory only when the player is
-     * <em>not</em> sneaking, and the plain click belongs to MCA -- so the crouch click has to be
-     * replayed with the shift flag down. The flag and the pose are cleared for the length of
-     * exactly one call and restored in {@code finally}, including when the guard's own handler
-     * throws.
+     * <p>Guard Villagers opens its inventory only when the player is <em>not</em> sneaking, and the
+     * plain click belongs to MCA -- so MCA's Other button and {@code character controls} replay Guard
+     * Villagers' click with the sneak flag and the pose cleared, for the length of exactly one call,
+     * restored in {@code finally}, including when the guard's own handler throws.
      */
     public static InteractionResult delegateToGuardVillagers(ServerPlayer player, Mob guard, InteractionHand hand) {
         return withCrouch(player, false, () -> interactAfterHook(player, guard, hand));
@@ -36,8 +35,9 @@ public final class GuardInteractions {
 
     /**
      * Runs one interaction with the player's crouch set as given -- the flag and the pose -- and puts
-     * both back in {@code finally}, including when the interaction throws. A command that opens a
-     * native screen meant for a crouching click uses this, as does the Guard Villagers gesture swap.
+     * both back in {@code finally}, including when the interaction throws. MCA's Other button and the
+     * {@code controls} command open a native screen meant for a crouching click (Recruits') through this, and
+     * a native screen meant for a standing click (Guard Villagers', a shop) with the crouch released.
      */
     public static InteractionResult withCrouch(ServerPlayer player, boolean crouching,
                                                java.util.function.Supplier<InteractionResult> interaction) {

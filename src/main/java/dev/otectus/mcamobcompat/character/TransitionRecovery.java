@@ -97,7 +97,7 @@ public final class TransitionRecovery {
         if (kind == TransitionKind.HOST_REPLACEMENT && rekeyed) {
             return StartAction.ROLL_FORWARD_TO_TARGET;
         }
-        if (kind == TransitionKind.SETTLE) {
+        if (kind == TransitionKind.SETTLE || kind == TransitionKind.REDEEM) {
             return StartAction.ROLL_BACK_UNCHANGED;
         }
         return StartAction.ROLL_BACK_WITH_REPAIR;

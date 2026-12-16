@@ -276,6 +276,11 @@ public final class DwarfsTyrannyAdapter extends NativeCharacterAdapter {
     }
 
     @Override
+    public boolean hasNativeInterface(Mob actor) {
+        return tradesNatively(actor);
+    }
+
+    @Override
     public String primaryScreenButtonKey(Mob actor) {
         return resolveRole(actor) == DwarfRole.KING ? "gui.mcamobcompat.button.quests" : null;
     }
@@ -294,11 +299,6 @@ public final class DwarfsTyrannyAdapter extends NativeCharacterAdapter {
         }
         player.displayClientMessage(Component.translatable("message.mcamobcompat.dwarfstyranny.no_shop"), true);
         return InteractionResult.SUCCESS;
-    }
-
-    @Override
-    public String hintKey() {
-        return "message.mcamobcompat.dwarfstyranny.hint";
     }
 
     @Override

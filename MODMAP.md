@@ -8,49 +8,63 @@ Machine-generated map of this mod. Read this first when picking the project up.
 
 | | |
 |---|---|
+| Loader | forge-1.20.1 |
 | Minecraft | 1.20.1 |
-| Forge | 47.4.10 |
+| Forge | 47.4.29 |
 | Java | 17 |
 | Gradle | 8.8 |
 | ForgeGradle | [6.0,6.2) |
 | Mappings | official 1.20.1 |
 | Parchment plugin | no |
-| Mixins | no |
+| Mixins | yes |
 | Datagen wired into resources | yes |
 
 ## Source layout
 
 ```
 dev.otectus.mcamobcompat                             2 files
-dev.otectus.mcamobcompat.api                         6 files
-dev.otectus.mcamobcompat.api.event                   5 files
-dev.otectus.mcamobcompat.bridge                      9 files
-dev.otectus.mcamobcompat.character                   37 files
+dev.otectus.mcamobcompat.api                         9 files
+dev.otectus.mcamobcompat.api.event                   8 files
+dev.otectus.mcamobcompat.bridge                      12 files
+dev.otectus.mcamobcompat.character                   41 files
 dev.otectus.mcamobcompat.classification              7 files
-dev.otectus.mcamobcompat.client                      9 files
+dev.otectus.mcamobcompat.client                      19 files
 dev.otectus.mcamobcompat.combat                      3 files
 dev.otectus.mcamobcompat.command                     2 files
-dev.otectus.mcamobcompat.event                       14 files
+dev.otectus.mcamobcompat.event                       15 files
 dev.otectus.mcamobcompat.hook                        2 files
-dev.otectus.mcamobcompat.hook.mixin                  6 files
-dev.otectus.mcamobcompat.integration                 3 files
+dev.otectus.mcamobcompat.hook.mixin                  12 files
+dev.otectus.mcamobcompat.integration                 4 files
 dev.otectus.mcamobcompat.integration.alexsmobs       1 file
 dev.otectus.mcamobcompat.integration.bettermobcombat 2 files
 dev.otectus.mcamobcompat.integration.bettermobcombatreimagined 1 file
+dev.otectus.mcamobcompat.integration.bountiful       3 files
 dev.otectus.mcamobcompat.integration.carryon         2 files
 dev.otectus.mcamobcompat.integration.dragnlivestock  1 file
+dev.otectus.mcamobcompat.integration.dwarfstyranny   4 files
 dev.otectus.mcamobcompat.integration.geneticanimals  1 file
-dev.otectus.mcamobcompat.integration.guardvillagers  5 files
+dev.otectus.mcamobcompat.integration.goblins         5 files
+dev.otectus.mcamobcompat.integration.guardribbits    3 files
+dev.otectus.mcamobcompat.integration.guardvillagers  6 files
+dev.otectus.mcamobcompat.integration.huntersreturn   3 files
 dev.otectus.mcamobcompat.integration.icysbetterhorses 2 files
+dev.otectus.mcamobcompat.integration.kobolds         5 files
+dev.otectus.mcamobcompat.integration.magicrealms     4 files
 dev.otectus.mcamobcompat.integration.mobplayeranimator 1 file
 dev.otectus.mcamobcompat.integration.recruits        5 files
+dev.otectus.mcamobcompat.integration.ribbits         4 files
+dev.otectus.mcamobcompat.integration.seadwellers     5 files
 dev.otectus.mcamobcompat.integration.swem            1 file
-dev.otectus.mcamobcompat.integration.townstead       1 file
-dev.otectus.mcamobcompat.integration.vanilla         8 files
+dev.otectus.mcamobcompat.integration.townstead       5 files
+dev.otectus.mcamobcompat.integration.valarian        4 files
+dev.otectus.mcamobcompat.integration.vanilla         11 files
+dev.otectus.mcamobcompat.integration.vinery          1 file
+dev.otectus.mcamobcompat.integration.visitingvillagers 2 files
 dev.otectus.mcamobcompat.integration.workers         4 files
-dev.otectus.mcamobcompat.mca                         3 files
+dev.otectus.mcamobcompat.mca                         4 files
 dev.otectus.mcamobcompat.mount                       4 files
 dev.otectus.mcamobcompat.network                     1 file
+dev.otectus.mcamobcompat.surrender                   9 files
 dev.otectus.mcamobcompat.threat                      3 files
 dev.otectus.mcamobcompat.util                        4 files
 ```
@@ -89,9 +103,15 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 
 
+
+
+
+
+
+
 ## Current focus
 
-**0.3.8** — Dedicated optional integrations for **Ribbits** (`3.0.5`), **Guard Ribbits** (`1.0.7`), **Kobolds!** (`2.12.0`), **Dwarf's Tyranny** (`1.0.9`), and **Goblin's Tyranny** (`1.2.5b`) on Forge 1.20.1 (`main`) beside NeoForge 1.21.1 (`../1.21.1 Ports/MCAMobCompatibility_1.21.1`, `neoforge/1.21.1`), kept in step by `scripts/parity.py`. Defaults to MCA social behavior ON (`mcaCharacters = true`) with native models/sounds preserved (`use*McaAppearance = false`), supports all 4 behavior×appearance combinations (including visual-only mode), adds themed 3D species rendering (`SpeciesRenderState`, `SpeciesRenderLayer`) with 26 64×64 entity textures and 25 new clothing pools (`100` variants), and enforces strict entity/variant exclusions and Guard Ribbit adapter priority.
+**0.4.2** — Fixed two Recruits / TaCZ regressions with full Forge `1.20.1` + NeoForge `1.21.1` parity: (1) `ProxyLookGuard` + `GuardProxy.isHiddenProxy` now narrow actor-held `TargetingConditions` (`AbstractRecruitEntity#targetingConditions`), `targetSelector`, and `goalSelector` so Raid-stance bridged recruits proactively acquire visible targets identically to native controls without waiting to be hit first; (2) `LivingEntityPickableHook` (`minecraft.living_proxy_pickable` at `LivingEntity#isPickable` / `m_6087_`) keeps hidden MCA identity proxies unpickable so custom raycast projectiles (**TaCZ** `EntityUtil.PROJECTILE_TARGETS` `pierce <= 1` and explosive rounds) pass cleanly through to live actors. Preserves `0.4.1` integrations, surrender/redemption (`0.4.0`), protocol `4`, and `scripts/parity.py` cross-loader parity.
 Player and operator documentation lives in `docs/README.md`, `docs/COMPATIBILITY.md`, and `docs/PACK_AUTHORS.md`.
 
 ## Roadmap
@@ -111,6 +131,9 @@ Player and operator documentation lives in `docs/README.md`, `docs/COMPATIBILITY
       `CharacterIdentityCreatedEvent`; Workers 2.1.0; Recruits available on NeoForge 1.21.1
 - [x] 0.3.2–0.3.7: Complete Illager support & 11 archetypes, MCA Trade button (`mca.trader_constraint`), `mca.proxy_hurt` stray-hit shield, Sea Dwellers & Vinery integrations, In Control! spawn safety, Iron's Spells & Artifice (with CEM pack-safe gun poses & Apothecarist voices), `EntityRenderHook` (`minecraft.entity_render`), Goety outlaws, caravan leash continuity, Workers role order screens & render-view/lifecycle memory hardening
 - [x] 0.3.8: Ribbits, Guard Ribbits, Kobolds!, Dwarf's Tyranny, and Goblin's Tyranny integrations, independent behavior×appearance toggles (including visual-only mode), and themed 3D MCA appearances (`SpeciesRenderState`, `SpeciesRenderLayer`, 26 entity textures, 25 clothing pools)
+- [x] 0.4.0: Hostile Surrender & Journaled Redemption (`[surrender]`), raised hands / native surrender flag, raid exit & retaliation truces, and protocol `4`
+- [x] 0.4.1: Hunter's Return, Valarian Conquest, Visiting Villagers (`redstone3game`), Bountiful Villager (+ P1nero's Dialog Lib), Magic Realms parity (dormant on Forge), per-client `keepOriginalGuardRecruitWorkerModels`, elite surrender tags/tuning, separated surrender/redemption/friendship dialogue (`MCA: Conversations 2.0.1+`), `showSurrenderText`, and `EntitySoundHook` fall-hurt vocal routing
+- [x] 0.4.2: Recruits Raid proactive targeting (`ProxyLookGuard`) and TaCZ bullet pass-through (`LivingEntityPickableHook` / `minecraft.living_proxy_pickable`)
 - [ ] Next: MCA farmer/livestock chores on modded animals
 - [ ] SWEM steering, only if SWEM adopts upstream steering support
 
@@ -120,9 +143,9 @@ Player and operator documentation lives in `docs/README.md`, `docs/COMPATIBILITY
   through a real hidden `mca:*_villager` proxy; an imitation screen was built once and rejected.
 - **No access transformers, no optional-mod class names, and Mixin only for optional hooks.** (The
   generated table's "Mixins: no" means no MixinGradle plugin: the hooks are string-targeted and need
-  no refmap, so the build applies no Mixin tooling.) Fourteen
-  exact classes in `NoOptionalModStaticLinkTest.DOTTED_ALLOWLIST` may hold foreign dotted names (the 12 optional hook contracts across 9 Mixin classes in `hook/mixin`, `McaBinding`, `RecruitsBinding`, `WorkersBinding`, `TownsteadRenderBridge`, `AnimationBridge`, and `BetterMobCombatBridge`). Every hook is string-targeted,
-  `require = 0`, counted at start, and refused safely when it did not land (`EntityRenderHook` targets vanilla `EntityRenderDispatcher`). Guard Villagers, Icy's Better Horses, Sea Dwellers, and Goety runtime state are reached by their own member names without holding optional-mod package literals.
+  no refmap, so the build applies no Mixin tooling.) Nineteen
+  exact classes in `NoOptionalModStaticLinkTest.DOTTED_ALLOWLIST` may hold foreign dotted names (`9` Mixin classes in `hook/mixin` plus `10` reflection classes: `McaBinding`, `RecruitsBinding`, `WorkersBinding`, `TownsteadRenderBridge`, `AnimationBridge`, `BetterMobCombatBridge`, `MagicRealmsReflection`, `HuntersReturnBridge`, `ValarianConquestReflection`, and `BountifulVillagerBridge`). Fifteen optional hook contracts sit across `12` Mixin classes (with `EntityRenderHook`, `EntitySoundHook`, and `LivingEntityPickableHook` targeting vanilla `EntityRenderDispatcher`, `Entity`, and `LivingEntity`), every hook string-targeted,
+  `require = 0`, counted at start, and refused safely when it did not land. Guard Villagers, Icy's Better Horses, Sea Dwellers, and Goety runtime state are reached by their own member names without holding optional-mod package literals.
 - **The native mod owns the body.** Combat, work, hiring, payment, promotion, screens, hitbox and stats
   stay the native mod's; MCA owns the person. Appearance is drawn, never simulated in the hitbox.
 - **A change of body is a journaled transition**, stamped on both entities; recovery rolls forward and
@@ -160,7 +183,7 @@ Player and operator documentation lives in `docs/README.md`, `docs/COMPATIBILITY
   the old one's memories, hearts and family-tree node are gone. By design; documented in `DATAPACK.md`. An
   enlisted person must never be killed that way: send them home with `character release`, and `/mcamobcompat guards rebuild` skips `ENLISTED_PERSON`, open-transition, and civilian guards.
 - Guard Villagers opens its inventory only for a guard with AI (`isEffectiveAi`); a `NoAI` guard answers
-  a crouching click with nothing.
+  MCA's Other button with nothing.
 - Guard Villagers' own guards do not attack creepers, because their `MobBlackList` names creepers
   by default; this mod does not edit that list.
 - MCA writes a villager's first memory of a player into the default tag every memory-less villager

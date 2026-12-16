@@ -81,4 +81,35 @@ class SpeciesVoicesTest {
         assertNull(CharacterVoices.classify(McaMobCompat.location(ModIds.DWARFS_TYRANNY, "anvil_smith")));
         assertNull(CharacterVoices.classify(McaMobCompat.location(ModIds.GOBLINS_TYRANNY, "bard_music")));
     }
+
+    @Test
+    void newIntegrationsCategoriesFallHurtRoutingAndImpactExclusionMatch() {
+        assertEquals(CharacterVoices.VoiceCategory.MAGIC_REALMS,
+                CharacterVoices.categoryOfAdapter(McaMobCompat.id("magic_realms")));
+        assertEquals(CharacterVoices.VoiceCategory.MAGIC_REALMS,
+                CharacterVoices.categoryOfAdapter(McaMobCompat.id("magic_realms_hostiles")));
+        assertEquals(CharacterVoices.VoiceCategory.HUNTERS_RETURN,
+                CharacterVoices.categoryOfAdapter(McaMobCompat.id("hunters_return")));
+        assertEquals(CharacterVoices.VoiceCategory.VALARIAN_CONQUEST,
+                CharacterVoices.categoryOfAdapter(McaMobCompat.id("valarian_conquest")));
+        assertEquals(CharacterVoices.VoiceCategory.VISITING_VILLAGERS,
+                CharacterVoices.categoryOfAdapter(McaMobCompat.id("visitingvillagers")));
+
+        assertTrue(CharacterVoices.isRoutableVocalSound(McaMobCompat.location("minecraft", "entity.pillager.hurt")));
+        assertTrue(CharacterVoices.isRoutableVocalSound(McaMobCompat.location("minecraft", "entity.hostile.hurt")));
+        assertTrue(CharacterVoices.isRoutableVocalSound(McaMobCompat.location(ModIds.HUNTERS_RETURN, "mob.hunterillager.hurt")));
+        assertTrue(CharacterVoices.isRoutableVocalSound(McaMobCompat.location(ModIds.VALARIAN_CONQUEST, "malehurt")));
+        assertFalse(CharacterVoices.isRoutableVocalSound(McaMobCompat.location("minecraft", "entity.hostile.small_fall")));
+        assertFalse(CharacterVoices.isRoutableVocalSound(McaMobCompat.location("minecraft", "entity.hostile.big_fall")));
+        assertFalse(CharacterVoices.isRoutableVocalSound(McaMobCompat.location("minecraft", "entity.player.big_fall")));
+
+        CharacterVoices.Classification hostileHurt = CharacterVoices.classify(
+                McaMobCompat.location("minecraft", "entity.hostile.hurt"));
+        assertTrue(CharacterVoices.matches(hostileHurt, CharacterVoices.VoiceCategory.ILLAGERS,
+                McaMobCompat.location("illagerinvasion", "invoker")));
+        assertTrue(CharacterVoices.matches(hostileHurt, CharacterVoices.VoiceCategory.MAGIC_REALMS,
+                McaMobCompat.location(ModIds.MAGIC_REALMS, "bandit")));
+        assertFalse(CharacterVoices.matches(hostileHurt, CharacterVoices.VoiceCategory.VALARIAN_CONQUEST,
+                McaMobCompat.location(ModIds.VALARIAN_CONQUEST, "soldier")));
+    }
 }

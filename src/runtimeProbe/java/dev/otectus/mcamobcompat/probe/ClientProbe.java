@@ -27,7 +27,7 @@ import net.minecraftforge.fml.common.Mod;
  * The production client driver. After the 0.2 checks (pairing, MCA's own screen, the portrait), 0.3.0
  * adds: native actors drawn as their MCA persons in the world; MCA's real editor opened on the player's
  * guard and saved through MCA's own request, with every client watching each character's synced
- * appearance; Guard Villagers' own inventory on a crouching click; an MCA villager enlisted as a real
+ * appearance; Guard Villagers' own inventory from MCA's Other button; an MCA villager enlisted as a real
  * guard through the recruit gesture; and that person sent home again with the role action. 0.3.1 adds the
  * vanilla characters' stage and the parity stage (Villager Recruits and Workers beside Guard Villagers).
  */
@@ -64,8 +64,9 @@ public final class ClientProbe {
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent e) {
         if(e.phase!=TickEvent.Phase.END) return;
-        if (Boolean.getBoolean("mcamobcompat.ironsProbe") || Boolean.getBoolean("mcamobcompat.goetyProbe")) return;
-        if (RegressClientProbe.active()) return;
+        if (Boolean.getBoolean("mcamobcompat.ironsProbe") || Boolean.getBoolean("mcamobcompat.goetyProbe")
+                || Boolean.getBoolean("mcamobcompat.alexCavesProbe")) return;
+        if (RegressClientProbe.active() || CrouchClientProbe.active()) return;
         var mc=Minecraft.getInstance();
         // Before the world: report each screen once, so a launch that stalls says where.
         String screen=mc.screen==null?"none":mc.screen.getClass().getName();
@@ -408,17 +409,18 @@ public final class ClientProbe {
     }
 
     /**
-     * A crouching click on a native NPC opens its own mod's screen, not MCA's: Guard Villagers' inventory
-     * on the guard, and Recruits' own screen on the adopted bowman.
+     * MCA's Other button on a native NPC's screen opens its own mod's screen: Guard Villagers' inventory on the
+     * guard, and Recruits' own screen on the adopted bowman. A plain click opens MCA's screen; the button is pressed
+     * once MCA has laid its main page out.
      */
     private static void nativeControlsStage(Minecraft mc) {
         if(ticks==1) {
             mc.player.connection.sendCommand("mcamobcompatprobe emptyhand");
             mc.player.connection.sendCommand("mcamobcompatprobe ai true");
         } else if(ticks==20) {
-            holdSneak(mc,true);clicked=false;
-        } else if(ticks>=30 && ticks<=60 && !clicked) {
-            if(mc.player.isCrouching() || ticks==60) {click(mc,guard);clicked=true;}
+            clicked=false;click(mc,guard);
+        } else if(ticks>=35 && ticks<=60 && !clicked) {
+            if(press(mc,"Other")) clicked=true;
         } else if(ticks==80) {
             RuntimeProbe.log("NATIVE_SCREEN user="+mc.getUser().getName()+" actor=guardvillagers:guard screen="
                     +(mc.screen==null?"none":mc.screen.getClass().getName()));
@@ -432,12 +434,13 @@ public final class ClientProbe {
                 if(mc.level.getEntity(entry.guardId()) instanceof Mob m && "recruits".equals(EntityType.getKey(m.getType()).getNamespace())
                         && m.distanceTo(mc.player)<5) { bowman=m; break; }
             if(bowman!=null) click(mc,bowman);
+        } else if(ticks>=115 && ticks<=135 && !clicked) {
+            if(press(mc,"Other")) clicked=true;
         } else if(ticks==140) {
             RuntimeProbe.log("NATIVE_SCREEN user="+mc.getUser().getName()+" actor=recruits screen="
                     +(mc.screen==null?"none":mc.screen.getClass().getName()));
             capture(mc,"native-recruit");
         } else if(ticks==150) {
-            holdSneak(mc,false);
             if(mc.player.containerMenu!=mc.player.inventoryMenu) mc.player.closeContainer(); else mc.setScreen(null);
             mc.player.connection.sendCommand("mcamobcompatprobe ai false");
             clicked=false;stage=12;ticks=0;
@@ -450,7 +453,7 @@ public final class ClientProbe {
     /**
      * 0.3.1's parity with Guard Villagers where only a real client sees it: the adopted bowman's and farmer's
      * nameplates hidden by default though they carry their persons' names; a mounted recruit drawn as its person
-     * facing its mount as vanilla draws a rider; a Workers merchant's stall reached by a customer's crouching click
+     * facing its mount as vanilla draws a rider; a Workers merchant's stall reached by a customer's Other button
      * and by {@code /mcamobcompat character trade}, beside MCA's own screen on a plain click, where MCA shows no
      * Trade button for a person whose profession does not trade; and two clients editing one character, where the
      * second save is refused and that editor reopened on the first's. Each part runs where its mod is present; the
@@ -506,16 +509,17 @@ public final class ClientProbe {
             merchant=nearestProbeActor(mc, "workers:merchant");
             RuntimeProbe.log("PARITY_STAGE user="+user+" merchant="+(merchant==null?"none":merchant.getUUID()));
         } else if(ticks==80) {
-            holdSneak(mc,true);
-        } else if(ticks>=90 && ticks<=110 && !clicked) {
-            if(merchant!=null && (mc.player.isCrouching() || ticks==110)) {click(mc,merchant);clicked=true;}
+            clicked=false;
+            if(merchant!=null) click(mc,merchant);
+        } else if(ticks>=95 && ticks<=115 && !clicked) {
+            if(press(mc,"Other")) clicked=true;
         } else if(ticks==130) {
-            RuntimeProbe.log("MERCHANT_SCREEN user="+user+" gesture=crouch screen="+(mc.screen==null?"none":mc.screen.getClass().getName()));
+            RuntimeProbe.log("MERCHANT_SCREEN user="+user+" gesture=other screen="+(mc.screen==null?"none":mc.screen.getClass().getName()));
             capture(mc,"merchant-stall");
-            mc.player.connection.sendCommand("mcamobcompatprobe merchantcheck crouch");
+            mc.player.connection.sendCommand("mcamobcompatprobe merchantcheck other");
         } else if(ticks==140) {
             if(mc.player.containerMenu!=mc.player.inventoryMenu) mc.player.closeContainer(); else mc.setScreen(null);
-            holdSneak(mc,false); clicked=false;
+            clicked=false;
         } else if(ticks==160) {
             if(merchant!=null) click(mc,merchant);
         } else if(ticks==200) {
@@ -802,7 +806,7 @@ public final class ClientProbe {
     @SubscribeEvent(priority=EventPriority.LOWEST,receiveCanceled=true)
     public static void rendered(RenderLivingEvent.Pre<?,?> e) {
         if (Boolean.getBoolean("mcamobcompat.ironsProbe") || Boolean.getBoolean("mcamobcompat.goetyProbe")) return;
-        if (RegressClientProbe.active()) return;
+        if (RegressClientProbe.active() || CrouchClientProbe.active()) return;
         var mc=Minecraft.getInstance();
         var entity=e.getEntity();
         if(!e.isCanceled()) renders.merge(entity.getUUID(),1,Integer::sum);
