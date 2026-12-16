@@ -79,6 +79,7 @@ class McaBindingTest {
         assertFalse(McaBinding.modHearts(null, null, (long) Integer.MAX_VALUE + 1));
         assertTrue(McaBinding.heartSnapshot(null).isEmpty());
         assertTrue(McaBinding.moveState(null).isEmpty());
+        assertFalse(McaBinding.clearInteractingPlayer(null));
         // The NeoForge build runs its unit tests with MCA loaded, so the binding may have resolved;
         // only an unresolved binding must refuse rollback. Either way a null proxy is a no-op.
         if (!McaBinding.isAvailable()) {

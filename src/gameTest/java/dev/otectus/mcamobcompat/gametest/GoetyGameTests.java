@@ -2,17 +2,22 @@ package dev.otectus.mcamobcompat.gametest;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
+import dev.otectus.mcamobcompat.api.CharacterInfo;
+import dev.otectus.mcamobcompat.api.MobCompatibilityAPI;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityData;
 import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.character.AppearanceMode;
 import dev.otectus.mcamobcompat.character.Capability;
+import dev.otectus.mcamobcompat.character.CharacterRedemption;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
 import dev.otectus.mcamobcompat.integration.vanilla.GoetyActorState;
 import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.IllagerOutfit;
 import dev.otectus.mcamobcompat.mca.McaBinding;
+import dev.otectus.mcamobcompat.surrender.SurrenderStage;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -25,6 +30,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
@@ -33,9 +39,12 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -78,6 +87,11 @@ public final class GoetyGameTests {
         cleanupConfigAndEntities(level);
     }
 
+    @AfterBatch(batch = "goety_surrender")
+    public static void afterSurrender(ServerLevel level) {
+        cleanupConfigAndEntities(level);
+    }
+
     private static ChunkPos activeShrineChunk;
 
     @AfterBatch(batch = "goety_world")
@@ -100,6 +114,10 @@ public final class GoetyGameTests {
     private static void cleanupConfigAndEntities(ServerLevel level) {
         ConfigAccess.unpin(McaMobCompatConfig.SERVER.illagersGoety);
         ConfigAccess.unpin(McaMobCompatConfig.SERVER.illagersAppearance);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderEnabled);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderDisarmChance);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderLowHealthFraction);
         ClassificationCache.invalidate();
         List.copyOf(level.players()).forEach(TestPlayers::leave);
         TestPlayers.clearLeftovers(level);
@@ -818,6 +836,77 @@ public final class GoetyGameTests {
                     cleanupConfigAndEntities(level);
                     h.succeed();
                 }
+            }
+        });
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "goety_surrender", timeoutTicks = 100)
+    public static void goetyCasterLowHealthSurrendersStopsCastingAndRedeems(GameTestHelper h) {
+        if (!goetyLoaded(h)) {
+            return;
+        }
+        floor(h, 14);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.illagersGoety, true);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderEnabled, true);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance, 0.0D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderDisarmChance, 0.0D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderLowHealthFraction, 0.25D);
+        ClassificationCache.invalidate();
+
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = TestPlayers.join(level, "GoetyRedeemer",
+                Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(5, 1, 6))), false);
+        Mob caster = spawnGoety(h, "storm_caster", new BlockPos(8, 1, 6), 0.0F, false);
+        caster.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20.0D);
+        if (caster.getAttribute(Attributes.ARMOR) != null) {
+            caster.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
+        }
+        caster.setHealth(20.0F);
+        caster.setTarget(player);
+
+        h.runAtTickTime(5, () -> {
+            try {
+                Villager person = GuardProxy.proxyOf(caster);
+                if (person == null) {
+                    person = GuardProxy.create(level, caster);
+                }
+                h.assertTrue(person != null, "Goety storm_caster missing MCA proxy");
+                UUID personId = person.getUUID();
+
+                caster.hurt(level.damageSources().playerAttack(player), 14.0F);
+                h.assertTrue(Math.abs(caster.getHealth() - 6.0F) < 0.01F,
+                        "Expected 6 HP after 14 damage: " + caster.getHealth());
+                h.assertTrue(SurrenderState.stage(caster) == SurrenderStage.NONE,
+                        "6/20 HP Goety caster must keep fighting");
+
+                caster.invulnerableTime = 0;
+                caster.hurt(level.damageSources().playerAttack(player), 1.0F);
+                h.assertTrue(Math.abs(caster.getHealth() - 5.0F) < 0.01F,
+                        "Expected 5 HP after 1 damage: " + caster.getHealth());
+                h.assertTrue(SurrenderState.stage(caster) == SurrenderStage.SURRENDERED,
+                        "5/20 HP Goety caster did not surrender");
+                h.assertFalse(IllagerAdapter.isExternalSpellCasting(caster),
+                        "Surrendered Goety caster stayed casting");
+                h.assertTrue(caster.getTarget() == null, "Surrendered Goety caster kept target");
+
+                List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class,
+                        new AABB(caster.blockPosition()).inflate(4.0D));
+                h.assertTrue(drops.isEmpty(), "Goety caster dropped fake cosmetic items on surrender");
+
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 1));
+                CharacterRedemption.Outcome outcome = CharacterRedemption.redeem(
+                        player, caster, InteractionHand.MAIN_HAND);
+                h.assertTrue(outcome.done(), "Goety caster redemption failed: " + outcome.messageKey());
+                h.assertTrue(personId.equals(person.getUUID()), "Villager UUID changed");
+                h.assertFalse(person.getTags().contains(GuardProxy.TAG_HOSTILE), "Hostile tag not cleared");
+                CharacterInfo info = MobCompatibilityAPI.characterInfo(person).orElse(null);
+                h.assertTrue(info != null && info.standing() == CharacterInfo.Standing.RESIDENT,
+                        "API did not report RESIDENT after Goety caster redemption: " + info);
+                person.discard();
+                cleanupConfigAndEntities(level);
+                h.succeed();
+            } finally {
+                TestPlayers.leave(player);
             }
         });
     }

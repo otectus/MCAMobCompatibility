@@ -16,7 +16,11 @@ import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.WitchAdapter;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
+import dev.otectus.mcamobcompat.surrender.SurrenderConfig;
+import dev.otectus.mcamobcompat.surrender.SurrenderStage;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -26,6 +30,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -78,13 +83,17 @@ import java.util.WeakHashMap;
 public final class ProxyPairs {
 
     /** Bumped whenever the message shape changes; mismatched sides refuse to connect. */
-    public static final String PROTOCOL = "3";
+    public static final String PROTOCOL = "4";
 
     /** Upper bound on the adapters one policy message may carry, whatever a server sends. */
     static final int POLICY_LIMIT = 64;
 
     /** Client side: the server's policy, adapter id to flags; null until the server sent one. */
     private static volatile Map<String, Integer> clientPolicy;
+
+    /** Client side: server-authoritative surrender feature toggle and redemption item id. */
+    private static volatile boolean clientSurrenderEnabled = true;
+    private static volatile String clientRedemptionItemId = SurrenderConfig.DEFAULT_REDEMPTION_ITEM_ID;
 
     /** Upper bound on the client cache per level, so a pathological server cannot grow it forever. */
     private static final int CLIENT_CACHE_LIMIT = 4096;
@@ -107,7 +116,7 @@ public final class ProxyPairs {
      */
     public record Pair(UUID character, UUID proxy, int proxyId, UUID guard, int guardId, ResourceLocation dimension,
                        int generation, int appearanceRevision, int capabilities, boolean enabled,
-                       boolean mcaAppearance, boolean remove) implements CustomPacketPayload {
+                       boolean mcaAppearance, byte surrenderState, int surrenderSeq, boolean remove) implements CustomPacketPayload {
 
         public static final Type<Pair> TYPE = new Type<>(McaMobCompat.id("proxy_pair"));
 
@@ -131,13 +140,16 @@ public final class ProxyPairs {
             buffer.writeVarInt(capabilities);
             buffer.writeBoolean(enabled);
             buffer.writeBoolean(mcaAppearance);
+            buffer.writeByte(surrenderState);
+            buffer.writeVarInt(surrenderSeq);
             buffer.writeBoolean(remove);
         }
 
         public static Pair decode(FriendlyByteBuf buffer) {
             return new Pair(buffer.readUUID(), buffer.readUUID(), buffer.readVarInt(), buffer.readUUID(),
                     buffer.readVarInt(), buffer.readResourceLocation(), buffer.readVarInt(), buffer.readVarInt(),
-                    buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean());
+                    buffer.readVarInt(), buffer.readBoolean(), buffer.readBoolean(),
+                    buffer.readByte(), buffer.readVarInt(), buffer.readBoolean());
         }
 
         /** The capabilities the server granted, as a set. */
@@ -147,9 +159,10 @@ public final class ProxyPairs {
 
         /**
          * Whether an incoming association may replace the one held for the same identity: never one
-         * from an older generation (a promotion's messages may arrive out of order), and a removal only
-         * of the exact runtime ids it names. On the record rather than the channel class, so it can be
-         * pinned by {@code ProxyPairCodecTest} without a network stack.
+         * from an older generation (a promotion's messages may arrive out of order), never an older
+         * surrender sequence within the same actor, and a removal only of the exact runtime ids it names.
+         * On the record rather than the channel class, so it can be pinned by {@code ProxyPairCodecTest}
+         * without a network stack.
          */
         static boolean supersedes(Pair existing, Pair incoming) {
             if (existing == null) {
@@ -158,18 +171,25 @@ public final class ProxyPairs {
             if (incoming.generation() < existing.generation()) {
                 return false;
             }
-            return !incoming.remove()
-                    || (existing.proxyId() == incoming.proxyId() && existing.guardId() == incoming.guardId());
+            if (incoming.remove()) {
+                return existing.proxyId() == incoming.proxyId() && existing.guardId() == incoming.guardId();
+            }
+            if (incoming.generation() == existing.generation() && incoming.guardId() == existing.guardId()
+                    && incoming.surrenderSeq() < existing.surrenderSeq()) {
+                return false;
+            }
+            return true;
         }
     }
 
     /**
      * The server's policy per adapter, by adapter id: whether it bridges its actors at all
      * ({@link #BRIDGES}), whether a plain click routes to MCA ({@link #ROUTES}) and whether the actors
-     * are drawn as their MCA persons ({@link #MCA_APPEARANCE}). Bounded on decode; an unknown adapter id
-     * from a newer server is simply never asked about.
+     * are drawn as their MCA persons ({@link #MCA_APPEARANCE}), plus server surrender toggle and
+     * redemption item id. Bounded on decode; an unknown adapter id from a newer server is simply
+     * never asked about.
      */
-    public record Policy(Map<String, Integer> adapters) implements CustomPacketPayload {
+    public record Policy(Map<String, Integer> adapters, boolean surrenderEnabled, String redemptionItem) implements CustomPacketPayload {
 
         public static final int BRIDGES = 1;
         public static final int ROUTES = 2;
@@ -178,6 +198,7 @@ public final class ProxyPairs {
         public static final int CARRY_ON = 16;
         public static final int SPECIAL_MOBS_WITCHES = 32;
         public static final int VINERY_WINEMAKERS = 64;
+        public static final int SURRENDER_DIALOGUE = 128;
 
         public static final Type<Policy> TYPE = new Type<>(McaMobCompat.id("proxy_policy"));
 
@@ -186,6 +207,12 @@ public final class ProxyPairs {
 
         public Policy {
             adapters = Map.copyOf(adapters);
+            redemptionItem = redemptionItem == null || redemptionItem.isBlank()
+                    ? SurrenderConfig.DEFAULT_REDEMPTION_ITEM_ID : redemptionItem;
+        }
+
+        public Policy(Map<String, Integer> adapters) {
+            this(adapters, true, SurrenderConfig.DEFAULT_REDEMPTION_ITEM_ID);
         }
 
         @Override
@@ -199,6 +226,8 @@ public final class ProxyPairs {
                 buffer.writeUtf(entry.getKey(), 256);
                 buffer.writeByte(entry.getValue());
             }
+            buffer.writeBoolean(surrenderEnabled);
+            buffer.writeUtf(redemptionItem, 256);
         }
 
         public static Policy decode(FriendlyByteBuf buffer) {
@@ -210,7 +239,9 @@ public final class ProxyPairs {
             for (int i = 0; i < size; i++) {
                 adapters.put(buffer.readUtf(256), buffer.readByte() & 0xFF);
             }
-            return new Policy(adapters);
+            boolean surrenderEnabled = buffer.readBoolean();
+            String redemptionItem = buffer.readUtf(256);
+            return new Policy(adapters, surrenderEnabled, redemptionItem);
         }
 
         /** The flags for one adapter, or null when the server named no such adapter. */
@@ -286,11 +317,55 @@ public final class ProxyPairs {
             CLIENT_ACTORS.clear();
         }
         clientPolicy = null;
+        clientSurrenderEnabled = true;
+        clientRedemptionItemId = SurrenderConfig.DEFAULT_REDEMPTION_ITEM_ID;
     }
 
     /** Stores the server's policy. Called by the client receiver only. */
     public static void storePolicy(Policy policy) {
-        clientPolicy = policy == null ? null : policy.adapters();
+        if (policy == null) {
+            clientPolicy = null;
+            clientSurrenderEnabled = true;
+            clientRedemptionItemId = SurrenderConfig.DEFAULT_REDEMPTION_ITEM_ID;
+        } else {
+            clientPolicy = policy.adapters();
+            clientSurrenderEnabled = policy.surrenderEnabled();
+            clientRedemptionItemId = policy.redemptionItem();
+        }
+    }
+
+    /** Client side: synchronized surrender stage of {@code actor}, or {@link SurrenderStage#NONE}. */
+    public static SurrenderStage clientSurrenderState(Entity actor) {
+        if (actor == null || !clientSurrenderEnabled()) {
+            return SurrenderStage.NONE;
+        }
+        Pair pair = clientPairOfActor(actor);
+        if (pair == null) {
+            pair = clientPairOfCarried(actor);
+        }
+        return pair == null ? SurrenderStage.NONE : SurrenderStage.byCode(pair.surrenderState());
+    }
+
+    /** Client side: whether the server reports {@code actor} is calmly surrendered. */
+    public static boolean isClientSurrendered(Entity actor) {
+        return clientSurrenderState(actor) == SurrenderStage.SURRENDERED;
+    }
+
+    /** Client side: whether the server currently has surrender/redemption enabled. */
+    public static boolean clientSurrenderEnabled() {
+        return clientPolicy != null ? clientSurrenderEnabled : SurrenderConfig.enabled();
+    }
+
+    /** Client side: whether {@code stack} matches the server's configured redemption item. */
+    public static boolean clientMatchesRedemptionItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        if (clientPolicy == null) {
+            return SurrenderConfig.matchesRedemptionItem(stack);
+        }
+        ResourceLocation heldKey = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return heldKey != null && heldKey.toString().equals(clientRedemptionItemId);
     }
 
     /**
@@ -301,6 +376,18 @@ public final class ProxyPairs {
         Map<String, Integer> policy = clientPolicy;
         NativeCharacterAdapter adapter = policy == null ? null : NativeCharacterAdapters.claimant(actor);
         return adapter == null ? null : policy.get(adapter.id().toString());
+    }
+
+    /** Client side: whether the server allows talking with calmly surrendered hostile actors. */
+    public static boolean clientAllowsSurrenderDialogue(Entity actor) {
+        if (!clientSurrenderEnabled()) {
+            return false;
+        }
+        if (clientPolicy != null) {
+            Integer flags = clientPolicyFlags(actor);
+            return flags != null && (flags & Policy.SURRENDER_DIALOGUE) != 0;
+        }
+        return SurrenderConfig.allowDialogue();
     }
 
     /**
@@ -517,14 +604,21 @@ public final class ProxyPairs {
         return new Pair(entry == null ? proxy.getUUID() : entry.characterUuid(), proxy.getUUID(), proxy.getId(),
                 guard.getUUID(), guard.getId(), guard.level().dimension().location(),
                 entry == null ? 1 : entry.generation(), entry == null ? 0 : entry.appearanceRevision(),
-                Capability.mask(capabilities), enabled, appearance, remove);
+                Capability.mask(capabilities), enabled, appearance,
+                SurrenderState.stage(guard).code(), SurrenderState.sequence(guard), remove);
     }
 
     /** Everything clients cache about this pair, as one string, so the heartbeat re-sends only on change. */
     public static String fingerprint(Mob guard, Villager proxy) {
         Pair pair = describe(guard, proxy, false);
         return pair.proxyId() + "/" + pair.guardId() + "/" + pair.generation() + "/" + pair.appearanceRevision()
-                + "/" + pair.capabilities() + "/" + pair.enabled() + "/" + pair.mcaAppearance() + "/" + pair.dimension();
+                + "/" + pair.capabilities() + "/" + pair.enabled() + "/" + pair.mcaAppearance()
+                + "/" + pair.surrenderState() + "/" + pair.surrenderSeq() + "/" + pair.dimension();
+    }
+
+    /** Server-side snapshot of the network pair payload that would be sent for {@code guard}/{@code proxy}. */
+    public static Pair snapshot(Mob guard, Villager proxy) {
+        return describe(guard, proxy, false);
     }
 
     /** The server's current policy for every adapter, as clients receive it. */
@@ -552,10 +646,13 @@ public final class ProxyPairs {
                 if (adapter == WanderingTraderAdapter.INSTANCE && WanderingTraderAdapter.includeVinery()) {
                     flags |= Policy.VINERY_WINEMAKERS;
                 }
+                if (SurrenderConfig.allowDialogue()) {
+                    flags |= Policy.SURRENDER_DIALOGUE;
+                }
             }
             adapters.put(adapter.id().toString(), flags);
         }
-        return new Policy(adapters);
+        return new Policy(adapters, SurrenderConfig.enabled(), SurrenderConfig.redemptionItemId());
     }
 
     private static Pair describeCarried(GuardIdentityData.Entry entry, Villager proxy, boolean remove) {
@@ -569,7 +666,18 @@ public final class ProxyPairs {
         return new Pair(entry.characterUuid(), proxy.getUUID(), proxy.getId(),
                 entry.uuid(), -1, proxy.level().dimension().location(),
                 entry.generation(), entry.appearanceRevision(),
-                Capability.mask(capabilities), enabled, appearance, remove);
+                Capability.mask(capabilities), enabled, appearance, (byte) 0, 0, remove);
+    }
+
+    /** Immediately broadcasts updated pair state (including surrender status) for {@code guard} if linked. */
+    public static void broadcastForActor(Mob guard) {
+        if (guard == null || guard.level().isClientSide) {
+            return;
+        }
+        Villager proxy = GuardProxy.proxyOf(guard);
+        if (proxy != null && guard.level() == proxy.level()) {
+            broadcast(guard, proxy);
+        }
     }
 
     /** Sends a carried character's association to every player tracking its hidden person. */

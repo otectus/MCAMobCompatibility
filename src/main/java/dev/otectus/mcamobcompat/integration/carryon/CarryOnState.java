@@ -1,10 +1,15 @@
 package dev.otectus.mcamobcompat.integration.carryon;
 
+import dev.otectus.mcamobcompat.McaMobCompat;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,6 +26,12 @@ import java.util.UUID;
  * read as "not carrying and no key held", which makes every character simply not carriable.
  *
  * <p>The key names are pinned against the audited Carry On jar by {@code CarryOnProbeTest}.
+ *
+ * <p>On NeoForge, Carry On 2.2 keeps the same state as a data attachment, {@code carryon:carry_on_data}, which it
+ * sets on the client as the key goes down and syncs to every client. It is found by that registry id and read
+ * through its own {@code getNbt}, by name. Its tag carries only what was set, so a key never pressed and nothing
+ * carried leave out {@code keyPressed} and {@code type}: a tag from the attachment is Carry On's by where it came
+ * from, and an absent key reads as nothing held and nothing carried.
  */
 public final class CarryOnState {
 
@@ -37,10 +48,21 @@ public final class CarryOnState {
     private CarryOnState() {
     }
 
+    /** Carry On's data attachment on NeoForge. */
+    private static final ResourceLocation ATTACHMENT = McaMobCompat.location("carryon", "carry_on_data");
+
+    /** The attachment's {@code getNbt}, resolved on first use; retired (and the attachment ignored) if it fails. */
+    private static volatile Method attachmentNbt;
+    private static volatile boolean attachmentRetired;
+
     /** The player's Carry On state, or null when this player has none Carry On wrote. */
     public static CompoundTag tag(Player player) {
         if (player == null) {
             return null;
+        }
+        CompoundTag attached = attachmentTag(player);
+        if (attached != null) {
+            return attached;
         }
         List<SynchedEntityData.DataValue<?>> values = player.getEntityData().getNonDefaultValues();
         if (values == null) {
@@ -52,6 +74,34 @@ public final class CarryOnState {
             }
         }
         return null;
+    }
+
+    /** Carry On's attachment on this player as its tag, or null: none, Carry On absent, or its format changed. */
+    private static CompoundTag attachmentTag(Player player) {
+        if (attachmentRetired) {
+            return null;
+        }
+        AttachmentType<?> type = NeoForgeRegistries.ATTACHMENT_TYPES.get(ATTACHMENT);
+        if (type == null) {
+            return null;
+        }
+        Object data = player.getExistingDataOrNull(type);
+        if (data == null) {
+            return null;
+        }
+        try {
+            Method method = attachmentNbt;
+            if (method == null || method.getDeclaringClass() != data.getClass()) {
+                method = data.getClass().getMethod("getNbt");
+                attachmentNbt = method;
+            }
+            return method.invoke(data) instanceof CompoundTag tag ? tag : null;
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            attachmentRetired = true;
+            McaMobCompat.LOGGER.warn("Carry On's carry_on_data attachment could not be read; characters will not be "
+                    + "carriable", failure);
+            return null;
+        }
     }
 
     /** Whether this tag is Carry On's carry state: it always writes its type, key and tick. */

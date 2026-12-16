@@ -19,7 +19,13 @@ public enum TransitionKind {
      * an ordinary, visible MCA resident where it stood (a Wandering Trader settling down). The person was
      * born for the role, so this is not a civilian return to an earlier life.
      */
-    SETTLE;
+    SETTLE,
+
+    /**
+     * A surrendered hostile actor is redeemed: the actor leaves as a role change without death or drops
+     * and its existing hidden MCA person enters civilian life at that spot.
+     */
+    REDEEM;
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);

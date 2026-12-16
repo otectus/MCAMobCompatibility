@@ -99,11 +99,12 @@ public final class RuntimeProbe {
     }
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post e) {
-        if (Boolean.getBoolean("mcamobcompat.ironsProbe") || Boolean.getBoolean("mcamobcompat.goetyProbe")) return;
+        if (Boolean.getBoolean("mcamobcompat.ironsProbe") || Boolean.getBoolean("mcamobcompat.goetyProbe")
+                || Boolean.getBoolean("mcamobcompat.alexCavesProbe")) return;
         var server = e.getServer();
         if (server.getTickCount() % 20 != 0) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (RegressProbe.isRegress(p.getName().getString())) continue;
+            if (RegressProbe.isRegress(p.getName().getString()) || CrouchProbe.isCrouch(p.getName().getString())) continue;
             if (!prepared.add(p.getUUID())) continue;
             var level = p.serverLevel(); int x = nextSlot++ * 8;
             for (int dx=-5;dx<13;dx++) for(int dz=-5;dz<8;dz++) {

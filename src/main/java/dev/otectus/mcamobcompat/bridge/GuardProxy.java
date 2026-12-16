@@ -4,6 +4,7 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.api.GuardGender;
 import dev.otectus.mcamobcompat.character.CharacterCommandRouter;
 import dev.otectus.mcamobcompat.character.CharacterOrigin;
+import dev.otectus.mcamobcompat.character.CharacterRedemption;
 import dev.otectus.mcamobcompat.character.CharacterSettlement;
 import dev.otectus.mcamobcompat.character.EnlistContext;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
@@ -150,15 +151,38 @@ public final class GuardProxy {
         if (owner == null) {
             return false;
         }
-        if (entity instanceof Villager villager && CharacterSettlement.settledStamp(villager) != null
-                && CharacterSettlement.rollForwardFromPerson(villager)) {
-            // A settled resident the store still remembers as hidden (its save predates the settlement): the
-            // store rolls forward; the resident is never hidden again.
+        if (entity instanceof Villager villager
+                && ((CharacterSettlement.settledStamp(villager) != null && CharacterSettlement.rollForwardFromPerson(villager))
+                || (CharacterRedemption.redeemedStamp(villager) != null && CharacterRedemption.rollForwardFromPerson(villager)))) {
+            // A settled/redeemed resident the store still remembers as hidden: roll store forward cleanly.
             return false;
         }
         entity.getPersistentData().putUUID(KEY_GUARD, owner);
         entity.addTag(TAG_PROXY);
         return true;
+    }
+
+    /**
+     * Fast, side-effect-free check used in hot paths ({@code LivingEntityPickableHook},
+     * {@code ProxyLookGuard}): true only for a currently hidden MCA identity proxy on either side,
+     * without mutating entity tags or rolling forward settlement/redemption records.
+     */
+    public static boolean isHiddenProxy(Entity entity) {
+        if (!(entity instanceof Villager villager) || entity.level() == null || !McaEntities.isMcaVillager(entity)) {
+            return false;
+        }
+        if (entity.level().isClientSide) {
+            return ProxyPairs.isClientProxy(entity);
+        }
+        if (entity.getTags().contains(TAG_PROXY) || entity.getPersistentData().hasUUID(KEY_GUARD)) {
+            return true;
+        }
+        MinecraftServer server = entity.getServer();
+        if (server == null || GuardIdentityStore.findByProxy(server, entity.getUUID()).isEmpty()) {
+            return false;
+        }
+        return CharacterSettlement.settledStamp(villager) == null
+                && CharacterRedemption.redeemedStamp(villager) == null;
     }
 
     /**
@@ -466,6 +490,7 @@ public final class GuardProxy {
             copyNameToGuard(guard, proxy);
         }
         ProxyPairs.broadcast(guard, proxy);
+        ProxyLookGuard.guard(guard);
         if (adapter != null) {
             // Committed and published: the place for a sibling to seed its own record for the new character.
             McaMobCompat.post(new dev.otectus.mcamobcompat.api.event.CharacterIdentityCreatedEvent(guard, proxy,
@@ -711,6 +736,7 @@ public final class GuardProxy {
         proxy.addTag(TAG_PROXY);
         CharacterCommandRouter.rebind(proxy);
         ProxyPairs.broadcast(guard, proxy);
+        ProxyLookGuard.guard(guard);
         return true;
     }
 

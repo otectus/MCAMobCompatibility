@@ -8,46 +8,62 @@ Machine-generated map of this mod. Read this first when picking the project up.
 
 | | |
 |---|---|
+| Loader | neoforge-1.21.1 |
 | Minecraft | 1.21.1 |
-| Forge | ? |
+| NeoForge | 21.1.268 |
 | Java | 21 |
 | Gradle | 8.12 |
-| ForgeGradle | ? |
-| Mappings | ? ? |
-| Parchment plugin | no |
-| Mixins | no |
+| ModDevGradle | 2.0.141 |
+| Mappings | Mojmap |
+| Mixins | yes |
 | Datagen wired into resources | yes |
 
 ## Source layout
 
 ```
 dev.otectus.mcamobcompat                             2 files
-dev.otectus.mcamobcompat.api                         6 files
-dev.otectus.mcamobcompat.api.event                   5 files
-dev.otectus.mcamobcompat.bridge                      9 files
-dev.otectus.mcamobcompat.character                   37 files
+dev.otectus.mcamobcompat.api                         9 files
+dev.otectus.mcamobcompat.api.event                   8 files
+dev.otectus.mcamobcompat.bridge                      12 files
+dev.otectus.mcamobcompat.character                   41 files
 dev.otectus.mcamobcompat.classification              7 files
-dev.otectus.mcamobcompat.client                      6 files
+dev.otectus.mcamobcompat.client                      19 files
 dev.otectus.mcamobcompat.combat                      3 files
 dev.otectus.mcamobcompat.command                     2 files
-dev.otectus.mcamobcompat.event                       14 files
+dev.otectus.mcamobcompat.event                       15 files
 dev.otectus.mcamobcompat.hook                        2 files
-dev.otectus.mcamobcompat.hook.mixin                  4 files
-dev.otectus.mcamobcompat.integration                 3 files
+dev.otectus.mcamobcompat.hook.mixin                  12 files
+dev.otectus.mcamobcompat.integration                 4 files
 dev.otectus.mcamobcompat.integration.alexsmobs       1 file
+dev.otectus.mcamobcompat.integration.bettermobcombat 2 files
+dev.otectus.mcamobcompat.integration.bettermobcombatreimagined 1 file
+dev.otectus.mcamobcompat.integration.bountiful       3 files
 dev.otectus.mcamobcompat.integration.carryon         2 files
 dev.otectus.mcamobcompat.integration.dragnlivestock  1 file
+dev.otectus.mcamobcompat.integration.dwarfstyranny   4 files
 dev.otectus.mcamobcompat.integration.geneticanimals  1 file
-dev.otectus.mcamobcompat.integration.guardvillagers  5 files
+dev.otectus.mcamobcompat.integration.goblins         5 files
+dev.otectus.mcamobcompat.integration.guardribbits    3 files
+dev.otectus.mcamobcompat.integration.guardvillagers  6 files
+dev.otectus.mcamobcompat.integration.huntersreturn   3 files
 dev.otectus.mcamobcompat.integration.icysbetterhorses 2 files
+dev.otectus.mcamobcompat.integration.kobolds         5 files
+dev.otectus.mcamobcompat.integration.magicrealms     4 files
 dev.otectus.mcamobcompat.integration.mobplayeranimator 1 file
 dev.otectus.mcamobcompat.integration.recruits        5 files
+dev.otectus.mcamobcompat.integration.ribbits         4 files
+dev.otectus.mcamobcompat.integration.seadwellers     5 files
 dev.otectus.mcamobcompat.integration.swem            1 file
-dev.otectus.mcamobcompat.integration.vanilla         7 files
+dev.otectus.mcamobcompat.integration.townstead       5 files
+dev.otectus.mcamobcompat.integration.valarian        4 files
+dev.otectus.mcamobcompat.integration.vanilla         11 files
+dev.otectus.mcamobcompat.integration.vinery          1 file
+dev.otectus.mcamobcompat.integration.visitingvillagers 2 files
 dev.otectus.mcamobcompat.integration.workers         4 files
-dev.otectus.mcamobcompat.mca                         3 files
+dev.otectus.mcamobcompat.mca                         4 files
 dev.otectus.mcamobcompat.mount                       4 files
 dev.otectus.mcamobcompat.network                     1 file
+dev.otectus.mcamobcompat.surrender                   9 files
 dev.otectus.mcamobcompat.threat                      3 files
 dev.otectus.mcamobcompat.util                        4 files
 ```
@@ -80,19 +96,26 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 <!-- MODMAP:AUTO:END — everything below is hand-maintained and preserved -->
 
+
+
+
+
+
 ## Current focus
 
-**0.3.8** — NeoForge 1.21.1 port (`neoforge/1.21.1`): Dedicated optional integrations for **Ribbits** (`4.1.6`), **Guard Ribbits** (`2.0.0`), **Kobolds!** (`4.0.3`), **Dwarf's Tyranny** (`1.0.9`), and **Goblin's Tyranny** (`1.2.5`) with MCA social behavior ON (`mcaCharacters = true`) and native models/sounds preserved (`use*McaAppearance = false`) by default, all 4 behavior×appearance combinations (including visual-only mode), themed 3D species rendering (`SpeciesRenderState`, `SpeciesRenderLayer`) with 26 64×64 entity textures and 25 new clothing pools (`100` variants), and `scripts/parity.py` parity with Forge 1.20.1. Player and operator docs live in `docs/README.md`, `docs/COMPATIBILITY.md`, and `docs/PACK_AUTHORS.md`.
+**0.4.2** — NeoForge 1.21.1 port (`neoforge/1.21.1`): Fixed two Recruits / TaCZ regressions with full Forge `1.20.1` parity: (1) `ProxyLookGuard` + `GuardProxy.isHiddenProxy` now narrow actor-held `TargetingConditions` (`AbstractRecruitEntity#targetingConditions`), `targetSelector`, and `goalSelector` so Raid-stance bridged recruits proactively acquire visible targets identically to native controls without waiting to be hit first; (2) `LivingEntityPickableHook` (`minecraft.living_proxy_pickable` at `LivingEntity#isPickable`) keeps hidden MCA identity proxies unpickable so custom raycast projectiles (**TaCZ** `tacz-neoforge 1.2.0-hotfix2` `EntityUtil.PROJECTILE_TARGETS` `pierce <= 1` and explosive rounds) pass cleanly through to live actors (note: upstream `recruitstacz` / `hos_recruits_compat` add-ons are Forge `1.20.1` only). Preserves `0.4.1` integrations, surrender/redemption (`0.4.0`), protocol `4`, and `scripts/parity.py` parity with Forge `1.20.1`. Player and operator docs live in `docs/README.md`, `docs/COMPATIBILITY.md`, and `docs/PACK_AUTHORS.md`.
 
 ## Roadmap
 
 - [x] 0.3.0–0.3.7: Guard Villagers, Villager Recruits (1.21.1), Pillagers/Witches/Traders, complete Illagers & 11 archetypes, MCA Trade button (`mca.trader_constraint`), `mca.proxy_hurt` stray-hit shield, Sea Dwellers & Vinery, In Control! spawn safety, Iron's Spells & Artifice (with CEM pack-safe gun poses & Apothecarist voices), `EntityRenderHook` (`minecraft.entity_render`), Goety outlaws, caravan leash continuity & render-view/lifecycle memory hardening
 - [x] 0.3.8: Ribbits (`4.1.6`), Guard Ribbits (`2.0.0`), Kobolds! (`4.0.3`), Dwarf's Tyranny (`1.0.9`), and Goblin's Tyranny (`1.2.5`), independent behavior×appearance toggles (including visual-only mode), and themed 3D MCA appearances (`SpeciesRenderState`, `SpeciesRenderLayer`, 26 entity textures, 25 clothing pools)
+- [x] 0.4.0–0.4.1: Hostile Surrender & Journaled Redemption (`[surrender]`), Magic Realms (`1.5_HF`), Hunter's Return (`21.0.0`), Valarian Conquest (`4.2.2`), Visiting Villagers (`1.0.4`), Bountiful Villager (`1.1.0`), per-client `keepOriginalGuardRecruitWorkerModels`, elite surrender tags/tuning, separated surrender/redemption/friendship dialogue (`MCA: Conversations 2.0.1+`), `showSurrenderText`, `EntitySoundHook` fall-hurt vocal routing, and Alex's Caves Neo view-rotation fix
+- [x] 0.4.2: Recruits Raid proactive targeting (`ProxyLookGuard`) and TaCZ bullet pass-through (`LivingEntityPickableHook` / `minecraft.living_proxy_pickable`)
 - [ ] Next: MCA farmer/livestock chores on modded animals
 
 ## Decisions
 
-- 14 exact allowlisted classes in `NoOptionalModStaticLinkTest.DOTTED_ALLOWLIST` / `checkJarContents` hold dotted foreign roots (`EntityRenderHook` targets vanilla `EntityRenderDispatcher`, 12 optional hook contracts across 9 Mixin classes).
+- 19 exact allowlisted classes in `NoOptionalModStaticLinkTest.DOTTED_ALLOWLIST` / `checkJarContents` hold dotted foreign roots (`9` Mixin classes in `hook/mixin` + `10` reflection binding/bridge classes); `15` optional hook contracts sit across `12` Mixin classes (`EntityRenderHook`, `EntitySoundHook`, & `LivingEntityPickableHook` target vanilla classes).
 - `WorkersAdapter` exists for parity and reports unavailable on NeoForge 1.21.1 (no upstream Workers release).
 - Native/optional integrations (Guard Villagers, Icy's Better Horses, Sea Dwellers, Goety) use zero static links.
 

@@ -183,6 +183,9 @@ public final class McaBinding {
     private static volatile Method questionName;
     private static volatile Method answerName;
     private static volatile Method resultFromJson;
+    private static volatile Method resultGetActions;
+    private static volatile Method actionsTrigger;
+    private static final Map<String, Object> DIALOGUE_SAY_MAIN_CACHE = new ConcurrentHashMap<>();
     private static volatile Method registerCondition;
     private static volatile Class<?> conditionInterface;
     private static volatile Class<?> factoryInterface;
@@ -207,6 +210,7 @@ public final class McaBinding {
     private static volatile Method getInteractions;
     private static volatile Method stopInteracting;
     private static volatile Method getInteractingPlayer;
+    private static volatile Field interactingPlayerField;
 
     /**
      * {@code item.SpecialCaseGift}: the marker MCA's gift handling hands its relationship items to --
@@ -355,6 +359,7 @@ public final class McaBinding {
         if (getInteractions != null) {
             stopInteracting = typed(getInteractions.getReturnType(), "stopInteracting", void.class);
             getInteractingPlayer = typed(getInteractions.getReturnType(), "getInteractingPlayer", Optional.class);
+            interactingPlayerField = resolveInteractingPlayerField(getInteractions.getReturnType());
         }
 
         // Clothes and scale: MCA's own VillagerLike defaults, on the villager class.
@@ -392,11 +397,16 @@ public final class McaBinding {
             Class<?> result = (Class<?>) ((java.lang.reflect.ParameterizedType) answerResults.getGenericReturnType())
                     .getActualTypeArguments()[0];
             resultFromJson = result.getMethod("fromJson", com.google.gson.JsonObject.class);
+            resultGetActions = result.getMethod("getActions");
+            Class<?> actions = resultGetActions.getReturnType();
+            actionsTrigger = actions.getMethod("trigger", villagerClass, ServerPlayer.class);
             if (!Modifier.isStatic(dialoguesInstance.getModifiers()) || !Modifier.isStatic(resultFromJson.getModifiers())) {
                 throw new NoSuchMethodException("Dialogues.getInstance or Result.fromJson is not static");
             }
         } catch (ReflectiveOperationException | LinkageError | ClassCastException t) {
             dialoguesInstance = null;
+            resultGetActions = null;
+            actionsTrigger = null;
             warnMissing("Dialogues", t);
         }
         try {
@@ -985,6 +995,47 @@ public final class McaBinding {
             dialoguesInstance = null;
             retire("Dialogues", t);
             return -1;
+        }
+    }
+
+    /**
+     * Deterministically runs MCA's {@code say} action for {@code phraseKey} followed by {@code next: "main"}
+     * on {@code person} and {@code player}, bypassing weighted random root rolls that can pick {@code first}
+     * ({@code remember: "seen"}) or warm greetings for a stranger under surrender or recent redemption.
+     */
+    public static boolean triggerDialogueSayAndMain(Entity person, ServerPlayer player, String phraseKey) {
+        Method factory = resultFromJson;
+        Method getActions = resultGetActions;
+        Method trigger = actionsTrigger;
+        if (factory == null || getActions == null || trigger == null
+                || villagerClass == null || !villagerClass.isInstance(person) || player == null || phraseKey == null) {
+            return false;
+        }
+        try {
+            Object actions = DIALOGUE_SAY_MAIN_CACHE.get(phraseKey);
+            if (actions == null) {
+                com.google.gson.JsonObject actionJson = new com.google.gson.JsonObject();
+                actionJson.addProperty("say", phraseKey);
+                actionJson.addProperty("next", "main");
+                com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+                root.add("actions", actionJson);
+                Object result = factory.invoke(null, root);
+                if (result == null) {
+                    return false;
+                }
+                actions = getActions.invoke(result);
+                if (actions == null) {
+                    return false;
+                }
+                DIALOGUE_SAY_MAIN_CACHE.putIfAbsent(phraseKey, actions);
+            }
+            trigger.invoke(actions, person, player);
+            return true;
+        } catch (Throwable t) {
+            actionsTrigger = null;
+            DIALOGUE_SAY_MAIN_CACHE.clear();
+            retire("Actions.trigger", t);
+            return false;
         }
     }
 
@@ -1857,6 +1908,43 @@ public final class McaBinding {
         }
     }
 
+    /**
+     * Clears MCA's cached {@code interactingPlayer} reference directly without forcing a GUI close
+     * packet, used when handing off from MCA's dialogue to a native merchant or controls screen.
+     */
+    public static boolean clearInteractingPlayer(Entity entity) {
+        Method handlerMethod = getInteractions;
+        Field field = interactingPlayerField;
+        if (handlerMethod == null || field == null || !isBoundVillager(entity)) {
+            return false;
+        }
+        try {
+            Object handler = handlerMethod.invoke(entity);
+            if (handler != null) {
+                field.set(handler, null);
+                return true;
+            }
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        }
+        return false;
+    }
+
+    private static Field resolveInteractingPlayerField(Class<?> type) {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                Field field = c.getDeclaredField("interactingPlayer");
+                if (Player.class.isAssignableFrom(field.getType()) && !Modifier.isStatic(field.getModifiers())) {
+                    field.setAccessible(true);
+                    return field;
+                }
+            } catch (NoSuchFieldException ignored) {
+            } catch (RuntimeException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     /** Whether MCA's own config has MCA villager voices enabled (defaults to {@code true} if unbound). */
     public static boolean usesMcaVoices() {
         return readConfigFlag(useMcaVoicesField, true);
@@ -2022,6 +2110,9 @@ public final class McaBinding {
         questionName = null;
         answerName = null;
         resultFromJson = null;
+        resultGetActions = null;
+        actionsTrigger = null;
+        DIALOGUE_SAY_MAIN_CACHE.clear();
         registerCondition = null;
         conditionInterface = null;
         factoryInterface = null;
@@ -2031,6 +2122,7 @@ public final class McaBinding {
         getInteractions = null;
         stopInteracting = null;
         getInteractingPlayer = null;
+        interactingPlayerField = null;
         specialCaseGift = null;
         villageSpaceRule = null;
         villageSpaceField = null;

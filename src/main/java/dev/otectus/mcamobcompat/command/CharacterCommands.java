@@ -8,6 +8,7 @@ import dev.otectus.mcamobcompat.bridge.GuardIdentityStore;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.character.Capability;
 import dev.otectus.mcamobcompat.character.CharacterOrigin;
+import dev.otectus.mcamobcompat.character.CharacterRedemption;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.character.SocialAccess;
 import dev.otectus.mcamobcompat.character.CharacterSettlement;
@@ -28,6 +29,10 @@ import dev.otectus.mcamobcompat.integration.recruits.RecruitsBinding;
 import dev.otectus.mcamobcompat.integration.workers.WorkersBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
+import dev.otectus.mcamobcompat.surrender.SurrenderConfig;
+import dev.otectus.mcamobcompat.surrender.SurrenderStage;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
+import dev.otectus.mcamobcompat.surrender.SurrenderSystem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -45,6 +50,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -70,7 +76,7 @@ import java.util.UUID;
  *
  * <p>The player half is the discoverable form of the role actions: the role line, enlisting an MCA
  * adult into a native role through the native mod's own hiring and costs, sending an enlisted person
- * home, and opening the native controls without a crouching click. Every one runs through the same
+ * home, and opening the native controls, as MCA's Other button does. Every one runs through the same
  * transitions and the same native rules as the gestures.
  */
 public final class CharacterCommands {
@@ -164,9 +170,23 @@ public final class CharacterCommands {
             player.displayClientMessage(Component.translatable("message.mcamobcompat.character.not_bridged"), false);
             return 0;
         }
+        if (!actor.isAlive() || actor.isRemoved()) {
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.command.actor_unavailable", actor.getName()), false);
+            return 0;
+        }
         if (actor.level() != player.level() || player.distanceToSqr(actor) > 8.0D * 8.0D) {
             player.displayClientMessage(Component.translatable("message.mcamobcompat.character.too_far"), false);
             return 0;
+        }
+        SocialAccess access = adapter.socialAccess(actor, player);
+        if (!access.allowed()) {
+            player.displayClientMessage(Component.translatable(access.reasonKey(), actor.getName()), false);
+            return 0;
+        }
+        Villager identity = GuardProxy.proxyOf(actor);
+        if (identity != null) {
+            McaBinding.stopInteracting(identity);
+            McaBinding.clearInteractingPlayer(identity);
         }
         InteractionResult result = adapter.openNativeControls(player, actor);
         return result.consumesAction() ? 1 : 0;
@@ -185,6 +205,10 @@ public final class CharacterCommands {
             player.displayClientMessage(Component.translatable("message.mcamobcompat.character.not_bridged"), false);
             return 0;
         }
+        if (!actor.isAlive() || actor.isRemoved()) {
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.command.actor_unavailable", actor.getName()), false);
+            return 0;
+        }
         if (!adapter.tradesNatively(actor, player)) {
             player.displayClientMessage(Component.translatable("message.mcamobcompat.character.no_shop", actor.getName()), false);
             return 0;
@@ -192,6 +216,16 @@ public final class CharacterCommands {
         if (actor.level() != player.level() || player.distanceToSqr(actor) > 8.0D * 8.0D) {
             player.displayClientMessage(Component.translatable("message.mcamobcompat.character.too_far"), false);
             return 0;
+        }
+        SocialAccess access = adapter.socialAccess(actor, player);
+        if (!access.allowed()) {
+            player.displayClientMessage(Component.translatable(access.reasonKey(), actor.getName()), false);
+            return 0;
+        }
+        Villager identity = GuardProxy.proxyOf(actor);
+        if (identity != null) {
+            McaBinding.stopInteracting(identity);
+            McaBinding.clearInteractingPlayer(identity);
         }
         InteractionResult result = adapter.openNativeTrade(player, actor);
         return result.consumesAction() ? 1 : 0;
@@ -307,17 +341,26 @@ public final class CharacterCommands {
         int waiting = 0;
         int identities = 0;
         int stale = 0;
+        int surrendered = 0;
+        int retaliating = 0;
         for (ServerLevel level : source.getServer().getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
                 if (GuardProxy.isProxy(entity)) {
                     identities++;
-                } else if (entity instanceof Mob mob && NativeCharacterAdapters.claimant(mob) != null) {
-                    if (GuardProxy.proxyOf(mob) != null) {
-                        actors++;
-                    } else if (mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)) {
-                        stale++;
-                    } else if (NativeCharacterAdapters.bridging(mob) != null) {
-                        waiting++;
+                } else if (entity instanceof Mob mob) {
+                    if (SurrenderState.isCalm(mob)) {
+                        surrendered++;
+                    } else if (SurrenderState.isRetaliating(mob)) {
+                        retaliating++;
+                    }
+                    if (NativeCharacterAdapters.claimant(mob) != null) {
+                        if (GuardProxy.proxyOf(mob) != null) {
+                            actors++;
+                        } else if (mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)) {
+                            stale++;
+                        } else if (NativeCharacterAdapters.bridging(mob) != null) {
+                            waiting++;
+                        }
                     }
                 }
             }
@@ -325,6 +368,9 @@ public final class CharacterCommands {
         line(source, ChatFormatting.WHITE, "  loaded: " + actors + " actor(s) with their person, " + identities
                 + " hidden identit(ies), " + waiting + " actor(s) awaiting an identity, " + stale
                 + " actor(s) naming a person not here (kept; see 'characters repair')");
+        line(source, ChatFormatting.WHITE, "  surrender: " + (SurrenderConfig.enabled() ? "enabled" : "disabled")
+                + ", item " + SurrenderConfig.redemptionItemId()
+                + ", " + surrendered + " surrendered, " + retaliating + " retaliating");
         for (String hook : Hooks.describe()) {
             line(source, hookColour(hook, ChatFormatting.GRAY), "  hook " + hook);
         }
@@ -462,6 +508,31 @@ public final class CharacterCommands {
                         line(source, ChatFormatting.GRAY, "  settlement for you: " + (refusal.isEmpty() ? "possible"
                                 : Component.translatable(refusal, actor.getName()).getString()));
                     }
+                }
+            }
+            SurrenderStage surrenderStage = SurrenderState.stage(actor);
+            if (SurrenderSystem.isEligible(actor) || surrenderStage != SurrenderStage.NONE || SurrenderState.hasRecord(actor)) {
+                UUID aggressor = SurrenderState.aggressor(actor);
+                line(source, surrenderStage == SurrenderStage.SURRENDERED ? ChatFormatting.GREEN
+                                : surrenderStage == SurrenderStage.RETALIATING ? ChatFormatting.RED : ChatFormatting.GRAY,
+                        "  surrender: eligible " + (SurrenderSystem.isEligible(actor) ? "yes" : "no")
+                                + ", stage " + surrenderStage.id()
+                                + ", cause " + SurrenderState.cause(actor)
+                                + ", initial " + SurrenderState.initialCause(actor)
+                                + ", betrayals " + SurrenderState.betrayalCount(actor)
+                                + ", disarmed " + (SurrenderState.isDisarmed(actor) ? "yes" : "no")
+                                + ", spawnRolled " + (SurrenderState.isSpawnRolled(actor) ? "yes" : "no")
+                                + ", leftRaid " + (SurrenderState.hasLeftRaid(actor) ? "yes" : "no")
+                                + ", retaliateTicks " + SurrenderState.retaliateTicks(actor)
+                                + ", aggressor " + (aggressor == null ? "none" : aggressor));
+                ServerPlayer viewer = source.getPlayer();
+                if (adapter.hostileRole() && viewer != null && surrenderStage == SurrenderStage.SURRENDERED) {
+                    String refusal = CharacterRedemption.refusal(viewer, actor,
+                            new ItemStack(SurrenderConfig.redemptionItem()));
+                    line(source, ChatFormatting.GRAY, "  redemption: " + (refusal.isEmpty()
+                            ? "possible (right-click with " + SurrenderConfig.redemptionItemDisplayName().getString() + ")"
+                            : Component.translatable(refusal, actor.getName(),
+                                    SurrenderConfig.redemptionItemDisplayName()).getString()));
                 }
             }
         } else if (actor == null && !GuardProxy.isProxy(target)) {

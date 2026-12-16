@@ -4,6 +4,7 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.bridge.GuardInteractions;
 import dev.otectus.mcamobcompat.integration.IntegrationModule;
 import dev.otectus.mcamobcompat.integration.PlatformArtifacts;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -144,11 +145,20 @@ public abstract class NativeCharacterAdapter {
     }
 
     /**
-     * Whether the actor has native controls a crouching click opens. One without (a Pillager) leaves the
-     * crouching click entirely native.
+     * Whether this kind of actor has native controls of its own: Guard Villagers' inventory, Recruits' and Workers'
+     * orders, a shop. One without (a Pillager) shows no Other button on MCA's screen.
      */
     public boolean hasNativeInterface() {
         return true;
+    }
+
+    /**
+     * Whether this actor has native controls to open: MCA's screen shows its person an <b>Other</b> button, which
+     * opens them ({@link #openNativeControls}), as {@code /mcamobcompat character controls} does. Asked on both
+     * sides, so it reads only what the client also knows; the server asks again when the button is pressed.
+     */
+    public boolean hasNativeInterface(Mob actor) {
+        return hasNativeInterface();
     }
 
     /** How the person belongs to the places the actor passes through. The default is an ordinary resident. */
@@ -353,21 +363,6 @@ public abstract class NativeCharacterAdapter {
     public void seedIdentity(Mob actor, net.minecraft.world.entity.npc.Villager identity) {
     }
 
-    /** The one-time hint shown the first time a player talks to such an actor. */
-    public String hintKey() {
-        return "message.mcamobcompat.character.hint";
-    }
-
-    /** The one-time hint for this actor in particular: {@link #hintKey()}, unless its role has its own. */
-    public String hintKey(Mob actor) {
-        return hintKey();
-    }
-
-    /** The one-time hint for this player and actor: defaults to {@link #hintKey(Mob)}. */
-    public String hintKey(Mob actor, ServerPlayer player) {
-        return hintKey(actor);
-    }
-
     /** Whether this adapter's visitors may settle down as residents (the settlement transition). */
     public boolean allowsSettlement() {
         return false;
@@ -434,7 +429,14 @@ public abstract class NativeCharacterAdapter {
 
     /** The native role and owner, read from the native mod's own state. */
     public NativeRoleState inspect(Mob actor) {
-        return NativeRoleState.of(EntityType.getKey(actor.getType()).getPath());
+        String role = EntityType.getKey(actor.getType()).getPath();
+        if (SurrenderState.isCalm(actor)) {
+            return new NativeRoleState(role, null, "activity.mcamobcompat.surrendered", false);
+        }
+        if (SurrenderState.isRetaliating(actor)) {
+            return new NativeRoleState(role, null, "activity.mcamobcompat.retaliating", false);
+        }
+        return NativeRoleState.of(role);
     }
 
     /**
@@ -478,8 +480,8 @@ public abstract class NativeCharacterAdapter {
     }
 
     /**
-     * Opens the native screen from a command rather than a click: the same gesture as a crouching
-     * click, with the crouch set for the one call.
+     * Opens the native screen from MCA's Other button or the {@code controls} command rather than a click: the native
+     * mod's own crouching gesture, with the crouch set for the one call.
      */
     public InteractionResult openNativeControls(ServerPlayer player, Mob actor) {
         return GuardInteractions.withCrouch(player, true, () -> openNativeInterface(player, actor, InteractionHand.MAIN_HAND));

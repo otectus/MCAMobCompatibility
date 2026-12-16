@@ -43,12 +43,17 @@ import dev.otectus.mcamobcompat.api.MobCompatibilityAPI;
 import dev.otectus.mcamobcompat.character.AppearanceMode;
 import dev.otectus.mcamobcompat.character.CharacterActions;
 import dev.otectus.mcamobcompat.character.CharacterBridge;
+import dev.otectus.mcamobcompat.character.CharacterRedemption;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
 import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Items;
+import dev.otectus.mcamobcompat.surrender.SurrenderStage;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -92,6 +97,27 @@ public final class IronsGameTests {
     public static void afterArtifice(ServerLevel level) {
         List.copyOf(level.players()).forEach(TestPlayers::leave);
         TestPlayers.clearLeftovers(level);
+    }
+
+    @AfterBatch(batch = "irons_surrender")
+    public static void afterSurrender(ServerLevel level) {
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderEnabled);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderDisarmChance);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderLowHealthFraction);
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.surrenderEliteLowHealthFraction);
+        List.copyOf(level.players()).forEach(TestPlayers::leave);
+        TestPlayers.clearLeftovers(level);
+    }
+
+    @AfterBatch(batch = "irons_surrender_archevoker_controls")
+    public static void afterSurrenderArchevokerControls(ServerLevel level) {
+        afterSurrender(level);
+    }
+
+    @AfterBatch(batch = "irons_surrender_invoker_controls")
+    public static void afterSurrenderInvokerControls(ServerLevel level) {
+        afterSurrender(level);
     }
 
     private static void floor(GameTestHelper h, int radius) {
@@ -624,5 +650,201 @@ public final class IronsGameTests {
             TestPlayers.leave(player);
             throw e;
         }
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "irons_surrender", timeoutTicks = 100)
+    public static void archevokerLowHealthSurrendersStopsCastingAndRedeems(GameTestHelper h) {
+        floor(h, 14);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderEnabled, true);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance, 0.0D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderDisarmChance, 0.0D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderLowHealthFraction, 0.25D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderEliteLowHealthFraction, 0.10D);
+
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = TestPlayers.join(level, "IronsRedeemer",
+                Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(5, 1, 6))), false);
+        Mob archevoker = spawn(h, "irons_spellbooks", "archevoker", new BlockPos(8, 1, 6), false);
+        archevoker.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20.0D);
+        if (archevoker.getAttribute(Attributes.ARMOR) != null) {
+            archevoker.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
+        }
+        archevoker.setHealth(20.0F);
+        archevoker.setTarget(player);
+
+        h.runAtTickTime(5, () -> {
+            try {
+                h.assertTrue(dev.otectus.mcamobcompat.surrender.SurrenderSystem.isElite(archevoker),
+                        "Archevoker must be classified as elite/miniboss");
+                Villager person = GuardProxy.proxyOf(archevoker);
+                if (person == null) {
+                    person = GuardProxy.create(level, archevoker);
+                }
+                h.assertTrue(person != null, "Archevoker missing MCA proxy");
+                UUID personId = person.getUUID();
+
+                archevoker.hurt(level.damageSources().playerAttack(player), 15.0F);
+                h.assertTrue(Math.abs(archevoker.getHealth() - 5.0F) < 0.01F,
+                        "Expected 5 HP after 15 damage: " + archevoker.getHealth());
+                h.assertTrue(SurrenderState.stage(archevoker) == SurrenderStage.NONE,
+                        "5/20 HP (25%) elite Archevoker must keep fighting under 10% elite cap");
+
+                archevoker.invulnerableTime = 0;
+                archevoker.hurt(level.damageSources().playerAttack(player), 3.0F);
+                h.assertTrue(Math.abs(archevoker.getHealth() - 2.0F) < 0.01F,
+                        "Expected 2 HP after 3 damage: " + archevoker.getHealth());
+                h.assertTrue(SurrenderState.stage(archevoker) == SurrenderStage.SURRENDERED,
+                        "2/20 HP Archevoker did not surrender");
+                h.assertFalse(IllagerAdapter.isExternalSpellCasting(archevoker),
+                        "Surrendered Archevoker remained casting");
+                h.assertTrue(archevoker.getTarget() == null, "Surrendered Archevoker kept target");
+
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 1));
+                CharacterRedemption.Outcome outcome = CharacterRedemption.redeem(
+                        player, archevoker, InteractionHand.MAIN_HAND);
+                h.assertTrue(outcome.done(), "Archevoker redemption failed: " + outcome.messageKey());
+                h.assertTrue(personId.equals(person.getUUID()), "Villager UUID changed");
+                h.assertFalse(person.getTags().contains(GuardProxy.TAG_HOSTILE), "Hostile tag not cleared");
+                CharacterInfo info = MobCompatibilityAPI.characterInfo(person).orElse(null);
+                h.assertTrue(info != null && info.standing() == CharacterInfo.Standing.RESIDENT,
+                        "API did not report RESIDENT after Archevoker redemption: " + info);
+                person.discard();
+                h.succeed();
+            } finally {
+                TestPlayers.leave(player);
+            }
+        });
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "irons_surrender_archevoker_controls", timeoutTicks = 100)
+    public static void archevokerUnarmedDisarmAndLethalControlsAgainstPillager(GameTestHelper h) {
+        floor(h, 14);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderEnabled, true);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance, 1.0D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderDisarmChance, 1.0D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderLowHealthFraction, 0.25D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderEliteLowHealthFraction, 0.10D);
+
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = TestPlayers.join(level, "IronsEliteControl",
+                Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(4, 1, 6))), false);
+
+        Mob unarmedElite = (Mob) requireType(h, "irons_spellbooks", "archevoker").create(level);
+        h.assertTrue(unarmedElite != null, "Could not create irons_spellbooks:archevoker");
+        unarmedElite.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(8, 1, 6))));
+        unarmedElite.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        unarmedElite.tickCount = 0;
+        level.addFreshEntity(unarmedElite);
+        dev.otectus.mcamobcompat.surrender.SurrenderSystem.onFreshSpawn(level, unarmedElite);
+        unarmedElite.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20.0D);
+        if (unarmedElite.getAttribute(Attributes.ARMOR) != null) {
+            unarmedElite.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
+        }
+        unarmedElite.setHealth(20.0F);
+
+        Mob pillagerControl = EntityType.PILLAGER.create(level);
+        h.assertTrue(pillagerControl != null, "Could not create Pillager control");
+        pillagerControl.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(6, 1, 6))));
+        pillagerControl.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CROSSBOW));
+        pillagerControl.tickCount = 0;
+        level.addFreshEntity(pillagerControl);
+        dev.otectus.mcamobcompat.surrender.SurrenderSystem.onFreshSpawn(level, pillagerControl);
+
+        h.runAtTickTime(5, () -> {
+            try {
+                h.assertTrue(SurrenderState.stage(unarmedElite) == SurrenderStage.NONE,
+                        "Unarmed elite Archevoker must never spawn already surrendered");
+                h.assertTrue(SurrenderState.stage(pillagerControl) == SurrenderStage.SURRENDERED
+                                && pillagerControl.getMainHandItem().isEmpty(),
+                        "Armed Pillager control at 1.0 unarmed spawn chance must spawn disarmed & surrendered");
+
+                unarmedElite.hurt(level.damageSources().playerAttack(player), 12.0F);
+                h.assertTrue(SurrenderState.stage(unarmedElite) == SurrenderStage.NONE,
+                        "Elite Archevoker yielded on opening 12-damage disarm/unarmed check");
+
+                unarmedElite.invulnerableTime = 0;
+                unarmedElite.hurt(level.damageSources().playerAttack(player), 50.0F);
+                h.assertTrue(!unarmedElite.isAlive() || unarmedElite.isDeadOrDying(),
+                        "Lethal hit failed to kill elite Archevoker");
+
+                pillagerControl.discard();
+                h.succeed();
+            } finally {
+                TestPlayers.leave(player);
+            }
+        });
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "irons_surrender_invoker_controls", timeoutTicks = 100)
+    public static void invokerEliteThresholdAndControlsAgainstPillager(GameTestHelper h) {
+        floor(h, 14);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderEnabled, true);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance, 1.0D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderDisarmChance, 1.0D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderLowHealthFraction, 0.25D);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderEliteLowHealthFraction, 0.10D);
+
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = TestPlayers.join(level, "InvokerEliteControl",
+                Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(4, 1, 6))), false);
+
+        Mob invoker = (Mob) requireType(h, "illagerinvasion", "invoker").create(level);
+        h.assertTrue(invoker != null, "Could not create illagerinvasion:invoker");
+        invoker.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(8, 1, 6))));
+        invoker.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        invoker.tickCount = 0;
+        level.addFreshEntity(invoker);
+        dev.otectus.mcamobcompat.surrender.SurrenderSystem.onFreshSpawn(level, invoker);
+        invoker.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20.0D);
+        if (invoker.getAttribute(Attributes.ARMOR) != null) {
+            invoker.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
+        }
+        invoker.setHealth(20.0F);
+
+        Mob lethalInvoker = spawn(h, "illagerinvasion", "invoker", new BlockPos(6, 1, 8), false);
+        lethalInvoker.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20.0D);
+        if (lethalInvoker.getAttribute(Attributes.ARMOR) != null) {
+            lethalInvoker.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
+        }
+        lethalInvoker.setHealth(20.0F);
+
+        h.runAtTickTime(5, () -> {
+            try {
+                h.assertTrue(dev.otectus.mcamobcompat.surrender.SurrenderSystem.isElite(invoker),
+                        "Illager Invasion Invoker must be classified as elite/miniboss");
+                h.assertTrue(SurrenderState.stage(invoker) == SurrenderStage.NONE,
+                        "Unarmed elite Invoker must never spawn already surrendered");
+
+                invoker.hurt(level.damageSources().playerAttack(player), 15.0F);
+                h.assertTrue(Math.abs(invoker.getHealth() - 5.0F) < 0.01F,
+                        "Expected 5 HP after 15 melee damage on unshielded Invoker, got " + invoker.getHealth());
+                h.assertTrue(SurrenderState.stage(invoker) == SurrenderStage.NONE,
+                        "5/20 HP (25%) elite Invoker must keep fighting under 10% elite cap");
+
+                invoker.invulnerableTime = 0;
+                invoker.hurt(level.damageSources().playerAttack(player), 3.0F);
+                h.assertTrue(Math.abs(invoker.getHealth() - 2.0F) < 0.01F,
+                        "Expected 2 HP after 3 melee damage on Invoker, got " + invoker.getHealth());
+                h.assertTrue(SurrenderState.stage(invoker) == SurrenderStage.SURRENDERED,
+                        "2/20 HP Invoker should surrender at <= 10% elite threshold");
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.EMERALD, 1));
+                CharacterRedemption.Outcome outcome = CharacterRedemption.redeem(
+                        player, invoker, InteractionHand.MAIN_HAND);
+                h.assertTrue(outcome.done(), "Surrendered Invoker redemption failed: " + outcome.messageKey());
+
+                lethalInvoker.invulnerableTime = 0;
+                lethalInvoker.hurt(level.damageSources().playerAttack(player), 50.0F);
+                h.assertTrue(!lethalInvoker.isAlive() || lethalInvoker.isDeadOrDying(),
+                        "Lethal hit must kill elite Invoker rather than force surrender");
+
+                invoker.discard();
+                if (lethalInvoker.isAlive()) {
+                    lethalInvoker.discard();
+                }
+                h.succeed();
+            } finally {
+                TestPlayers.leave(player);
+            }
+        });
     }
 }

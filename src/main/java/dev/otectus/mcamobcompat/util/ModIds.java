@@ -163,6 +163,30 @@ public final class ModIds {
     /** Goblin's Tyranny. Peaceful/neutral tavern and trader goblins alongside hostile camps. */
     public static final String GOBLINS_TYRANNY = "goblins_tyranny";
 
+    /** MCA: Conversations companion dialogue mod. */
+    public static final String MCA_CONVERSATIONS = "mcaconversations";
+
+    /** Magic Realms (NeoForge 1.21.1). Tavernkeep, mercenaries, and Iron's Spells companions. */
+    public static final String MAGIC_REALMS = "magic_realms";
+
+    /** Hunter's Return, by baguchan. Hunter illager and boomerang. */
+    public static final String HUNTERS_RETURN = "hunters_return";
+
+    /** Valarian Conquest. Faction citizens, soldiers, and archers (package prefix {@code net.mcreator.valarian_conquest}). */
+    public static final String VALARIAN_CONQUEST = "valarian_conquest";
+
+    /** Visiting Villagers, by redstone3game ({@code visitingvillagers}, no underscore). */
+    public static final String VISITING_VILLAGERS = "visitingvillagers";
+
+    /** Bountiful Villager ({@code bountiful_npc}). Links guild receptionists to Bounty Boards. */
+    public static final String BOUNTIFUL_NPC = "bountiful_npc";
+
+    /** Bountiful bounty board mod. */
+    public static final String BOUNTIFUL = "bountiful";
+
+    /** P1nero's Dialog Lib (optional Forge 1.20.1 receptionist dialogue UI). */
+    public static final String P1NERO_DL = "p1nero_dl";
+
     private ModIds() {
     }
 }

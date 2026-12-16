@@ -7,9 +7,12 @@ import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.McaEditorBridge;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.RoleDialogue;
+import dev.otectus.mcamobcompat.character.SurrenderDialogue;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
 import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
+import dev.otectus.mcamobcompat.surrender.SurrenderConfig;
+import dev.otectus.mcamobcompat.surrender.SurrenderSystem;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -40,6 +43,9 @@ public final class ServerLifecycleHandler {
         GuardProxySync.logMirroredEffects();
         CharacterTransitions.recover(event.getServer());
         RoleDialogue.extend();
+        SurrenderDialogue.extend();
+        dev.otectus.mcamobcompat.integration.bountiful.BountifulVillagerBridge
+                .registerMcaDialogueExtensionsIfNeeded();
     }
 
     /** Host replacements settle once the tick that opened them is over. */
@@ -49,6 +55,8 @@ public final class ServerLifecycleHandler {
         CharacterTransport.onServerTick(event.getServer());
         dev.otectus.mcamobcompat.character.RecoveryOperations.tick(event.getServer());
         dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.onServerTickEnd();
+        dev.otectus.mcamobcompat.integration.valarian.ValarianPromotionHandler.onServerTickEnd(event.getServer());
+        SurrenderSystem.onServerTickEnd(event.getServer());
     }
 
     @SubscribeEvent
@@ -80,12 +88,17 @@ public final class ServerLifecycleHandler {
         CharacterTransitions.clear();
         CharacterTransport.clear(event.getServer());
         RoleDialogue.clear();
+        SurrenderDialogue.clear();
         IllagerAdapter.clear();
         WanderingTraderAdapter.clear();
         dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.clear();
+        dev.otectus.mcamobcompat.integration.valarian.ValarianPromotionHandler.clear();
+        dev.otectus.mcamobcompat.integration.bountiful.BountifulVillagerHandler.clear();
         dev.otectus.mcamobcompat.threat.ThreatHandler.clear();
         ClassificationCache.invalidate();
         NativeCharacterAdapters.invalidate();
         ChoreSafetyHandler.invalidateConfig();
+        SurrenderConfig.invalidate();
+        SurrenderSystem.clear();
     }
 }

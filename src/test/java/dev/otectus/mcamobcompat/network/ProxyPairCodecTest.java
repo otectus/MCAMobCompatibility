@@ -21,15 +21,20 @@ class ProxyPairCodecTest {
 
     private static final ResourceLocation OVERWORLD = McaMobCompat.location("minecraft", "overworld");
 
-    private static ProxyPairs.Pair pair(UUID proxy, int proxyId, int guardId, int generation, boolean remove) {
+    private static ProxyPairs.Pair pair(UUID proxy, int proxyId, int guardId, int generation,
+                                        byte surrenderState, int surrenderSeq, boolean remove) {
         return new ProxyPairs.Pair(proxy, proxy, proxyId, UUID.randomUUID(), guardId, OVERWORLD, generation, 3,
-                0b1011, true, true, remove);
+                0b1011, true, true, surrenderState, surrenderSeq, remove);
+    }
+
+    private static ProxyPairs.Pair pair(UUID proxy, int proxyId, int guardId, int generation, boolean remove) {
+        return pair(proxy, proxyId, guardId, generation, (byte) 0, 0, remove);
     }
 
     @Test
     void everyFieldSurvivesTheRoundTrip() {
         ProxyPairs.Pair sent = new ProxyPairs.Pair(UUID.randomUUID(), UUID.randomUUID(), 4242, UUID.randomUUID(), 17,
-                OVERWORLD, 5, 9, 0x1FFF, true, false, false);
+                OVERWORLD, 5, 9, 0x1FFF, true, false, (byte) 1, 7, false);
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
         sent.encode(buffer);
         ProxyPairs.Pair received = ProxyPairs.Pair.decode(buffer);
@@ -46,13 +51,17 @@ class ProxyPairCodecTest {
     }
 
     @Test
-    void anOlderGenerationNeverReplacesANewerOne() {
+    void anOlderGenerationOrSurrenderSequenceNeverReplacesANewerOne() {
         UUID proxy = UUID.randomUUID();
-        ProxyPairs.Pair promoted = pair(proxy, 10, 21, 2, false);
-        ProxyPairs.Pair stale = pair(proxy, 10, 20, 1, false);
+        ProxyPairs.Pair promoted = pair(proxy, 10, 21, 2, (byte) 1, 5, false);
+        ProxyPairs.Pair stale = pair(proxy, 10, 20, 1, (byte) 2, 99, false);
+        ProxyPairs.Pair staleSeq = pair(proxy, 10, 21, 2, (byte) 0, 4, false);
+        ProxyPairs.Pair newerSeq = pair(proxy, 10, 21, 2, (byte) 2, 6, false);
         assertFalse(ProxyPairs.Pair.supersedes(promoted, stale), "A promotion's old association arrived late and won.");
+        assertFalse(ProxyPairs.Pair.supersedes(promoted, staleSeq), "An older surrender sequence overwrote newer state.");
+        assertTrue(ProxyPairs.Pair.supersedes(promoted, newerSeq), "A newer surrender sequence update was rejected.");
         assertTrue(ProxyPairs.Pair.supersedes(stale, promoted));
-        assertTrue(ProxyPairs.Pair.supersedes(promoted, pair(proxy, 10, 21, 2, false)), "A revision update was refused.");
+        assertTrue(ProxyPairs.Pair.supersedes(promoted, pair(proxy, 10, 21, 2, (byte) 1, 5, false)), "A revision update was refused.");
     }
 
     @Test
@@ -82,9 +91,11 @@ class ProxyPairCodecTest {
                 ProxyPairs.Policy.BRIDGES | ProxyPairs.Policy.MCA_APPEARANCE | ProxyPairs.Policy.SPECIAL_MOBS_WITCHES);
         adapters.put("mcamobcompat:wandering_traders", 0);
         FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
-        new ProxyPairs.Policy(adapters).encode(buffer);
+        new ProxyPairs.Policy(adapters, false, "minecraft:gold_ingot").encode(buffer);
         ProxyPairs.Policy decoded = ProxyPairs.Policy.decode(buffer);
         assertEquals(adapters, decoded.adapters());
+        assertFalse(decoded.surrenderEnabled());
+        assertEquals("minecraft:gold_ingot", decoded.redemptionItem());
         assertEquals(0, decoded.flags("mcamobcompat:wandering_traders"), "A switched-off integration is known, not unknown.");
         assertEquals(null, decoded.flags("mcamobcompat:unknown"));
 
@@ -95,8 +106,8 @@ class ProxyPairCodecTest {
     }
 
     @Test
-    void protocolThreeIsRequiredOnBothSides() {
-        assertEquals("3", ProxyPairs.PROTOCOL, "The policy message changed the channel: protocol 3.");
+    void protocolFourIsRequiredOnBothSides() {
+        assertEquals("4", ProxyPairs.PROTOCOL, "The surrender fields changed the channel: protocol 4.");
     }
 
     @Test
@@ -110,6 +121,19 @@ class ProxyPairCodecTest {
         ProxyPairs.Policy decoded = ProxyPairs.Policy.decode(buffer);
         assertEquals(traderFlags, decoded.flags("mcamobcompat:wandering_traders"));
         assertFalse((decoded.flags("mcamobcompat:wandering_traders") & ProxyPairs.Policy.ROLE_OUTFITS) != 0);
+    }
+
+    @Test
+    void surrenderDialoguePolicyFlagIsDistinctAndSurvivesRoundTrip() {
+        int illagerFlags = ProxyPairs.Policy.BRIDGES | ProxyPairs.Policy.ROUTES
+                | ProxyPairs.Policy.MCA_APPEARANCE | ProxyPairs.Policy.SURRENDER_DIALOGUE;
+        assertEquals(128, ProxyPairs.Policy.SURRENDER_DIALOGUE);
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        new ProxyPairs.Policy(java.util.Map.of("mcamobcompat:pillagers", illagerFlags), true, "minecraft:emerald")
+                .encode(buffer);
+        ProxyPairs.Policy decoded = ProxyPairs.Policy.decode(buffer);
+        assertEquals(illagerFlags, decoded.flags("mcamobcompat:pillagers"));
+        assertTrue((decoded.flags("mcamobcompat:pillagers") & ProxyPairs.Policy.SURRENDER_DIALOGUE) != 0);
     }
 
 }

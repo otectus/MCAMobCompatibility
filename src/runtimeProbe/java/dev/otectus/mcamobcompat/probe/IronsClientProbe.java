@@ -169,7 +169,7 @@ public final class IronsClientProbe {
                 case 2 -> tickVerifyPosesAndHostileRefusal(mc);
                 case 3 -> tickVerifyHostileClickStayedClosedAndOpenPriest(mc);
                 case 4 -> tickAwaitPriestMcaScreen(mc);
-                case 5 -> tickCrouchClickPriest(mc);
+                case 5 -> tickPressPriestOther(mc);
                 case 6 -> tickAwaitPriestMerchantScreen(mc);
                 case 7 -> tickCaptureAndRequestStop(mc);
                 case 8 -> tickStopClient(mc);
@@ -324,39 +324,36 @@ public final class IronsClientProbe {
             fail(mc, "expected MCA InteractScreen for calm priest, got " + screenName);
             return;
         }
-        mc.player.closeContainer();
-        mc.setScreen(null);
-        holdSneak(mc, true);
-        mc.player.setShiftKeyDown(true);
         stage = 5;
         stageTicks = 0;
     }
 
-    private static void tickCrouchClickPriest(Minecraft mc) {
-        mc.player.setShiftKeyDown(true);
+    /** MCA's Other button on the priest's screen, once MCA has laid its main page out: the priest's own shop. */
+    private static void tickPressPriestOther(Minecraft mc) {
         if (stageTicks < 8) {
             return;
         }
-        lookAt(mc, priest);
-        ClientProbe.click(mc, priest);
+        if (!ClientProbe.press(mc, "Other")) {
+            if (stageTicks > 60) {
+                fail(mc, "MCA's screen for the calm priest has no Other button");
+            }
+            return;
+        }
         stage = 6;
         stageTicks = 0;
     }
 
     private static void tickAwaitPriestMerchantScreen(Minecraft mc) {
-        mc.player.setShiftKeyDown(true);
-        if (mc.screen == null) {
+        if (mc.screen == null || mc.screen.getClass().getName().contains("InteractScreen")) {
             if (stageTicks > 60) {
-                fail(mc, "crouch click on calm priest did not open MerchantScreen");
+                fail(mc, "the Other button on the calm priest did not open MerchantScreen");
             }
             return;
         }
         if (!(mc.screen instanceof MerchantScreen)) {
-            fail(mc, "expected MerchantScreen on crouch click, got " + mc.screen.getClass().getName());
+            fail(mc, "expected MerchantScreen from the Other button, got " + mc.screen.getClass().getName());
             return;
         }
-        holdSneak(mc, false);
-        mc.player.setShiftKeyDown(false);
         mc.player.closeContainer();
         mc.setScreen(null);
         stage = 7;

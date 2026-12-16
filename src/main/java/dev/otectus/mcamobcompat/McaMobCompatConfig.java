@@ -69,6 +69,11 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue koboldsModule;
         public final ModConfigSpec.BooleanValue dwarfsTyrannyModule;
         public final ModConfigSpec.BooleanValue goblinsTyrannyModule;
+        public final ModConfigSpec.BooleanValue magicRealmsModule;
+        public final ModConfigSpec.BooleanValue huntersReturnModule;
+        public final ModConfigSpec.BooleanValue valarianConquestModule;
+        public final ModConfigSpec.BooleanValue visitingVillagersModule;
+        public final ModConfigSpec.BooleanValue bountifulVillagerModule;
         public final ModConfigSpec.BooleanValue carryOnModule;
         public final ModConfigSpec.BooleanValue townsteadModule;
         public final ModConfigSpec.BooleanValue betterMobCombatModule;
@@ -151,6 +156,29 @@ public final class McaMobCompatConfig {
                             "Goblins as persistent MCA characters while leaving hostile goblin camp fighters,",
                             "pets, and drones untouched.")
                     .define("goblinsTyranny", true);
+            magicRealmsModule = builder
+                    .comment("Magic Realms (mod id 'magic_realms', NeoForge 1.21.1): Tavernkeep, contract",
+                            "mercenaries, exclusives, and hostile Bandits as persistent MCA characters",
+                            "(excluding undead Tim and spell/helper entities). Dormant on Forge 1.20.1",
+                            "where no verified build exists.")
+                    .define("magicRealms", true);
+            huntersReturnModule = builder
+                    .comment("Hunter's Return (mod id 'hunters_return'): Hunter Illager as an eligible",
+                            "surrenderable hostile MCA character preserving ranged/boomerang inventory.")
+                    .define("huntersReturn", true);
+            valarianConquestModule = builder
+                    .comment("Valarian Conquest (mod id 'valarian_conquest'): Citizens, Soldiers, and Archers",
+                            "with Scoreboard Team faction allegiance, ownership protection, and promotion",
+                            "identity continuity while excluding siege engines, gates, and trolls.")
+                    .define("valarianConquest", true);
+            visitingVillagersModule = builder
+                    .comment("Visiting Villagers (mod id 'visitingvillagers', by redstone3game): temporary",
+                            "Visitors, Baby Visitors, and Wandering Visitors as guest MCA characters.")
+                    .define("visitingVillagers", true);
+            bountifulVillagerModule = builder
+                    .comment("Bountiful Villager (mod id 'bountiful_npc'): Bounty Board receptionists directly",
+                            "on real MCA villagers with board/dialogue access and atomic bounty turn-in.")
+                    .define("bountifulVillager", true);
             carryOnModule = builder
                     .comment("Carry On (mod id 'carryon'): carrying a character's actor keeps its MCA person,",
                             "who follows the actor to where it is put down. Off: a character cannot be picked up.")
@@ -174,6 +202,7 @@ public final class McaMobCompatConfig {
     public static final class Client {
 
         public final ModConfigSpec.BooleanValue mcaAppearance;
+        public final ModConfigSpec.BooleanValue keepOriginalGuardRecruitWorkerModels;
         public final ModConfigSpec.ConfigValue<List<? extends String>> nativeRenderTypes;
         public final ModConfigSpec.BooleanValue animationBridge;
         public final ModConfigSpec.BooleanValue roleOutfits;
@@ -196,6 +225,11 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue koboldsVoices;
         public final ModConfigSpec.BooleanValue dwarfsTyrannyVoices;
         public final ModConfigSpec.BooleanValue goblinsTyrannyVoices;
+        public final ModConfigSpec.BooleanValue magicRealmsVoices;
+        public final ModConfigSpec.BooleanValue huntersReturnVoices;
+        public final ModConfigSpec.BooleanValue valarianConquestVoices;
+        public final ModConfigSpec.BooleanValue visitingVillagersVoices;
+        public final ModConfigSpec.BooleanValue showSurrenderText;
 
         Client(ModConfigSpec.Builder builder) {
             builder.comment("Rendering.").push("rendering");
@@ -203,6 +237,13 @@ public final class McaMobCompatConfig {
                     .comment("Draw guards, recruits and workers as their MCA persons where the server allows it.",
                             "Off: always use each mod's own renderer. Affects only what this client sees.")
                     .define("mcaAppearance", true);
+            keepOriginalGuardRecruitWorkerModels = builder
+                    .comment("Keep original models, renderers, textures, animations, and armor for Villager",
+                            "Recruits, Villager Workers, and Guard Villagers (including promoted roles) on",
+                            "this client while preserving MCA social identities, voice-follows-native rules,",
+                            "AI, inventories, and permissions. Off: follow 'mcaAppearance' and server settings.",
+                            "Other guards (such as Guard Ribbits) and unrelated characters stay unchanged.")
+                    .define("keepOriginalGuardRecruitWorkerModels", false);
             nativeRenderTypes = builder
                     .comment("Entity types always drawn with their own mod's renderer on this client, by id",
                             "(for example 'recruits:nomad'), for a type whose animations or model another",
@@ -295,6 +336,27 @@ public final class McaMobCompatConfig {
                             "optional themed MCA appearance ('[goblins_tyranny] useGoblinMcaAppearance = true').",
                             "Bard tavern music always plays natively.")
                     .define("goblinsTyranny", true);
+            magicRealmsVoices = builder
+                    .comment("Use MCA villager voices for Magic Realms Tavernkeep, mercenaries, and humans.")
+                    .define("magicRealms", true);
+            huntersReturnVoices = builder
+                    .comment("Use MCA villager voices for Hunter's Return Hunter Illagers when rendered as MCA.")
+                    .define("huntersReturn", true);
+            valarianConquestVoices = builder
+                    .comment("Use MCA villager voices for Valarian Conquest Citizens, Soldiers, and Archers.")
+                    .define("valarianConquest", true);
+            visitingVillagersVoices = builder
+                    .comment("Use MCA villager voices for Visiting Villagers when rendered as MCA.")
+                    .define("visitingVillagers", true);
+            builder.pop();
+
+            builder.comment("Surrender HUD preferences.").push("surrender");
+            showSurrenderText = builder
+                    .comment("Show automatic unsolicited action-bar surrender notices when an enemy",
+                            "yields nearby or after combat. Off: hides those unsolicited action-bar",
+                            "notices on this client while keeping raised hands, white flags, state",
+                            "sync, intentional right-click interaction help, and redemption feedback.")
+                    .define("showSurrenderText", true);
             builder.pop();
         }
     }
@@ -395,6 +457,25 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue useGoblinMcaAppearance;
         public final ModConfigSpec.BooleanValue goblinsTyrannyShowNameTag;
 
+        public final ModConfigSpec.BooleanValue magicRealmsMcaCharacters;
+        public final ModConfigSpec.EnumValue<AppearanceMode> magicRealmsAppearance;
+        public final ModConfigSpec.BooleanValue magicRealmsBandits;
+        public final ModConfigSpec.BooleanValue magicRealmsShowNameTag;
+
+        public final ModConfigSpec.BooleanValue huntersReturnMcaCharacters;
+        public final ModConfigSpec.EnumValue<AppearanceMode> huntersReturnAppearance;
+        public final ModConfigSpec.BooleanValue huntersReturnShowNameTag;
+
+        public final ModConfigSpec.BooleanValue valarianConquestMcaCharacters;
+        public final ModConfigSpec.EnumValue<AppearanceMode> valarianConquestAppearance;
+        public final ModConfigSpec.BooleanValue valarianConquestShowNameTag;
+
+        public final ModConfigSpec.BooleanValue visitingVillagersMcaCharacters;
+        public final ModConfigSpec.EnumValue<AppearanceMode> visitingVillagersAppearance;
+        public final ModConfigSpec.BooleanValue visitingVillagersShowNameTag;
+
+        public final ModConfigSpec.BooleanValue bountifulVillagerEnabled;
+
         public final ModConfigSpec.EnumValue<EditorPermission> editorPermission;
         public final ModConfigSpec.IntValue editorAdminPermissionLevel;
         public final ModConfigSpec.IntValue editorSessionMinutes;
@@ -429,6 +510,21 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue dragnLivestockRecognizeLivestock;
         public final ModConfigSpec.BooleanValue icyRecognizeOwnership;
         public final ModConfigSpec.BooleanValue alexsRecognizeAnimals;
+
+        public final ModConfigSpec.BooleanValue townsteadNeeds;
+        public final ModConfigSpec.BooleanValue townsteadNeedsHarm;
+        public final ModConfigSpec.BooleanValue townsteadNeedsRest;
+        public final ModConfigSpec.BooleanValue townsteadNeedsThermalRelief;
+
+        public final ModConfigSpec.BooleanValue surrenderEnabled;
+        public final ModConfigSpec.DoubleValue surrenderUnarmedSpawnChance;
+        public final ModConfigSpec.DoubleValue surrenderDisarmChance;
+        public final ModConfigSpec.DoubleValue surrenderDisarmMinDamage;
+        public final ModConfigSpec.DoubleValue surrenderLowHealthFraction;
+        public final ModConfigSpec.DoubleValue surrenderEliteLowHealthFraction;
+        public final ModConfigSpec.IntValue surrenderRetaliationTicks;
+        public final ModConfigSpec.ConfigValue<String> surrenderRedemptionItem;
+        public final ModConfigSpec.BooleanValue surrenderAllowDialogue;
 
         Server(ModConfigSpec.Builder builder) {
             builder.comment("Guard Villagers interaction.").push("guard_villagers");
@@ -486,8 +582,8 @@ public final class McaMobCompatConfig {
                     .comment("Give bridged guards MCA's own right-click behaviour.",
                             "On: a plain right-click opens MCA's real interaction screen, with every",
                             "MCA option working, through a hidden MCA villager that stands in for the",
-                            "guard and carries its name, personality, hearts and family; crouch-right-",
-                            "click still opens Guard Villagers' own inventory GUI.",
+                            "guard and carries its name, personality, hearts and family; the Other button",
+                            "on MCA's screen opens Guard Villagers' own inventory GUI.",
                             "Off: both gestures behave exactly as Guard Villagers ships them, and no",
                             "hidden villager is created at all.",
                             "Needs 'treatGuardsAsMcaGuards' on, because the stand-in is seeded from the",
@@ -562,7 +658,7 @@ public final class McaMobCompatConfig {
                     .define("mcaCharacters", true);
             recruitsMcaInteraction = builder
                     .comment("A plain right-click on a recruit opens MCA's own interaction screen for its",
-                            "person; crouch-right-click opens Recruits' own screen (its inventory and orders",
+                            "person; its Other button opens Recruits' own screen (its inventory and orders",
                             "for the owner, the hire screen for an unhired recruit). Off: Recruits' own",
                             "gestures only.")
                     .define("mcaInteraction", true);
@@ -635,12 +731,12 @@ public final class McaMobCompatConfig {
                     .comment("Give workers a persistent MCA person, as for recruits.")
                     .define("mcaCharacters", true);
             workersMcaInteraction = builder
-                    .comment("A plain right-click on a worker opens MCA's screen for its person; crouch opens",
-                            "Workers' own management screen (or hiring when unhired). On multi-menu workers,",
+                    .comment("A plain right-click on a worker opens MCA's screen for its person; its Other button",
+                            "opens Workers' own management screen (or hiring when unhired). On multi-menu workers,",
                             "MCA's primary action button and /mcamobcompat character orders (or trade) open their",
                             "role menu directly when eligible: Merchant -> Trade stall (any customer; non-owners",
-                            "may also crouch-click), Craftsman -> Craft Orders (owner/permitted teammates once",
-                            "assigned a Workshop; permitted non-owners may also crouch-click), Courier -> Routes",
+                            "may also use Other), Craftsman -> Craft Orders (owner/permitted teammates once",
+                            "assigned a Workshop; permitted non-owners may also use Other), Courier -> Routes",
                             "(owner only).")
                     .define("mcaInteraction", true);
             workersAppearance = builder
@@ -782,7 +878,7 @@ public final class McaMobCompatConfig {
             builder.comment("Vanilla Wandering Traders (and [Let's Do] Vinery's Wandering Winemaker) as MCA characters.",
                             "A trader keeps its real offers, merchant screen, travel, caravan companions (llamas or",
                             "Vinery mules), drinking, panic and its normal departure. A plain right-click opens MCA's",
-                            "screen for its person; MCA's Trade button or a crouching right-click opens its own trades.",
+                            "screen for its person; MCA's Trade button or its Other button opens its own trades.",
                             "It is a visitor: it never takes a home, a job or a village of its own, and resident-only",
                             "MCA actions (home, work, follow, marriage...) are refused with an offer to settle instead.",
                             "",
@@ -828,8 +924,8 @@ public final class McaMobCompatConfig {
                     .define("mcaCharacters", true);
             seaDwellersMcaInteraction = builder
                     .comment("Route plain right-clicks on eligible Sea Dwellers Mermorphs to MCA's villager",
-                            "screen while keeping native bartering accessible via MCA's Trade button,",
-                            "crouch-right-click, or /mcamobcompat character trade. Holding a Seashell in your",
+                            "screen while keeping native bartering accessible via MCA's Trade button, its",
+                            "Other button, or /mcamobcompat character trade. Holding a Seashell in your",
                             "main hand still triggers Sea Dwellers' native role/variant change directly.")
                     .define("mcaInteraction", true);
             useAquaticMcaAppearance = builder
@@ -855,7 +951,7 @@ public final class McaMobCompatConfig {
             builder.comment("Ribbits (mod id 'ribbits').",
                             "Gives swamp Ribbit villagers (all five professions) persistent MCA villager social",
                             "behavior by default while preserving native models, sounds, instrument music,",
-                            "Merchant/Fisherman trades (Trade button or sneak-right-click), and crouch+Amethyst",
+                            "Merchant/Fisherman trades (Trade or Other button), and crouch+Amethyst",
                             "Shard home binding.")
                     .push("ribbits");
             ribbitsMcaCharacters = builder
@@ -951,6 +1047,80 @@ public final class McaMobCompatConfig {
             goblinsTyrannyShowNameTag = builder
                     .comment("Reserved for nameplate policy compatibility (Goblins keeps actor custom names intact).")
                     .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Magic Realms (mod id 'magic_realms', NeoForge 1.21.1).",
+                            "Bridges the Tavernkeep and mercenary roster plus hostile Bandits while excluding",
+                            "undead Tim, slimes, fizzle creepers, endermages, chimeras, and spell effect helpers.")
+                    .push("magic_realms");
+            magicRealmsMcaCharacters = builder
+                    .comment("Give Magic Realms Tavernkeep and mercenaries persistent MCA villager identities.")
+                    .define("mcaCharacters", true);
+            magicRealmsAppearance = builder
+                    .comment("How clients draw Magic Realms humanoids: MCA or NATIVE.")
+                    .defineEnum("appearance", AppearanceMode.MCA);
+            magicRealmsBandits = builder
+                    .comment("Include hostile Magic Realms Bandits as surrender-eligible hostiles.")
+                    .define("bandits", true);
+            magicRealmsShowNameTag = builder
+                    .comment("Show vanilla nameplate above Magic Realms actors drawn as MCA.")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Hunter's Return (mod id 'hunters_return').",
+                            "Integrates the Hunter Illager as an eligible hostile character while keeping native",
+                            "hunting, ranged weapons, secondary inventory, and boomerang tracking intact.")
+                    .push("hunters_return");
+            huntersReturnMcaCharacters = builder
+                    .comment("Give Hunter's Return Hunter Illagers persistent MCA identities.")
+                    .define("mcaCharacters", true);
+            huntersReturnAppearance = builder
+                    .comment("How clients draw Hunter Illagers: MCA or NATIVE.")
+                    .defineEnum("appearance", AppearanceMode.MCA);
+            huntersReturnShowNameTag = builder
+                    .comment("Show vanilla nameplate above Hunter Illagers drawn as MCA.")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Valarian Conquest (mod id 'valarian_conquest').",
+                            "Bridges Citizens, Soldiers, and Archers with Scoreboard Team faction allegiance,",
+                            "owner-only controls, and citizen-to-fighter promotion identity continuity.",
+                            "Faction fighters remain loyal combatants (not redeemable outlaws).")
+                    .push("valarian_conquest");
+            valarianConquestMcaCharacters = builder
+                    .comment("Give Valarian Conquest Citizens, Soldiers, and Archers persistent MCA identities.")
+                    .define("mcaCharacters", true);
+            valarianConquestAppearance = builder
+                    .comment("How clients draw Valarian Conquest citizens and fighters: MCA or NATIVE.")
+                    .defineEnum("appearance", AppearanceMode.MCA);
+            valarianConquestShowNameTag = builder
+                    .comment("Show vanilla nameplate above Valarian Conquest NPCs drawn as MCA.")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Visiting Villagers (mod id 'visitingvillagers', by redstone3game).",
+                            "Treats Visitors, Baby Visitors, and Wandering Visitors as temporary guests",
+                            "with native offers/schedules and zero permanent population settlement.")
+                    .push("visiting_villagers");
+            visitingVillagersMcaCharacters = builder
+                    .comment("Give Visiting Villagers guests persistent MCA villager identities during their stay.")
+                    .define("mcaCharacters", true);
+            visitingVillagersAppearance = builder
+                    .comment("How clients draw Visiting Villagers guests: NATIVE (default, preserves guest",
+                            "appearances and spawn checks) or MCA.")
+                    .defineEnum("appearance", AppearanceMode.NATIVE);
+            visitingVillagersShowNameTag = builder
+                    .comment("Show vanilla nameplate above Visiting Villagers drawn as MCA.")
+                    .define("showNameTag", false);
+            builder.pop();
+
+            builder.comment("Bountiful Villager (mod id 'bountiful_npc').",
+                            "Connects Bounty Board receptionists directly to MCA villagers with atomic bounty",
+                            "turn-in, board access, and optional P1nero's Dialog Lib support.")
+                    .push("bountiful_villager");
+            bountifulVillagerEnabled = builder
+                    .comment("Enable Bounty Board receptionist compatibility on real MCA villagers.")
+                    .define("enabled", true);
             builder.pop();
 
             builder.comment("Iron's Spells 'n Spellbooks neutral/merchant wizards (mod id 'irons_spellbooks':",
@@ -1163,6 +1333,79 @@ public final class McaMobCompatConfig {
                             "hunting chore because it has an owner. Taming, riding and every creature's",
                             "abilities stay entirely Alex's Mobs'.")
                     .define("recognizeAnimals", true);
+            builder.pop();
+
+            builder.comment("Townstead physiological needs simulation for bridged MCA characters.",
+                            "",
+                            "Allows compatible guards, recruits, workers, traders, visitors and friendly NPCs",
+                            "to eat, drink, rest, experience temperature effects and heal when well-nourished.")
+                    .push("townstead");
+            townsteadNeeds = builder
+                    .comment("Enable Townstead physiological needs AI, speed/health bridging and recovery for",
+                            "participating bridged MCA characters when Townstead is installed.")
+                    .define("needs", true);
+            townsteadNeedsHarm = builder
+                    .comment("Mirror Townstead starvation, dehydration and thermal crisis harm onto",
+                            "participating bridged actors (capped non-lethally unless Townstead's own",
+                            "needsCanKill setting allows fatality).")
+                    .define("needsHarm", true);
+            townsteadNeedsRest = builder
+                    .comment("Allow fatigued land-based bridged characters to seek nearby unoccupied beds",
+                            "and recover energy when off-duty or exhausted.")
+                    .define("needsRest", true);
+            townsteadNeedsThermalRelief = builder
+                    .comment("Allow thermally stressed bridged characters (Townstead 0.8+) to seek",
+                            "nearby warmth, cooling or shelter when safe.")
+                    .define("needsThermalRelief", true);
+            builder.pop();
+
+            builder.comment("Surrender and Redemption for bridged hostile actors.",
+                            "",
+                            "Eligible hostile characters (Pillagers, Witches, Illagers, modded casters and other",
+                            "adapters declaring a hostile role) can surrender when spawning, disarmed by a strong",
+                            "direct melee hit, brought to low health, or upon losing their last usable weapon.",
+                            "Right-click a calm surrendered actor with the configured redemption item to release",
+                            "their existing hidden MCA villager into civilian life.")
+                    .push("surrender");
+            surrenderEnabled = builder
+                    .comment("Enable surrender and emerald redemption for eligible hostile characters.")
+                    .define("enabled", true);
+            surrenderUnarmedSpawnChance = builder
+                    .comment("Chance (0.0 to 1.0) that a freshly spawned normally armed hostile actor spawns",
+                            "already disarmed and surrendered without dropping a free weapon. Default 0.10 (10%).")
+                    .defineInRange("unarmedSpawnChance", 0.10D, 0.0D, 1.0D);
+            surrenderDisarmChance = builder
+                    .comment("Chance (0.0 to 1.0) that a qualifying direct player melee hit disarms and",
+                            "surrenders an eligible hostile actor. Default 0.10 (10%).")
+                    .defineInRange("disarmChance", 0.10D, 0.0D, 1.0D);
+            surrenderDisarmMinDamage = builder
+                    .comment("Minimum actual final damage (HP after mitigation) from a direct primary player",
+                            "melee hit required to roll the random disarm/surrender chance. Default 4.0.")
+                    .defineInRange("disarmMinDamage", 4.0D, 0.0D, 1024.0D);
+            surrenderLowHealthFraction = builder
+                    .comment("Maximum fraction of max health (0.0 to 1.0) at or below which any surviving",
+                            "damaging direct player melee hit guarantees surrender. Default 0.25 (25%).")
+                    .defineInRange("lowHealthFraction", 0.25D, 0.0D, 1.0D);
+            surrenderEliteLowHealthFraction = builder
+                    .comment("Maximum fraction of effective max health (0.0 to 1.0) at or below which an eligible",
+                            "elite/miniboss (tags in 'mcamobcompat:surrender_elites') can surrender from a",
+                            "surviving direct primary player melee hit. Effective threshold is the stricter",
+                            "of this and 'lowHealthFraction'. Elites never spawn surrendered, never disarm on",
+                            "heavy hits, and never yield from missing equipment. Default 0.10 (10%).")
+                    .defineInRange("eliteLowHealthFraction", 0.10D, 0.0D, 1.0D);
+            surrenderRetaliationTicks = builder
+                    .comment("Ticks a surrendered actor breaks truce and retaliates after taking a subsequent",
+                            "damaging hit from a living aggressor. Default 600 (30 seconds). Subsequent hits refresh.")
+                    .defineInRange("retaliationTicks", 600, 0, 72000);
+            surrenderRedemptionItem = builder
+                    .comment("Registry id of the item offered to redeem a calm surrendered actor into a resident",
+                            "MCA villager. Default 'minecraft:emerald'. Invalid ids warn once and fall back to emerald.")
+                    .define("redemptionItem", "minecraft:emerald",
+                            value -> value instanceof String text && !text.isBlank());
+            surrenderAllowDialogue = builder
+                    .comment("Allow players to speak with calmly surrendered hostile characters via MCA",
+                            "dialogue when interacting without holding the redemption item.")
+                    .define("allowDialogue", true);
             builder.pop();
         }
     }

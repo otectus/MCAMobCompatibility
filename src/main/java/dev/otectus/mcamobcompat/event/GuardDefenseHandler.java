@@ -7,6 +7,7 @@ import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.mca.McaEntities;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -170,8 +171,9 @@ public final class GuardDefenseHandler {
         if (attacker == null || attacker == victim || !attacker.isAlive()) {
             return;
         }
-        // A squabble between villagers, or a guard already doing its job, is not an attack to answer.
-        if (McaEntities.isMcaVillager(attacker) || MobCompatibilityAPI.isGuard(attacker)) {
+        // A squabble between villagers, a calm surrendered actor, or a guard already doing its job is not an attack to answer.
+        if (McaEntities.isMcaVillager(attacker) || MobCompatibilityAPI.isGuard(attacker)
+                || SurrenderState.isCalm(attacker)) {
             return;
         }
         if (!(victim.level() instanceof ServerLevel level)) {

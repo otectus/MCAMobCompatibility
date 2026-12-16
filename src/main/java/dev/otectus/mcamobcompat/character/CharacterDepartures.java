@@ -217,7 +217,8 @@ public final class CharacterDepartures {
             return false;
         }
         if (entry.state() == CharacterState.RELEASED) {
-            return CharacterSettlement.resolveStaleActor(actor, entry);
+            return CharacterSettlement.resolveStaleActor(actor, entry)
+                    || CharacterRedemption.resolveStaleActor(actor, entry);
         }
         if (entry.state() != CharacterState.DEPARTED) {
             return false;

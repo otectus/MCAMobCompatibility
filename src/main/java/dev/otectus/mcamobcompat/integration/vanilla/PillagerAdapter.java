@@ -9,6 +9,9 @@ import dev.otectus.mcamobcompat.character.Residency;
 import dev.otectus.mcamobcompat.character.SocialAccess;
 import dev.otectus.mcamobcompat.combat.CombatPolicy;
 import dev.otectus.mcamobcompat.mca.McaBinding;
+import dev.otectus.mcamobcompat.network.ProxyPairs;
+import dev.otectus.mcamobcompat.surrender.SurrenderConfig;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -55,14 +58,20 @@ public final class PillagerAdapter extends VanillaCharacterAdapter {
 
     @Override
     public SocialAccess socialAccess(Mob actor, ServerPlayer player) {
+        boolean calmSurrender = SurrenderConfig.allowDialogue() && SurrenderState.isCalm(actor);
         return VanillaPolicy.pillagerAccess(actor.isAlive() && !actor.isRemoved(), actor.isNoAi(),
-                actor.getTarget() != null, actor.isAggressive(), raiding(actor));
+                actor.getTarget() != null, actor.isAggressive(), raiding(actor), calmSurrender);
     }
 
-    /** Only a Pillager whose AI is off and that is not aggressive can possibly talk; every other click is native. */
+    /** A Pillager whose AI is off or that is calmly surrendered can open MCA dialogue; other clicks stay native. */
     @Override
     public boolean clientMayTalk(Mob actor) {
-        return actor.isNoAi() && !actor.isAggressive();
+        if (actor.isNoAi() && !actor.isAggressive()) {
+            return true;
+        }
+        return actor.level().isClientSide
+                ? ProxyPairs.clientAllowsSurrenderDialogue(actor) && ProxyPairs.isClientSurrendered(actor)
+                : SurrenderConfig.allowDialogue() && SurrenderState.isCalm(actor);
     }
 
     @Override
@@ -117,7 +126,11 @@ public final class PillagerAdapter extends VanillaCharacterAdapter {
     @Override
     public NativeRoleState inspect(Mob actor) {
         String activity;
-        if (raiding(actor)) {
+        if (SurrenderState.isCalm(actor)) {
+            activity = "activity.mcamobcompat.surrendered";
+        } else if (SurrenderState.isRetaliating(actor)) {
+            activity = "activity.mcamobcompat.retaliating";
+        } else if (raiding(actor)) {
             activity = "activity.mcamobcompat.raiding";
         } else if (actor.getTarget() != null) {
             activity = "activity.mcamobcompat.fighting";

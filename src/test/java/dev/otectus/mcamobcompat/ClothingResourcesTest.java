@@ -34,8 +34,8 @@ class ClothingResourcesTest {
 
     @Test
     void neutralAndRolesJsonAgreeAndEveryOutfitTextureIsValid() throws IOException {
-        Path neutralPath = RESOURCES.resolve("data/mcamobcompat/skins/clothing/neutral.json");
-        Path rolesPath = RESOURCES.resolve("data/mcamobcompat/skins/clothing/roles.json");
+        Path neutralPath = RESOURCES.resolve("clothing76/data/mcamobcompat/skins/clothing/neutral.json");
+        Path rolesPath = RESOURCES.resolve("clothing77/data/mcamobcompat/skins/clothing/roles.json");
         assertTrue(Files.isRegularFile(neutralPath));
         assertTrue(Files.isRegularFile(rolesPath));
 

@@ -32,6 +32,15 @@ class VanillaPolicyTest {
         assertEquals(VanillaPolicy.ACTOR_UNAVAILABLE,
                 VanillaPolicy.pillagerAccess(false, true, false, false, false).reasonKey());
         assertEquals(VanillaPolicy.HOSTILE, VanillaPolicy.pillagerAccess(true, false, false, false, false).reasonKey());
+
+        assertTrue(VanillaPolicy.pillagerAccess(true, false, false, false, false, true).allowed(),
+                "Calmly surrendered Pillager with AI enabled must be open to dialogue.");
+        assertFalse(VanillaPolicy.pillagerAccess(true, false, true, false, false, true).allowed(),
+                "Targeted Pillager cannot talk even if marked calmly surrendered.");
+        assertFalse(VanillaPolicy.pillagerAccess(true, false, false, true, false, true).allowed(),
+                "Aggressive Pillager cannot talk.");
+        assertFalse(VanillaPolicy.pillagerAccess(true, false, false, false, true, true).allowed(),
+                "Raiding Pillager cannot talk.");
     }
 
     @Test
@@ -161,6 +170,8 @@ class VanillaPolicyTest {
                 VanillaPolicy.witchAccess(false, true, false, false, false).reasonKey());
         assertEquals(VanillaPolicy.WITCH_HOSTILE,
                 VanillaPolicy.witchAccess(true, false, false, false, false).reasonKey());
+        assertTrue(VanillaPolicy.witchAccess(true, false, false, false, false, true).allowed());
+        assertFalse(VanillaPolicy.witchAccess(true, false, false, true, false, true).allowed());
     }
 
     @Test
@@ -199,6 +210,8 @@ class VanillaPolicyTest {
                 VanillaPolicy.illagerAccess(false, true, false, false, false).reasonKey());
         assertEquals(VanillaPolicy.ILLAGER_HOSTILE,
                 VanillaPolicy.illagerAccess(true, false, false, false, false).reasonKey());
+        assertTrue(VanillaPolicy.illagerAccess(true, false, false, false, false, true).allowed());
+        assertFalse(VanillaPolicy.illagerAccess(true, false, true, false, false, true).allowed());
     }
 
     @Test
@@ -356,5 +369,13 @@ class VanillaPolicyTest {
                     VanillaPolicy.KNOWN_GOETY_ILLAGERS, true, false, true, true, true), excluded);
             assertFalse(VanillaPolicy.matchesOtherIllager("goety", excluded, true, false, true, true), excluded);
         }
+    }
+
+    @Test
+    void selfTradingIsNotTreatedAsBusyWhileOtherPlayerTradingRemainsLocked() {
+        assertTrue(VanillaPolicy.traderAccess(true, false, false).allowed());
+        assertEquals(VanillaPolicy.TRADER_TRADING, VanillaPolicy.traderAccess(true, false, true).reasonKey());
+        assertTrue(VanillaPolicy.wizardAccess(true, false, false).allowed());
+        assertEquals(VanillaPolicy.WIZARD_TRADING, VanillaPolicy.wizardAccess(true, false, true).reasonKey());
     }
 }

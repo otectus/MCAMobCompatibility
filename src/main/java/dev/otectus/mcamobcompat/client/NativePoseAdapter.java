@@ -106,13 +106,14 @@ final class NativePoseAdapter {
         view.setSwimming(actor.isSwimming());
         view.setInvisible(actor.isInvisible());
         view.setOnGround(actor.onGround());
+        boolean surrendered = SurrenderPose.isSurrenderedActor(actor);
         if (actor instanceof Mob mob) {
             view.setLeftHanded(mob.isLeftHanded());
-            view.setAggressive(mob.isAggressive());
+            view.setAggressive(!surrendered && mob.isAggressive());
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             ItemStack worn = actor.getItemBySlot(slot);
-            if (worn.isEmpty() && (slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND)) {
+            if (!surrendered && worn.isEmpty() && (slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND)) {
                 worn = GoetyActorState.cosmeticViewItem(actor, slot);
                 if (worn.isEmpty()) {
                     worn = SpeciesRenderState.cosmeticViewItem(actor, slot);
@@ -124,7 +125,11 @@ final class NativePoseAdapter {
         }
         view.setCustomName(nameFor(actor, facing));
         view.setCustomNameVisible(actor.isCustomNameVisible());
-        mirrorItemUse(actor, view);
+        if (surrendered) {
+            view.getEntityData().set(LivingData.FLAGS, (byte) 0);
+        } else {
+            mirrorItemUse(actor, view);
+        }
         seat(actor, view);
         if (facing == actor && actor.getVehicle() instanceof LivingEntity mount && actor.getVehicle().shouldRiderSit()) {
             faceMount(view, mount);
@@ -330,6 +335,9 @@ final class NativePoseAdapter {
 
     /** The arm pose for one hand, from the actor's own item and item use, as the player renderer reads it. */
     static HumanoidModel.ArmPose armPose(LivingEntity actor, InteractionHand hand) {
+        if (SurrenderPose.isSurrenderedActor(actor)) {
+            return HumanoidModel.ArmPose.EMPTY;
+        }
         ItemStack stack = actor.getItemInHand(hand);
         if (stack.isEmpty()) {
             EquipmentSlot slot = hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
@@ -409,6 +417,11 @@ final class NativePoseAdapter {
                 model.rightArm.x, model.rightArm.y, model.rightArm.z,
                 model.leftArm.x, model.leftArm.y, model.leftArm.z,
                 model.body.xRot, model.body.yRot, model.body.zRot);
+        if (SurrenderPose.isSurrenderedActor(actor)) {
+            model.rightArmPose = HumanoidModel.ArmPose.EMPTY;
+            model.leftArmPose = HumanoidModel.ArmPose.EMPTY;
+            return previous;
+        }
         HumanoidModel.ArmPose mainCustom = customArmPose(actor, InteractionHand.MAIN_HAND);
         HumanoidModel.ArmPose illager = illagerPose(actor);
         HumanoidModel.ArmPose main = mainCustom != null ? mainCustom
@@ -447,5 +460,37 @@ final class NativePoseAdapter {
     /** Forgets every seat, with the views. */
     static void clear() {
         SEATS.clear();
+    }
+
+    /**
+     * Runs {@code action} and restores {@code entity}'s rotation fields afterward so external
+     * {@code RenderLivingEvent.Post} listeners cannot overwrite an MCA-substituted actor's
+     * rotations when an earlier {@code RenderLivingEvent.Pre} cancellation bypassed their setup.
+     */
+    static void preservingRotations(LivingEntity entity, Runnable action) {
+        if (entity == null) {
+            action.run();
+            return;
+        }
+        float yRot = entity.getYRot();
+        float yRotO = entity.yRotO;
+        float xRot = entity.getXRot();
+        float xRotO = entity.xRotO;
+        float yHeadRot = entity.yHeadRot;
+        float yHeadRotO = entity.yHeadRotO;
+        float yBodyRot = entity.yBodyRot;
+        float yBodyRotO = entity.yBodyRotO;
+        try {
+            action.run();
+        } finally {
+            entity.setYRot(yRot);
+            entity.yRotO = yRotO;
+            entity.setXRot(xRot);
+            entity.xRotO = xRotO;
+            entity.yHeadRot = yHeadRot;
+            entity.yHeadRotO = yHeadRotO;
+            entity.yBodyRot = yBodyRot;
+            entity.yBodyRotO = yBodyRotO;
+        }
     }
 }

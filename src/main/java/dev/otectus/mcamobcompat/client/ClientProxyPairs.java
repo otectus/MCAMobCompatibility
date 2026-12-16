@@ -57,8 +57,9 @@ public final class ClientProxyPairs {
             return;
         }
         ProxyPairs.Pair previous = ProxyPairs.clientPairs(level).get(pair.proxy());
-        boolean changed = pair.remove() || !pair.equals(previous);
         ProxyPairs.store(level, pair);
+        ProxyPairs.Pair stored = ProxyPairs.clientPairs(level).get(pair.proxy());
+        boolean changed = !java.util.Objects.equals(previous, stored);
         if (changed) {
             CharacterRenderViews.invalidate(pair.proxy());
         }

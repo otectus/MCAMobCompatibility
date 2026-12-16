@@ -7,6 +7,7 @@ import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.Residency;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
+import dev.otectus.mcamobcompat.integration.townstead.TownsteadNeedsController;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
@@ -120,6 +121,7 @@ public final class GuardProxySync {
     public static void forget(Mob guard) {
         if (guard != null) {
             ProxyEffects.forget(guard);
+            TownsteadNeedsController.forget(guard.getUUID());
             CharacterCommandRouter.forget(guard);
             CharacterSync.forget(guard.getUUID());
             UUID id = guard.getUUID();
@@ -170,6 +172,7 @@ public final class GuardProxySync {
     public static void clear() {
         EFFECTS_CHANGED.clear();
         ProxyEffects.clear();
+        TownsteadNeedsController.clear();
         CharacterCommandRouter.clear();
         CharacterSync.clear();
         LAST_NAME.clear();
@@ -227,6 +230,7 @@ public final class GuardProxySync {
         if (!suspended) {
             ProxyEffects.tick(guard, proxy, proxy.tickCount % SLOW_INTERVAL == 0);
         }
+        TownsteadNeedsController.tick(level, guard, proxy, owner, socialActive, suspended);
         CharacterCommandRouter.tickPause(guard);
         if (mirroring && !suspended) {
             adapter.tickOrders(guard);

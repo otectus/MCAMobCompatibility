@@ -47,7 +47,7 @@ import java.util.WeakHashMap;
  * <p><b>Still the merchant.</b> The trader keeps its real offers -- on the trader, never copied onto the
  * person -- its merchant screen and customer, its travel, llamas, drinking, invisibility, panic and its
  * normal departure; nothing here restarts its timer or rerolls a trade. A plain right-click opens MCA's
- * screen for its person; a crouching right-click, MCA's own Trade button and {@code /mcamobcompat character
+ * screen for its person; MCA's Other button, MCA's own Trade button and {@code /mcamobcompat character
  * controls} open the trader's own merchant screen, through the trader's own interaction, which keeps one
  * customer at a time.
  *
@@ -190,8 +190,10 @@ public final class WanderingTraderAdapter extends VanillaCharacterAdapter {
 
     @Override
     public SocialAccess socialAccess(Mob actor, ServerPlayer player) {
-        boolean trading = actor instanceof WanderingTrader trader && trader.isTrading();
-        return VanillaPolicy.traderAccess(actor.isAlive() && !actor.isRemoved(), inDanger(actor), trading);
+        boolean tradingWithOther = actor instanceof WanderingTrader trader
+                && trader.getTradingPlayer() != null
+                && trader.getTradingPlayer() != player;
+        return VanillaPolicy.traderAccess(actor.isAlive() && !actor.isRemoved(), inDanger(actor), tradingWithOther);
     }
 
     @Override
@@ -247,8 +249,8 @@ public final class WanderingTraderAdapter extends VanillaCharacterAdapter {
     }
 
     /**
-     * A trader keeps a shop: its offers, reached through MCA's own Trade button on its person's screen, a
-     * crouching click and {@code /mcamobcompat character trade}. Before 0.3.5 this was left false, so the command
+     * A trader keeps a shop: its offers, reached through MCA's own Trade button on its person's screen, its
+     * Other button and {@code /mcamobcompat character trade}. Before 0.3.5 this was left false, so the command
      * refused a trader as having no shop.
      */
     @Override
@@ -299,11 +301,6 @@ public final class WanderingTraderAdapter extends VanillaCharacterAdapter {
         for (EquipmentSlot slot : WORN) {
             actor.setItemSlot(slot, ItemStack.EMPTY);
         }
-    }
-
-    @Override
-    public String hintKey() {
-        return "message.mcamobcompat.trader.hint";
     }
 
     @Override

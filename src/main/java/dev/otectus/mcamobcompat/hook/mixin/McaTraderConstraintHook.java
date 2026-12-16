@@ -18,7 +18,7 @@ import java.util.Set;
  * <p><b>Why a hook at all.</b> MCA's screen shows its Trade button only for a villager meeting its {@code trader}
  * constraint: a trading profession, or offers of the villager's own. A Wandering Trader's person has neither -- it
  * carries no profession, and the trader's offers stay on the trader -- so MCA's screen had no Trade button, a
- * plain click on a trader opened that screen, and the trader no longer traded unless the player knew to crouch.
+ * plain click on a trader opened that screen, and the trader no longer traded unless the player knew another way.
  * The constraints MCA tests are computed on the server ({@code GetInteractDataRequest}) and sent to the client
  * with no event between, and loosening the constraint itself would reach every MCA villager. So the set MCA built
  * is read on return, and only for such a person is anything changed: {@code TRADER} added and {@code NOT_TRADER}

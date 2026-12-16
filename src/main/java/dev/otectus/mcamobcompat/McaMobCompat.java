@@ -5,6 +5,7 @@ import dev.otectus.mcamobcompat.api.MobCompatibilityAPI;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.RoleDialogue;
+import dev.otectus.mcamobcompat.character.SurrenderDialogue;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
 import dev.otectus.mcamobcompat.classification.OwnedAnimalProvider;
 import dev.otectus.mcamobcompat.classification.TamedMountProvider;
@@ -14,6 +15,8 @@ import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsEvents;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
+import dev.otectus.mcamobcompat.surrender.SurrenderConfig;
+import dev.otectus.mcamobcompat.surrender.SurrenderSystem;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import dev.otectus.mcamobcompat.util.ModIds;
 import net.minecraft.resources.ResourceLocation;
@@ -26,6 +29,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 
@@ -100,6 +104,9 @@ public final class McaMobCompat {
 
         // The client learns which villagers are hidden proxies from this channel alone.
         modBus.addListener(ProxyPairs::register);
+        if (FMLEnvironment.dist.isClient()) {
+            dev.otectus.mcamobcompat.client.ClientConfigScreen.register(container);
+        }
 
         LOGGER.info("MCA: Mob Compatibility initialising (mod id '{}')", MOD_ID);
     }
@@ -118,6 +125,7 @@ public final class McaMobCompat {
             ClassificationCache.invalidate();
             NativeCharacterAdapters.invalidate();
             ChoreSafetyHandler.invalidateConfig();
+            SurrenderConfig.invalidate();
             // A module switched on while a world runs is activated for real -- its bindings resolved and its
             // listeners registered -- on the server thread, never on the config watcher's; clients learn the
             // server's new routing policy. Nothing is discarded for a module switched off.
@@ -127,6 +135,9 @@ public final class McaMobCompat {
                     if (ModIntegrations.activatePending() > 0) {
                         ClassificationCache.invalidate();
                         NativeCharacterAdapters.invalidate();
+                    }
+                    if (!SurrenderConfig.enabled()) {
+                        SurrenderSystem.onFeatureDisabled(server);
                     }
                     ProxyPairs.broadcastPolicy(server);
                 });
@@ -138,17 +149,21 @@ public final class McaMobCompat {
         // Inside enqueueWork: every mod has finished loading by now, so ModList is authoritative.
         event.enqueueWork(() -> {
             ModIntegrations.init();
+            dev.otectus.mcamobcompat.integration.bountiful.BountifulVillagerBridge
+                    .registerMcaDialogueExtensionsIfNeeded();
 
             // Reflective, string-only, and optional: nothing else in this mod depends on it binding.
             McaBinding.resolve();
             boolean roleDialogueRegistered = RoleDialogue.register();
-            LOGGER.info("MCA binding: root {}, MCA {}, members {}, role dialogue {}.",
+            boolean surrenderDialogueRegistered = SurrenderDialogue.register();
+            LOGGER.info("MCA binding: root {}, MCA {}, members {}, role dialogue {}, surrender dialogue {}.",
                     McaBinding.packageRoot().orElse("not found"),
                     ModList.get().getModContainerById(ModIds.MCA)
                             .map(container -> container.getModInfo().getVersion().toString())
                             .orElse("absent"),
                     McaBinding.describeBindings(),
-                    roleDialogueRegistered ? "registered" : "unavailable");
+                    roleDialogueRegistered ? "registered" : "unavailable",
+                    surrenderDialogueRegistered ? "registered" : "unavailable");
 
             // The native-character adapters, and the hooks the riskier transitions depend on. A hook
             // that did not land on an installed mod is said out loud: its protection is missing. (Recruits'

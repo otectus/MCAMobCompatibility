@@ -79,7 +79,7 @@ import java.util.stream.Stream;
  * [Let's Do] Vinery Wandering Winemaker GameTests on NeoForge 1.21.1 ({@code -PwithVinery}): verifies
  * {@code vinery:wandering_winemaker} visitor bridging, {@code vinery:mule} non-character exclusion,
  * multi-Winemaker distinctness and chunk/SavedData reload, legacy generic-trader upgrade, shared live
- * offers across MCA Trade and crouch-right-click, active-customer lock, config toggles, client appearance
+ * offers across MCA Trade and MCA's Other button, active-customer lock, config toggles, client appearance
  * policy sync, natural departure archiving, and settlement releasing caravan mules without dropping leads.
  */
 @GameTestHolder(McaMobCompatTests.VINERY)
@@ -409,17 +409,18 @@ public final class VineryGameTests {
             winemaker.setTradingPlayer(null);
         }));
 
-        // Step 3 (tick + 5): crouch-right-click opens same live menu, sees uses == 1, buys 2nd unit -> uses == 2
+        // Step 3 (tick + 5): MCA's Other button opens same live menu, sees uses == 1, buys 2nd unit -> uses == 2
         h.runAtTickTime(h.getTick() + 5, () -> guardPlayers(players, () -> {
             buyer.getInventory().add(new ItemStack(Items.EMERALD, 6));
-            h.assertTrue(click(buyer, winemaker, true), "Crouch-click was not intercepted for native Vinery shop");
-            h.assertTrue(winemaker.getTradingPlayer() == buyer, "Crouch-click did not open Vinery merchant screen");
+            h.assertFalse(mcaCommand(person, buyer, "mcamobcompat_other"),
+                    "MCA was told to close its session after the Vinery shop opened");
+            h.assertTrue(winemaker.getTradingPlayer() == buyer, "MCA's Other button did not open Vinery merchant screen");
             MerchantMenu menu = (MerchantMenu) buyer.containerMenu;
             h.assertTrue(menu.getOffers().get(customIdx).getUses() == 1,
-                    "Crouch-opened merchant menu did not reflect prior MCA Trade purchase");
+                    "Other-opened merchant menu did not reflect prior MCA Trade purchase");
             buySingleViaOpenMenu(h, buyer, customIdx);
             h.assertTrue(winemaker.getOffers().get(customIdx).getUses() == 2,
-                    "Expected 2 uses after crouch-click purchase");
+                    "Expected 2 uses after Other-button purchase");
 
             WanderingTrader realVanilla = EntityType.WANDERING_TRADER.create(h.getLevel());
             realVanilla.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 1, 5))));

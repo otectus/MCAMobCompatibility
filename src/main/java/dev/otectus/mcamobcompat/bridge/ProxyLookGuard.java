@@ -19,27 +19,26 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 /**
- * Keeps an actor's look goals from choosing its own hidden person.
+ * Keeps an actor's look goals, target goals, and actor-held targeting conditions from choosing hidden MCA persons.
  *
- * <p>The person is pinned inside the actor's hitbox. Vanilla's look goals -- {@code LookAtPlayerGoal} for
- * {@code Mob.class} or {@code LivingEntity.class}, and every goal built on it -- pick the nearest living entity
- * that passes the goal's {@link TargetingConditions}, and an invisible entity still passes within two blocks
- * ({@code max(range * visibility, 2.0)}). So the nearest one was always the actor's own person, at distance
- * zero, and {@code LookControl} turns no head toward a point with no horizontal offset: the actor stopped
- * turning its head, and an idle body follows the head, so the actor kept the yaw it had when it last moved --
- * a freshly spawned or loaded mob's yaw 0, south. A plain MCA villager has no person inside it, which is why
- * only bridged characters froze.
+ * <p>The person is pinned inside the actor's hitbox. Vanilla's look goals ({@code LookAtPlayerGoal} and every goal
+ * built on it) and native targeting scans -- including target-selector goals and instance-held conditions such as
+ * Villager Recruits' {@code AbstractRecruitEntity#targetingConditions} in Raid stance -- pick entities passing their
+ * {@link TargetingConditions}, where an invisible entity passes within two blocks or whenever visibility/LOS testing
+ * is disabled. When a hidden person wins a nearest-entity search, look goals freeze the actor's head and target scans
+ * repeatedly select an invalid or allied proxy instead of real enemies.
  *
- * <p>Each goal builds its own {@code TargetingConditions}, and {@code TargetingConditions#selector} narrows it in
- * place; the goal's existing selector is kept and "is not a hidden person" is added to it. Both fields are found
- * by type, never by name, so the same code runs on every mapping. Nothing else about the goals changes.
+ * <p>Each non-shared {@code TargetingConditions} instance on the actor, its {@code goalSelector}, and its
+ * {@code targetSelector} has its {@code selector} narrowed in place to keep its existing predicate and exclude hidden
+ * persons, discovered reflectively by field type across mappings while skipping static/shared defaults.
  */
 public final class ProxyLookGuard {
 
     /** Re-check an actor's goals this often (ticks): native mods add goals as a role changes. */
     private static final int RESCAN_INTERVAL = 100;
 
-    private static final Predicate<LivingEntity> NOT_A_PERSON = entity -> !entity.getTags().contains(GuardProxy.TAG_PROXY);
+    private static final Predicate<LivingEntity> NOT_A_PERSON =
+            entity -> entity != null && !entity.getTags().contains(GuardProxy.TAG_PROXY) && !GuardProxy.isHiddenProxy(entity);
 
     /** Conditions already narrowed, by identity. */
     private static final Set<TargetingConditions> GUARDED = Collections.newSetFromMap(new WeakHashMap<>());
@@ -70,29 +69,45 @@ public final class ProxyLookGuard {
         guard(actor);
     }
 
-    /** Narrows every targeting condition of the actor's goals to exclude hidden persons. */
+    /**
+     * Narrows every non-static {@link TargetingConditions} on the actor itself, its look/behavior goals,
+     * and its target goals to exclude hidden MCA persons.
+     */
     public static void guard(Mob actor) {
-        if (disabled) {
+        if (disabled || actor == null) {
             return;
         }
         try {
+            narrowHolder(actor);
             for (WrappedGoal wrapped : actor.goalSelector.getAvailableGoals()) {
-                Goal goal = wrapped.getGoal();
-                for (Field field : conditionFields(goal.getClass())) {
-                    if (field.get(goal) instanceof TargetingConditions conditions) {
-                        narrow(conditions);
-                    }
-                }
+                narrowHolder(wrapped.getGoal());
+            }
+            for (WrappedGoal wrapped : actor.targetSelector.getAvailableGoals()) {
+                narrowHolder(wrapped.getGoal());
             }
         } catch (ReflectiveOperationException | RuntimeException failure) {
             disabled = true;
-            McaMobCompat.LOGGER.warn("Could not keep bridged characters' look goals off their hidden persons; they may "
-                    + "stop turning their heads while idle.", failure);
+            McaMobCompat.LOGGER.warn("Could not keep bridged characters' targeting conditions off hidden persons; "
+                    + "look or target selection may pick hidden identities.", failure);
+        }
+    }
+
+    private static void narrowHolder(Object holder) throws IllegalAccessException {
+        if (holder == null) {
+            return;
+        }
+        for (Field field : conditionFields(holder.getClass())) {
+            if (field.get(holder) instanceof TargetingConditions conditions) {
+                narrow(conditions);
+            }
         }
     }
 
     @SuppressWarnings("unchecked")
-    private static void narrow(TargetingConditions conditions) throws IllegalAccessException {
+    static void narrow(TargetingConditions conditions) throws IllegalAccessException {
+        if (conditions == null || conditions == TargetingConditions.DEFAULT) {
+            return;
+        }
         synchronized (GUARDED) {
             if (!GUARDED.add(conditions)) {
                 return;
@@ -122,11 +137,12 @@ public final class ProxyLookGuard {
         return found;
     }
 
-    /** Every instance field of type TargetingConditions in a goal class and its superclasses below Goal. */
+    /** Every instance field of type TargetingConditions in a goal or mob class below Goal/LivingEntity. */
     public static List<Field> conditionFields(Class<?> type) {
         return CONDITION_FIELDS.computeIfAbsent(type, start -> {
             List<Field> fields = new ArrayList<>();
-            for (Class<?> c = start; c != null && c != Goal.class && c != Object.class; c = c.getSuperclass()) {
+            for (Class<?> c = start; c != null && c != Goal.class && c != LivingEntity.class && c != Object.class;
+                 c = c.getSuperclass()) {
                 for (Field field : c.getDeclaredFields()) {
                     if (!Modifier.isStatic(field.getModifiers()) && field.getType() == TargetingConditions.class) {
                         field.setAccessible(true);

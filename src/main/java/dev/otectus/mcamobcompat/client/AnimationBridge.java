@@ -162,7 +162,8 @@ public final class AnimationBridge {
      * Returns a {@link Lease} to restore afterwards, or {@code null} when nothing was lent.
      */
     static Lease lend(LivingEntity actor, Mob view) {
-        if (!(actor instanceof Mob mob) || mob == view || !shouldAnimateEntity(actor)) {
+        if (!(actor instanceof Mob mob) || mob == view || !shouldAnimateEntity(actor)
+                || SurrenderPose.isSurrenderedActor(actor)) {
             return null;
         }
         return lendObjects(mob, view);
@@ -303,11 +304,12 @@ public final class AnimationBridge {
         }
         LivingEntity worldActor = CharacterRenderHandler.currentRenderedActor();
         boolean worldUsable = worldActor != null && shouldAnimateEntity(worldActor);
-        boolean goetyPose = worldUsable
+        boolean surrendered = worldUsable && SurrenderPose.isSurrenderedActor(worldActor);
+        boolean goetyPose = worldUsable && !surrendered
                 && (GoetyActorState.hasCustomActionAnimation(worldActor)
                     || GoetyActorState.hasReadyStance(worldActor));
-        boolean bmc = !goetyPose && isAnimating(entity);
-        boolean worldEligible = !bmc && worldUsable;
+        boolean bmc = !surrendered && !goetyPose && isAnimating(entity);
+        boolean worldEligible = !surrendered && !bmc && worldUsable;
         boolean casting = worldEligible && !goetyPose && isActorCastingSpell(worldActor);
 
         ArtificeGunPose.Kind gunKind = null;
@@ -343,10 +345,11 @@ public final class AnimationBridge {
         }
 
         boolean customArm = gunKind != null || (worldEligible && hasCustomArmPose(worldActor));
-        if (!bmc && !goetyPose && !casting && !customArm) {
+        if (!surrendered && !bmc && !goetyPose && !casting && !customArm) {
             return;
         }
         snapshot.active = true;
+        snapshot.surrendered = surrendered;
         snapshot.casting = casting;
         snapshot.goetyActor = goetyPose ? worldActor : null;
         snapshot.gunActor = gunKind != null ? worldActor : null;
@@ -382,6 +385,7 @@ public final class AnimationBridge {
             snapshot.clear();
             return;
         }
+        boolean surrendered = snapshot.surrendered;
         boolean casting = snapshot.casting;
         LivingEntity goetyActor = snapshot.goetyActor;
         LivingEntity gunActor = snapshot.gunActor;
@@ -405,12 +409,12 @@ public final class AnimationBridge {
 
         float partialTick = CharacterRenderHandler.currentPartialTick();
         boolean actorCrouching = gunActor != null && gunActor.isCrouching();
-        applyActivePoseOverride(model, entity.tickCount, partialTick, goetyActor, gunKind, gunArm,
+        applyActivePoseOverride(model, entity.tickCount, partialTick, surrendered, goetyActor, gunKind, gunArm,
                 actorCrouching, gunReloading, gunReloadPercent, gunBayonet, gunScoping, casting,
                 netHeadYaw, headPitch);
         if (CharacterRenderHandler.currentRenderedActor() != null
-                && (goetyActor != null || (gunKind != null && gunActor != null) || casting)) {
-            RENDER_OVERRIDE.get().set(entity.tickCount, actorCrouching, casting, goetyActor,
+                && (surrendered || goetyActor != null || (gunKind != null && gunActor != null) || casting)) {
+            RENDER_OVERRIDE.get().set(entity.tickCount, actorCrouching, surrendered, casting, goetyActor,
                     gunKind, gunArm, gunReloading, gunReloadPercent, gunBayonet, gunScoping,
                     netHeadYaw, headPitch);
         }
@@ -486,12 +490,15 @@ public final class AnimationBridge {
     }
 
     private static void applyActivePoseOverride(HumanoidModel<?> model, int tickCount, float partialTick,
-                                                LivingEntity goetyActor, ArtificeGunPose.Kind gunKind,
+                                                boolean surrendered, LivingEntity goetyActor,
+                                                ArtificeGunPose.Kind gunKind,
                                                 HumanoidArm gunArm, boolean actorCrouching,
                                                 boolean gunReloading, float gunReloadPercent,
                                                 boolean gunBayonet, boolean gunScoping, boolean casting,
                                                 float netHeadYaw, float headPitch) {
-        if (goetyActor != null) {
+        if (surrendered) {
+            SurrenderPose.apply(model, tickCount, partialTick);
+        } else if (goetyActor != null) {
             applyGoetyPose(model, goetyActor, partialTick);
         } else if (gunKind != null) {
             ArtificeGunPose.applyPostSetupAnim(model, actorCrouching, gunKind, gunArm,
@@ -514,7 +521,7 @@ public final class AnimationBridge {
     static void activateGunRenderOverrideForTest(ArtificeGunPose.Kind kind, HumanoidArm arm,
                                                  boolean actorCrouching, boolean reloading,
                                                  float reloadPercent, float netHeadYaw, float headPitch) {
-        RENDER_OVERRIDE.get().set(0, actorCrouching, false, null, kind, arm, reloading,
+        RENDER_OVERRIDE.get().set(0, actorCrouching, false, false, null, kind, arm, reloading,
                 reloadPercent, false, false, netHeadYaw, headPitch);
     }
 
@@ -1348,6 +1355,7 @@ public final class AnimationBridge {
     private static final class SetupSnapshot {
         int setupDepth;
         boolean active;
+        boolean surrendered;
         boolean casting;
         LivingEntity goetyActor;
         LivingEntity gunActor;
@@ -1367,6 +1375,7 @@ public final class AnimationBridge {
 
         void clear() {
             active = false;
+            surrendered = false;
             casting = false;
             goetyActor = null;
             gunActor = null;
@@ -1384,6 +1393,7 @@ public final class AnimationBridge {
         boolean active;
         int tickCount;
         boolean actorCrouching;
+        boolean surrendered;
         boolean casting;
         LivingEntity goetyActor;
         ArtificeGunPose.Kind gunKind;
@@ -1395,13 +1405,14 @@ public final class AnimationBridge {
         float netHeadYaw;
         float headPitch;
 
-        void set(int tickCount, boolean actorCrouching, boolean casting, LivingEntity goetyActor,
-                 ArtificeGunPose.Kind gunKind, HumanoidArm gunArm, boolean gunReloading,
-                 float gunReloadPercent, boolean gunBayonet, boolean gunScoping,
+        void set(int tickCount, boolean actorCrouching, boolean surrendered, boolean casting,
+                 LivingEntity goetyActor, ArtificeGunPose.Kind gunKind, HumanoidArm gunArm,
+                 boolean gunReloading, float gunReloadPercent, boolean gunBayonet, boolean gunScoping,
                  float netHeadYaw, float headPitch) {
             this.active = true;
             this.tickCount = tickCount;
             this.actorCrouching = actorCrouching;
+            this.surrendered = surrendered;
             this.casting = casting;
             this.goetyActor = goetyActor;
             this.gunKind = gunKind;
@@ -1415,7 +1426,7 @@ public final class AnimationBridge {
         }
 
         void applyTo(HumanoidModel<?> model, float partialTick) {
-            applyActivePoseOverride(model, tickCount, partialTick, goetyActor, gunKind, gunArm,
+            applyActivePoseOverride(model, tickCount, partialTick, surrendered, goetyActor, gunKind, gunArm,
                     actorCrouching, gunReloading, gunReloadPercent, gunBayonet, gunScoping, casting,
                     netHeadYaw, headPitch);
         }
@@ -1424,6 +1435,7 @@ public final class AnimationBridge {
             active = false;
             tickCount = 0;
             actorCrouching = false;
+            surrendered = false;
             casting = false;
             goetyActor = null;
             gunKind = null;

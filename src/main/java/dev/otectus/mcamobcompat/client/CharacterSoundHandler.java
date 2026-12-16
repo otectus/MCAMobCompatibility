@@ -11,10 +11,12 @@ import dev.otectus.mcamobcompat.util.ConfigAccess;
 import dev.otectus.mcamobcompat.util.ModIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.sounds.EntityBoundSoundInstance;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -26,32 +28,55 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
+import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 
 /**
  * Replaces native voice sounds with MCA's own gendered/pitched villager voices for bridged actors
  * that are currently presented as MCA characters, respecting client voice toggles and MCA's own
  * voice settings.
- *
- * <p>Unconverted actors (without an active {@link ProxyPairs.Pair}, with {@code mcaAppearance == false},
- * listed in {@code nativeRenderTypes}, or with voices disabled for their category) keep their native
- * sounds untouched.
  */
 @EventBusSubscriber(modid = McaMobCompat.MOD_ID, value = Dist.CLIENT)
 public final class CharacterSoundHandler {
 
-    /** Maximum squared distance between a sound origin and the paired actor's position. */
     private static final double MATCH_RADIUS_SQ = 4.0D;
-
-    /** Tighter squared distance for shared {@code minecraft:entity.generic.hurt/death}. */
     private static final double GENERIC_MATCH_RADIUS_SQ = 2.25D;
+
+    private enum ResolutionKind {
+        UNCHANGED,
+        SILENCE,
+        REPLACE
+    }
+
+    private record VoiceResolution(ResolutionKind kind, ResourceLocation targetId, SoundEvent sound, float pitch) {
+        static final VoiceResolution PASS = new VoiceResolution(ResolutionKind.UNCHANGED, null, null, 1.0F);
+        static final VoiceResolution MUTE = new VoiceResolution(ResolutionKind.SILENCE, null, null, 1.0F);
+    }
 
     private CharacterSoundHandler() {
     }
 
+    /** Exact entity-id handler for server-broadcast entity-bound vocal packets (falls, wounds, ambient). */
+    @SubscribeEvent
+    public static void onPlaySoundAtEntity(PlayLevelSoundEvent.AtEntity event) {
+        if (!event.getLevel().isClientSide() || !(event.getEntity() instanceof Mob actor)
+                || event.getSound() == null) {
+            return;
+        }
+        ResourceLocation soundId = BuiltInRegistries.SOUND_EVENT.getKey(event.getSound().value());
+        VoiceResolution res = resolveVoice(actor, soundId, true);
+        if (res.kind() == ResolutionKind.SILENCE) {
+            event.setCanceled(true);
+        } else if (res.kind() == ResolutionKind.REPLACE && res.sound() != null) {
+            event.setSound(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(res.sound()));
+            event.setNewPitch(res.pitch());
+        }
+    }
+
+    /** Position-based fallback for non-entity-bound third-party sounds (never re-processes EntityBound). */
     @SubscribeEvent
     public static void onPlaySound(PlaySoundEvent event) {
         SoundInstance original = event.getSound();
-        if (original == null) {
+        if (original == null || original instanceof EntityBoundSoundInstance) {
             return;
         }
         ClientLevel level = Minecraft.getInstance().level;
@@ -79,50 +104,80 @@ public final class CharacterSoundHandler {
             return;
         }
 
-        Villager identity = ProxyPairs.clientIdentityOf(match.actor());
+        VoiceResolution res = resolveVoice(match.actor(), original.getLocation(), false);
+        if (res.kind() == ResolutionKind.SILENCE) {
+            event.setSound(null);
+        } else if (res.kind() == ResolutionKind.REPLACE && res.targetId() != null) {
+            event.setSound(new SimpleSoundInstance(
+                    res.targetId(),
+                    original.getSource(),
+                    1.0F,
+                    res.pitch(),
+                    SoundInstance.createUnseededRandom(),
+                    original.isLooping(),
+                    original.getDelay(),
+                    original.getAttenuation(),
+                    original.getX(),
+                    original.getY(),
+                    original.getZ(),
+                    original.isRelative()
+            ));
+        }
+    }
+
+    private static VoiceResolution resolveVoice(Mob actor, ResourceLocation soundId, boolean exactEntity) {
+        if (actor == null || soundId == null
+                || !ConfigAccess.bool(McaMobCompatConfig.CLIENT.mcaVoices, true)) {
+            return VoiceResolution.PASS;
+        }
+        ProxyPairs.Pair pair = ProxyPairs.clientPairOfActor(actor);
+        if (!ClientAppearancePolicy.shouldRenderAsMca(actor, pair)) {
+            return VoiceResolution.PASS;
+        }
+        CharacterVoices.Classification sound = CharacterVoices.classify(soundId);
+        if (sound == null) {
+            return VoiceResolution.PASS;
+        }
+        NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(actor);
+        CharacterVoices.VoiceCategory category = CharacterVoices.categoryOf(adapter);
+        boolean exactGenericHostile = exactEntity
+                && (sound.family() == CharacterVoices.SoundFamily.GENERIC
+                || sound.family() == CharacterVoices.SoundFamily.HOSTILE);
+        if ((!exactGenericHostile && !CharacterVoices.matches(sound, category, EntityType.getKey(actor.getType())))
+                || !CharacterVoices.isCategoryEnabled(category)) {
+            return VoiceResolution.PASS;
+        }
+        Villager identity = ProxyPairs.clientIdentityOf(actor.level(), pair);
         if (identity == null) {
-            return;
+            return VoiceResolution.PASS;
         }
         ResourceLocation targetId;
         if (!McaBinding.usesMcaVoices()) {
             if (!McaBinding.usesVanillaVoices()) {
-                event.setSound(null);
-                return;
+                return VoiceResolution.MUTE;
             }
             if (sound.family() == CharacterVoices.SoundFamily.VILLAGER) {
-                return;
+                return VoiceResolution.PASS;
             }
             targetId = CharacterVoices.vanillaVillagerSoundLocation(sound.kind());
             if (targetId == null || !BuiltInRegistries.SOUND_EVENT.containsKey(targetId)) {
-                return;
+                return VoiceResolution.PASS;
             }
         } else {
             boolean female = "FEMALE".equals(McaBinding.gender(identity).orElse("MALE"));
-            targetId = CharacterVoices.mcaSoundLocation(sound.kind(), female, match.actor().isSleeping());
+            targetId = CharacterVoices.mcaSoundLocation(sound.kind(), female, actor.isSleeping());
             if (targetId == null) {
-                // Normal adult MCA villagers are silent on ambient ticks.
-                event.setSound(null);
-                return;
+                return VoiceResolution.MUTE;
             }
             if (!BuiltInRegistries.SOUND_EVENT.containsKey(targetId)) {
-                return;
+                return VoiceResolution.PASS;
             }
         }
-        float pitch = identity.getVoicePitch();
-        event.setSound(new SimpleSoundInstance(
-                targetId,
-                original.getSource(),
-                1.0F,
-                pitch,
-                SoundInstance.createUnseededRandom(),
-                original.isLooping(),
-                original.getDelay(),
-                original.getAttenuation(),
-                original.getX(),
-                original.getY(),
-                original.getZ(),
-                original.isRelative()
-        ));
+        SoundEvent resolved = BuiltInRegistries.SOUND_EVENT.get(targetId);
+        if (resolved == null) {
+            return VoiceResolution.PASS;
+        }
+        return new VoiceResolution(ResolutionKind.REPLACE, targetId, resolved, identity.getVoicePitch());
     }
 
     private record MatchedActor(Mob actor, double distSq) {
@@ -133,15 +188,12 @@ public final class CharacterSoundHandler {
         Mob best = null;
         double bestDistSq = maxDistSq;
         for (ProxyPairs.Pair pair : ProxyPairs.clientPairs(level).values()) {
-            if (!pair.mcaAppearance()) {
-                continue;
-            }
             Entity entity = level.getEntity(pair.guardId());
             if (!(entity instanceof Mob mob) || !mob.getUUID().equals(pair.guard())) {
                 continue;
             }
             double distSq = distanceSq(mob, x, y, z);
-            if (distSq > bestDistSq || NativeRenderTypes.drawnNatively(mob.getType())) {
+            if (distSq > bestDistSq || !ClientAppearancePolicy.shouldRenderAsMca(mob, pair)) {
                 continue;
             }
             NativeCharacterAdapter adapter = NativeCharacterAdapters.claimant(mob);
@@ -156,15 +208,11 @@ public final class CharacterSoundHandler {
         return best == null ? null : new MatchedActor(best, bestDistSq);
     }
 
-    /**
-     * For shared vanilla sounds ({@code entity.villager.*}, {@code entity.generic.*}, and Sea Dwellers'
-     * reused squid/guardian sounds), refuses replacement if an unpaired or natively drawn mob that emits
-     * that sound is strictly closer to the sound origin.
-     */
     private static boolean hasCloserUnpairedOwner(ClientLevel level, CharacterVoices.Classification sound,
                                                   Mob pairedActor, double x, double y, double z, double bestDistSq) {
         if (sound.family() != CharacterVoices.SoundFamily.VILLAGER
                 && sound.family() != CharacterVoices.SoundFamily.GENERIC
+                && sound.family() != CharacterVoices.SoundFamily.HOSTILE
                 && sound.family() != CharacterVoices.SoundFamily.SEA_DWELLER
                 && sound.family() != CharacterVoices.SoundFamily.PIGLIN) {
             return false;
@@ -181,13 +229,12 @@ public final class CharacterSoundHandler {
                     if (!isApothecarist(candidate)) {
                         continue;
                     }
-                    if (candidatePair != null && candidatePair.mcaAppearance()
-                            && !NativeRenderTypes.drawnNatively(candidate.getType())) {
+                    if (ClientAppearancePolicy.shouldRenderAsMca(candidate, candidatePair)) {
                         continue;
                     }
                 }
             } else if (sound.family() == CharacterVoices.SoundFamily.SEA_DWELLER) {
-                if (candidatePair != null && candidatePair.mcaAppearance()) {
+                if (ClientAppearancePolicy.shouldRenderAsMca(candidate, candidatePair)) {
                     continue;
                 }
                 if (!(candidate instanceof net.minecraft.world.entity.animal.Squid
@@ -196,7 +243,7 @@ public final class CharacterSoundHandler {
                     continue;
                 }
             } else {
-                if (candidatePair != null && candidatePair.mcaAppearance()) {
+                if (ClientAppearancePolicy.shouldRenderAsMca(candidate, candidatePair)) {
                     continue;
                 }
                 if (sound.family() == CharacterVoices.SoundFamily.VILLAGER && !(candidate instanceof Villager)) {

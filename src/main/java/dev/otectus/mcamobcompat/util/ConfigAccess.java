@@ -79,6 +79,32 @@ public final class ConfigAccess {
         }
     }
 
+    public static double doubleValue(ModConfigSpec.DoubleValue value, double fallback) {
+        Object forced = forced(value);
+        if (forced instanceof Number number) {
+            return number.doubleValue();
+        }
+        try {
+            Double current = value.get();
+            return current == null ? fallback : current;
+        } catch (IllegalStateException e) {
+            return fallback;
+        }
+    }
+
+    public static String string(ModConfigSpec.ConfigValue<String> value, String fallback) {
+        Object forced = forced(value);
+        if (forced instanceof String text) {
+            return text;
+        }
+        try {
+            String current = value.get();
+            return current == null ? fallback : current;
+        } catch (IllegalStateException e) {
+            return fallback;
+        }
+    }
+
     public static <E extends Enum<E>> E enumValue(ModConfigSpec.EnumValue<E> value, E fallback) {
         Object forced = forced(value);
         if (fallback.getDeclaringClass().isInstance(forced)) {

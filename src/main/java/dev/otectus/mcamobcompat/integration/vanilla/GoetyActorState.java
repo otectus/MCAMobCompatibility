@@ -155,6 +155,31 @@ public final class GoetyActorState {
         return isCastingOrChannelingForPath(path, actor, actor instanceof SpellcasterIllager si && si.isCastingSpell());
     }
 
+    /** Clears active Goety casting, channeling, healing, or animation states without linking Goety classes. */
+    public static void interruptCasting(LivingEntity actor) {
+        if (actor == null || goetyPath(actor) == null) {
+            return;
+        }
+        Handles h = handles(actor.getClass());
+        invokeIntSetter(h.setIsCastingSpell, actor, 0);
+        invokeIntSetter(h.setAnimationState, actor, 0);
+        invokeBoolSetter(h.setBreathing, actor, false);
+        invokeBoolSetter(h.setHealing, actor, false);
+        invokeBoolSetter(h.setShoot, actor, false);
+        invokeBoolSetter(h.setCharging, actor, false);
+        invokeBoolSetter(h.setMeleeAttacking, actor, false);
+        if (h.setSpellType != null && h.spellTypeNone != null) {
+            try {
+                h.setSpellType.invoke(actor, h.spellTypeNone);
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+            }
+        }
+        writeInt(h.castingTime, actor, 0);
+        writeInt(h.spellTicks, actor, 0);
+        writeInt(h.healTick, actor, 0);
+        writeInt(h.attackTick, actor, 0);
+    }
+
     public static boolean isCastingOrChannelingForPath(String path, Object actor, boolean spellcasterCasting) {
         if (path == null || actor == null) {
             return false;
@@ -289,6 +314,36 @@ public final class GoetyActorState {
         }
     }
 
+    private static void writeInt(Field field, Object target, int value) {
+        if (field == null) {
+            return;
+        }
+        try {
+            field.setInt(target, value);
+        } catch (IllegalAccessException | RuntimeException ignored) {
+        }
+    }
+
+    private static void invokeIntSetter(Method method, Object target, int value) {
+        if (method == null) {
+            return;
+        }
+        try {
+            method.invoke(target, value);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        }
+    }
+
+    private static void invokeBoolSetter(Method method, Object target, boolean value) {
+        if (method == null) {
+            return;
+        }
+        try {
+            method.invoke(target, value);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        }
+    }
+
     private static final class Handles {
         final Method isStorm;
         final Method isMeleeAttacking;
@@ -299,13 +354,27 @@ public final class GoetyActorState {
         final Method isShoot;
         final Method getTrueOwner;
         final Method getMasterOwner;
+        final Method setIsCastingSpell;
+        final Method setAnimationState;
+        final Method setBreathing;
+        final Method setHealing;
+        final Method setShoot;
+        final Method setCharging;
+        final Method setMeleeAttacking;
+        final Method setSpellType;
+        final Object spellTypeNone;
         final Field attackTick;
         final Field healTick;
+        final Field castingTime;
+        final Field spellTicks;
 
         private Handles(Method isStorm, Method isMeleeAttacking, Method getCurrentAnimation,
                         Method isAttacking, Method isBreathing, Method isHealing, Method isShoot,
                         Method getTrueOwner, Method getMasterOwner,
-                        Field attackTick, Field healTick) {
+                        Method setIsCastingSpell, Method setAnimationState, Method setBreathing,
+                        Method setHealing, Method setShoot, Method setCharging,
+                        Method setMeleeAttacking, Method setSpellType, Object spellTypeNone,
+                        Field attackTick, Field healTick, Field castingTime, Field spellTicks) {
             this.isStorm = isStorm;
             this.isMeleeAttacking = isMeleeAttacking;
             this.getCurrentAnimation = getCurrentAnimation;
@@ -315,11 +384,24 @@ public final class GoetyActorState {
             this.isShoot = isShoot;
             this.getTrueOwner = getTrueOwner;
             this.getMasterOwner = getMasterOwner;
+            this.setIsCastingSpell = setIsCastingSpell;
+            this.setAnimationState = setAnimationState;
+            this.setBreathing = setBreathing;
+            this.setHealing = setHealing;
+            this.setShoot = setShoot;
+            this.setCharging = setCharging;
+            this.setMeleeAttacking = setMeleeAttacking;
+            this.setSpellType = setSpellType;
+            this.spellTypeNone = spellTypeNone;
             this.attackTick = attackTick;
             this.healTick = healTick;
+            this.castingTime = castingTime;
+            this.spellTicks = spellTicks;
         }
 
         static Handles resolve(Class<?> cls) {
+            Method spellTypeMethod = findSingleArgEnumMethod(cls, "setSpellType");
+            Object noneConst = resolveNoneEnumConstant(spellTypeMethod);
             return new Handles(
                     findBoolMethod(cls, "isStorm"),
                     findBoolMethod(cls, "isMeleeAttacking"),
@@ -330,8 +412,19 @@ public final class GoetyActorState {
                     findBoolMethod(cls, "isShoot"),
                     findObjectMethod(cls, "getTrueOwner"),
                     findObjectMethod(cls, "getMasterOwner"),
-                    findIntField(cls, "attackTick"),
-                    findIntField(cls, "healTick"));
+                    findIntSetter(cls, "setIsCastingSpell"),
+                    findIntSetter(cls, "setAnimationState"),
+                    findBoolSetter(cls, "setBreathing"),
+                    findBoolSetter(cls, "setHealing"),
+                    findBoolSetter(cls, "setShoot"),
+                    findBoolSetter(cls, "setCharging"),
+                    findBoolSetter(cls, "setMeleeAttacking"),
+                    spellTypeMethod,
+                    noneConst,
+                    findDeclaredIntField(cls, "attackTick"),
+                    findDeclaredIntField(cls, "healTick"),
+                    findDeclaredIntField(cls, "castingTime"),
+                    findDeclaredIntField(cls, "spellTicks"));
         }
 
         private static Method findObjectMethod(Class<?> cls, String name) {
@@ -370,10 +463,57 @@ public final class GoetyActorState {
             return null;
         }
 
-        private static Field findIntField(Class<?> cls, String name) {
+        private static Method findIntSetter(Class<?> cls, String name) {
+            try {
+                Method m = cls.getMethod(name, int.class);
+                m.setAccessible(true);
+                return m;
+            } catch (NoSuchMethodException | SecurityException ignored) {
+                return null;
+            }
+        }
+
+        private static Method findBoolSetter(Class<?> cls, String name) {
+            try {
+                Method m = cls.getMethod(name, boolean.class);
+                m.setAccessible(true);
+                return m;
+            } catch (NoSuchMethodException | SecurityException ignored) {
+                return null;
+            }
+        }
+
+        private static Method findSingleArgEnumMethod(Class<?> cls, String name) {
+            for (Method m : cls.getMethods()) {
+                if (name.equals(m.getName()) && m.getParameterCount() == 1
+                        && m.getParameterTypes()[0].isEnum()) {
+                    m.setAccessible(true);
+                    return m;
+                }
+            }
+            return null;
+        }
+
+        private static Object resolveNoneEnumConstant(Method method) {
+            if (method == null) {
+                return null;
+            }
+            Object[] constants = method.getParameterTypes()[0].getEnumConstants();
+            if (constants == null || constants.length == 0) {
+                return null;
+            }
+            for (Object c : constants) {
+                if ("NONE".equals(c.toString())) {
+                    return c;
+                }
+            }
+            return constants[0];
+        }
+
+        private static Field findDeclaredIntField(Class<?> cls, String name) {
             for (Class<?> cur = cls; cur != null && cur != Object.class; cur = cur.getSuperclass()) {
                 try {
-                    Field f = cur.getField(name);
+                    Field f = cur.getDeclaredField(name);
                     if (f.getType() == int.class) {
                         f.setAccessible(true);
                         return f;

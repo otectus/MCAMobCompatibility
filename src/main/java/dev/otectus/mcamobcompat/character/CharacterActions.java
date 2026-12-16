@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.trading.Merchant;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +49,15 @@ public final class CharacterActions {
      */
     private static final ThreadLocal<String> ADMITTED_SELECTION = new ThreadLocal<>();
 
+    /** MCA dialogue answers representing romantic or intimate warmth withheld during a fresh truce. */
+    public static final Set<String> SURRENDER_GATED_ANSWERS = Set.of(
+            "flirt", "kiss", "hug", "procreate", "procreate_engaged", "adopt", "divorceInitiate", "divorcePapers");
+
+    /** MCA command strings representing romantic/intimate actions withheld while a stranger is under truce. */
+    public static final Set<String> SURRENDER_GATED_COMMANDS = Set.of(
+            "flirt", "kiss", "hug", "propose", "engage", "ask_to_marry", "move_in",
+            "procreate", "procreate_engaged", "adopt");
+
     private CharacterActions() {
     }
 
@@ -74,6 +84,9 @@ public final class CharacterActions {
         if (action == null) {
             return null;
         }
+        if (unavailable == null && blockGatedCommand(actor, identity, player, command)) {
+            return Boolean.TRUE;
+        }
         switch (action.kind()) {
             case MCA -> {
                 return null;
@@ -82,6 +95,7 @@ public final class CharacterActions {
                 // MCA's Trade on such a person is the actor's own shop, never the person's: MCA's screen closes,
                 // and the actor's own interaction opens its merchant screen and keeps one customer.
                 McaBinding.stopInteracting(identity);
+                McaBinding.clearInteractingPlayer(identity);
                 adapter.openNativeTrade(player, actor);
                 return Boolean.TRUE;
             }
@@ -152,6 +166,7 @@ public final class CharacterActions {
 
     private static void closeDialogueSession(ServerPlayer player, Villager identity) {
         McaBinding.stopInteracting(identity);
+        McaBinding.clearInteractingPlayer(identity);
         player.closeContainer();
     }
 
@@ -169,23 +184,46 @@ public final class CharacterActions {
      */
     public static boolean dialogueAnswers(Object question, ServerPlayer player, Villager villager,
                                           List<String> valid) {
-        if (player == null || villager == null || valid == null || !GuardProxy.isProxy(villager)) {
+        if (player == null || villager == null || valid == null) {
+            return false;
+        }
+        boolean gateIntimate = SurrenderDialogue.gatesIntimateTopics(villager, player);
+        if (!GuardProxy.isProxy(villager)) {
             return false;
         }
         Mob actor = GuardProxy.guardOf(villager);
         NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.claimant(actor);
-        if (adapter == null || !adapter.decidesMcaActions() || unavailable(adapter, actor, villager, player) != null) {
-            return false;
-        }
         String name = McaBinding.questionName(question).orElse(null);
-        Set<String> admitted = name == null ? Set.of() : adapter.admittedDialogueAnswers(actor, player, name);
+        Set<String> admitted = adapter != null && adapter.decidesMcaActions()
+                && unavailable(adapter, actor, villager, player) == null && name != null
+                ? adapter.admittedDialogueAnswers(actor, player, name)
+                : Set.of();
         if (admitted.isEmpty()) {
-            return false;
+            if (!gateIntimate) {
+                return false;
+            }
+            boolean stripped = false;
+            try {
+                stripped = valid.removeIf(SURRENDER_GATED_ANSWERS::contains);
+            } catch (RuntimeException ignored) {
+                return false;
+            }
+            if (stripped) {
+                dev.otectus.mcamobcompat.hook.Hooks.called(dev.otectus.mcamobcompat.hook.Hooks.MCA_DIALOGUE_ANSWERS);
+            }
+            return stripped;
         }
         List<String> offered = new ArrayList<>(valid.size() + admitted.size());
         boolean added = false;
+        boolean removed = false;
         for (String answer : McaBinding.answerNames(question)) {
             if (offered.contains(answer)) {
+                continue;
+            }
+            if (gateIntimate && SURRENDER_GATED_ANSWERS.contains(answer)) {
+                if (valid.contains(answer)) {
+                    removed = true;
+                }
                 continue;
             }
             if (valid.contains(answer)) {
@@ -195,11 +233,11 @@ public final class CharacterActions {
                 added = true;
             }
         }
-        if (!added) {
+        if (!added && !removed) {
             return false;
         }
         for (String answer : valid) {
-            if (!offered.contains(answer)) {
+            if ((!gateIntimate || !SURRENDER_GATED_ANSWERS.contains(answer)) && !offered.contains(answer)) {
                 offered.add(answer);
             }
         }
@@ -250,23 +288,52 @@ public final class CharacterActions {
     }
 
     /**
-     * Brackets {@code Dialogues#selectAnswer}: on MCA 7.8+, MCA re-checks {@code Answer#isValidForConstraint}
-     * before executing a chosen answer, which would otherwise refuse an answer this mod admitted on its
-     * question's menu. Stores that answer name in a one-shot thread-local only while the adapter still admits it.
+     * Brackets {@code Dialogues#selectAnswer}: handles deterministic standalone surrender/redemption root
+     * greetings, blocks intimate dialogue selections for a calmly surrendered stranger, and lets MCA 7.8+
+     * {@code Answer#isValidForConstraint} accept admitted role-specific answers. Returning {@code true}
+     * cancels MCA's normal {@code selectAnswer} dispatch.
      */
-    public static void beginDialogueSelection(Villager villager, ServerPlayer player, String question, String answer) {
+    public static boolean beginDialogueSelection(Villager villager, ServerPlayer player, String question, String answer) {
         ADMITTED_SELECTION.remove();
-        if (player == null || villager == null || question == null || answer == null || !GuardProxy.isProxy(villager)) {
-            return;
+        if (player == null || villager == null || question == null) {
+            return false;
+        }
+        if (SurrenderDialogue.interceptRootIfNeeded(villager, player, question)) {
+            return true;
+        }
+        if (answer != null && SurrenderDialogue.gatesIntimateTopics(villager, player)
+                && SURRENDER_GATED_ANSWERS.contains(answer)) {
+            Mob actor = GuardProxy.isProxy(villager) ? GuardProxy.guardOf(villager) : null;
+            player.displayClientMessage(Component.translatable("message.mcamobcompat.surrender.too_soon",
+                    actor != null ? actor.getName() : villager.getName()), true);
+            return true;
+        }
+        if (answer == null || !GuardProxy.isProxy(villager)) {
+            return false;
         }
         Mob actor = GuardProxy.guardOf(villager);
         NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.claimant(actor);
         if (adapter == null || !adapter.decidesMcaActions() || unavailable(adapter, actor, villager, player) != null) {
-            return;
+            return false;
         }
         if (adapter.admittedDialogueAnswers(actor, player, question).contains(answer)) {
             ADMITTED_SELECTION.set(answer);
         }
+        return false;
+    }
+
+    /** Blocks intimate MCA commands while a stranger remains calmly surrendered under truce. */
+    public static boolean blockGatedCommand(Mob actor, Villager identity, ServerPlayer player, String command) {
+        if (identity == null || player == null || command == null) {
+            return false;
+        }
+        String verb = command.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!SURRENDER_GATED_COMMANDS.contains(verb) || !SurrenderDialogue.gatesIntimateTopics(identity, player)) {
+            return false;
+        }
+        player.displayClientMessage(Component.translatable("message.mcamobcompat.surrender.too_soon",
+                actor != null ? actor.getName() : identity.getName()), true);
+        return true;
     }
 
     /** Clears any active admitted-answer selection when {@code Dialogues#selectAnswer} ends or lists new answers. */
@@ -323,6 +390,12 @@ public final class CharacterActions {
     public static boolean closeOvertakenSession(Mob actor, Villager identity, NativeCharacterAdapter owner) {
         Optional<Player> talking = McaBinding.interactingPlayer(identity);
         if (talking.isEmpty() || !(talking.get() instanceof ServerPlayer player) || owner == null) {
+            return false;
+        }
+        if (actor instanceof Merchant merchant && merchant.getTradingPlayer() == player) {
+            // The same player transitioned into this actor's native trading screen; clear MCA's lingering
+            // interactingPlayer reference quietly so their active trade menu stays open.
+            McaBinding.clearInteractingPlayer(identity);
             return false;
         }
         String reason = unavailable(owner, actor, identity, player);

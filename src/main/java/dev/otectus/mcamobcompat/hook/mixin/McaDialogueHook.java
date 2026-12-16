@@ -91,10 +91,12 @@ public abstract class McaDialogueHook {
         CharacterActions.dialogueAnswers(this, player, villager, callback.getReturnValue());
     }
 
-    @Inject(method = "selectAnswer", at = @At("HEAD"), remap = false, require = 0)
+    @Inject(method = "selectAnswer", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private void mcamobcompat$selectAnswerHead(@Coerce Villager villager, ServerPlayer player, String question,
                                                String answer, CallbackInfo callback) {
-        CharacterActions.beginDialogueSelection(villager, player, question, answer);
+        if (CharacterActions.beginDialogueSelection(villager, player, question, answer)) {
+            callback.cancel();
+        }
     }
 
     @Inject(method = "selectAnswer", at = @At("RETURN"), remap = false, require = 0)

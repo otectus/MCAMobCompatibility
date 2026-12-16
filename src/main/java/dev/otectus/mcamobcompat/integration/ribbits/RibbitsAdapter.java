@@ -22,6 +22,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
@@ -148,6 +149,16 @@ public final class RibbitsAdapter extends NativeCharacterAdapter {
         return !stack.isEmpty() && (stack.getItem() instanceof SpawnEggItem || super.isNativeTool(stack));
     }
 
+    /**
+     * Ribbits' own sneaking click with an Amethyst Shard, which sets a Ribbit's home: an item gesture of the native
+     * mod's, left to it untouched like a lead, on both sides by the click's own sneak flag.
+     */
+    @Override
+    public boolean passesThroughNativeInteract(Mob actor, Player player, InteractionHand hand) {
+        return player != null && hand != null && player.isSecondaryUseActive()
+                && player.getItemInHand(hand).is(Items.AMETHYST_SHARD);
+    }
+
     @Override
     public boolean tradesNatively(Mob actor) {
         if (actor instanceof Merchant merchant && !merchant.getOffers().isEmpty()) {
@@ -174,11 +185,6 @@ public final class RibbitsAdapter extends NativeCharacterAdapter {
         }
         player.displayClientMessage(Component.translatable("message.mcamobcompat.ribbits.no_trade"), true);
         return InteractionResult.SUCCESS;
-    }
-
-    @Override
-    public String hintKey() {
-        return "message.mcamobcompat.ribbits.hint";
     }
 
     @Override

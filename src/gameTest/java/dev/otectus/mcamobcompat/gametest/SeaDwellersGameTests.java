@@ -53,7 +53,7 @@ import java.util.UUID;
 /**
  * Realm RPG: Sea Dwellers GameTests on NeoForge 1.21.1 ({@code -PwithSeaDwellers}): verifies Mermorph
  * variants ({@code DATA_variant}), exclusions and untouched {@code ocean_dragon} quests, nested bounds,
- * underwater air maintenance on hidden proxies, 1-for-1 barter routing (MCA Trade + crouch-click), Heart
+ * underwater air maintenance on hidden proxies, 1-for-1 barter routing (MCA Trade + Other button), Heart
  * of the Sea conversion guard, {@code seashell_of_random} continuity, live {@code useAquaticMcaAppearance}
  * toggles, underwater Follow/Stay, multiplayer hearts, damage, and lethal cleanup.
  */
@@ -304,12 +304,14 @@ public final class SeaDwellersGameTests {
         }));
 
         h.runAtTickTime(h.getTick() + 4, () -> guardPlayers(players, () -> {
-            // Distinct tick so GuardBridgeHandler.firstRouteThisTick accepts crouch-click
-            player.setShiftKeyDown(true);
-            player.interactOn(worker, InteractionHand.MAIN_HAND);
-            player.setShiftKeyDown(false);
+            // MCA's Other button: the native barter, 1-for-1
+            if (Hooks.armed(Hooks.MCA_COMMAND)) {
+                mcaCommand(person, player, "mcamobcompat_other");
+            } else {
+                SeaDwellersAdapter.INSTANCE.openNativeControls(player, worker);
+            }
             h.assertTrue(player.getMainHandItem().getCount() == 6,
-                    "Crouch-click did not barter 1-for-1 (remaining cod: " + player.getMainHandItem().getCount() + ")");
+                    "MCA's Other button did not barter 1-for-1 (remaining cod: " + player.getMainHandItem().getCount() + ")");
             int barter2 = SeaDwellersReflection.barter(worker).orElse(0);
             h.assertTrue(barter2 >= 2390 && barter2 <= 2400,
                     "Expected DATA_barter in 2390..2400 after second trade, got " + barter2);

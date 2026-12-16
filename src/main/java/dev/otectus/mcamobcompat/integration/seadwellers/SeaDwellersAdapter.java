@@ -259,11 +259,6 @@ public final class SeaDwellersAdapter extends NativeCharacterAdapter {
     }
 
     @Override
-    public String hintKey() {
-        return "message.mcamobcompat.seadwellers.hint";
-    }
-
-    @Override
     public Component roleLabel(Mob actor) {
         SeaDwellerRole role = resolveRole(actor);
         if (role != null) {

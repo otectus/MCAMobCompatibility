@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "dev.otectus.mcamobcompat.hook.HookPlugin",
   "mixins": [
+    "EntitySoundHook",
+    "LivingEntityPickableHook",
     "McaCombatTaskHook",
     "McaCommandHook",
     "McaDialogueHook",
@@ -15,7 +17,8 @@
   ],
   "client": [
     "EntityRenderHook",
-    "McaModelAnimationHook"
+    "McaModelAnimationHook",
+    "McaScreenButtonHook"
   ],
   "injectors": {
     "defaultRequire": 0

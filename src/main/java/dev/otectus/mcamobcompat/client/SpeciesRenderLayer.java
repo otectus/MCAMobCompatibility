@@ -166,7 +166,7 @@ public final class SpeciesRenderLayer<T extends LivingEntity, M extends EntityMo
                 || !(state.actor() instanceof Mob actor)) {
             return;
         }
-        if (!state.pair().mcaAppearance() || !ConfigAccess.bool(McaMobCompatConfig.CLIENT.mcaAppearance, true)) {
+        if (!ClientAppearancePolicy.shouldRenderAsMca(actor, state.pair())) {
             return;
         }
         if (TownsteadRenderBridge.usesAlternateRig(entity)

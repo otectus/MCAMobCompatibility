@@ -198,11 +198,15 @@ public class RecruitsAdapter extends NativeCharacterAdapter {
 
     /**
      * Recruits opens its own screen on a crouching click from the owner -- its inventory and orders --
-     * and its hire screen on any click on an unhired recruit, so the click is replayed as it came.
+     * and its hire screen on any click on an unhired recruit; MCA's Other button and {@code character
+     * controls} replay that click for a player who is standing. Recruits reads the crouch from the player's
+     * pose as well as the sneak flag, and reaching its standing branch instead would toggle the recruit's
+     * follow order. So the click is replayed crouched, flag and pose, for its one call.
      */
     @Override
     public InteractionResult openNativeInterface(ServerPlayer player, Mob actor, InteractionHand hand) {
-        return dev.otectus.mcamobcompat.bridge.GuardInteractions.interactAfterHook(player, actor, hand);
+        return dev.otectus.mcamobcompat.bridge.GuardInteractions.withCrouch(player, true,
+                () -> dev.otectus.mcamobcompat.bridge.GuardInteractions.interactAfterHook(player, actor, hand));
     }
 
     @Override

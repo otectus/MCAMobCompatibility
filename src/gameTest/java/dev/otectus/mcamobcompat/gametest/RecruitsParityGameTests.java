@@ -1,5 +1,6 @@
 package dev.otectus.mcamobcompat.gametest;
 
+import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.api.CharacterInfo;
 import dev.otectus.mcamobcompat.api.MobCompatibilityAPI;
@@ -27,17 +28,23 @@ import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.BeforeBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
@@ -57,6 +64,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * Villager Recruits at parity with Guard Villagers (0.3.1), with real recruits and Recruits' own rules: a
@@ -97,6 +105,43 @@ public final class RecruitsParityGameTests {
     @AfterBatch(batch = "recruits_names")
     public static void afterNames(ServerLevel level) {
         ConfigAccess.unpin(McaMobCompatConfig.SERVER.recruitsShowNameTag);
+    }
+
+    private static Difficulty raidSavedDifficulty;
+    private static Object activeRaidTargetWatch;
+
+    @BeforeBatch(batch = "recruits_raid")
+    public static void beforeRaid(ServerLevel level) {
+        if (raidSavedDifficulty == null) {
+            raidSavedDifficulty = level.getDifficulty();
+        }
+        level.getServer().setDifficulty(Difficulty.NORMAL, true);
+        TestPlayers.clearLeftovers(level);
+    }
+
+    @AfterBatch(batch = "recruits_raid")
+    public static void afterRaid(ServerLevel level) {
+        if (activeRaidTargetWatch != null) {
+            stop(activeRaidTargetWatch);
+            activeRaidTargetWatch = null;
+        }
+        if (raidSavedDifficulty != null) {
+            level.getServer().setDifficulty(raidSavedDifficulty, true);
+            raidSavedDifficulty = null;
+        }
+        TestPlayers.clearLeftovers(level);
+    }
+
+    @BeforeBatch(batch = "recruits_raid_control")
+    public static void beforeRaidControl(ServerLevel level) {
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.recruitsCharacters, false);
+        beforeRaid(level);
+    }
+
+    @AfterBatch(batch = "recruits_raid_control")
+    public static void afterRaidControl(ServerLevel level) {
+        ConfigAccess.unpin(McaMobCompatConfig.SERVER.recruitsCharacters);
+        afterRaid(level);
     }
 
     // ----------------------------------------------------------------------------------- helpers
@@ -611,6 +656,114 @@ public final class RecruitsParityGameTests {
         });
     }
 
+    /**
+     * A crouching click is no longer the native controls': the owner's crouching click -- before the pose catches up,
+     * and after -- opens no Recruits screen and leaves the follow order alone (Recruits' standing branch would toggle
+     * it). MCA's Other button, MCA's own command {@code mcamobcompat_other} sent by a standing player, opens the owner's
+     * screen through Recruits' own crouching gesture, closes MCA's session first, and also leaves the follow order
+     * alone; the player's own flag and pose are back afterwards.
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "recruits_interact", timeoutTicks = 120)
+    public static void aCrouchingClickIsNotTheControlsAndMcasOtherButtonOpensThem(GameTestHelper h) {
+        RecruitsGameTests.floor(h);
+        Mob recruit = recruit(h, "recruits:recruit", new BlockPos(5, 1, 5), null);
+        h.runAtTickTime(50, () -> {
+            Villager person = GuardProxy.proxyOf(recruit);
+            ServerPlayer owner = TestPlayers.join(h.getLevel(), "Croucher", h.absoluteVec(new Vec3(6.5D, 1.0D, 5.5D)), false);
+            try {
+                h.assertTrue(person != null, "The recruit has no person yet");
+                hireBy(h, recruit, owner);
+                int follow = RecruitsBinding.followState(recruit).orElse(-1);
+                for (Pose pose : new Pose[] {Pose.STANDING, Pose.CROUCHING}) {
+                    owner.setShiftKeyDown(true);
+                    owner.setPose(pose);
+                    CommonHooks.onInteractEntityAt(owner, recruit, Vec3.ZERO, InteractionHand.MAIN_HAND);
+                    h.assertTrue(owner.containerMenu == owner.inventoryMenu,
+                            "A crouching click (" + pose + ") opened " + owner.containerMenu.getClass().getName());
+                    h.assertTrue(RecruitsBinding.followState(recruit).orElse(-1) == follow,
+                            "A crouching click (" + pose + ") changed the follow order from " + follow);
+                }
+                owner.setShiftKeyDown(false);
+                owner.setPose(Pose.STANDING);
+                h.assertTrue(dev.otectus.mcamobcompat.hook.Hooks.armed(dev.otectus.mcamobcompat.hook.Hooks.MCA_COMMAND),
+                        "MCA's command hook did not land");
+                boolean handled;
+                try {
+                    Object handler = person.getClass().getMethod("getInteractions").invoke(person);
+                    handled = (Boolean) handler.getClass().getMethod("handle", ServerPlayer.class, String.class)
+                            .invoke(handler, owner, "mcamobcompat_other");
+                } catch (ReflectiveOperationException failure) {
+                    throw new IllegalStateException("MCA's command handler is not reachable", failure);
+                }
+                String menu = owner.containerMenu.getClass().getName();
+                h.assertTrue(menu.endsWith("RecruitInventoryMenu"), "MCA's Other button opened " + menu);
+                h.assertFalse(handled, "MCA was told to close its session after the native screen opened");
+                h.assertTrue(McaBinding.interactingPlayer(person).isEmpty(), "MCA's session was left open");
+                h.assertTrue(RecruitsBinding.followState(recruit).orElse(-1) == follow,
+                        "MCA's Other button changed the follow order from " + follow);
+                h.assertTrue(!owner.isShiftKeyDown() && owner.getPose() == Pose.STANDING,
+                        "The button left the player's sneak flag or pose changed");
+            } finally {
+                owner.closeContainer();
+                TestPlayers.leave(owner);
+            }
+            recruit.discard();
+            h.succeed();
+        });
+    }
+
+    /**
+     * The reverse: a sneak let go just before the click, the pose still crouched, is a plain click -- MCA's own screen
+     * through the person, never Recruits' owner screen, and the follow order untouched.
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "recruits_interact", timeoutTicks = 120)
+    public static void aClickJustAfterLettingGoOfSneakIsAPlainClick(GameTestHelper h) {
+        RecruitsGameTests.floor(h);
+        Mob recruit = recruit(h, "recruits:recruit", new BlockPos(5, 1, 5), null);
+        h.runAtTickTime(50, () -> {
+            Villager person = GuardProxy.proxyOf(recruit);
+            ServerPlayer owner = TestPlayers.join(h.getLevel(), "Releaser", h.absoluteVec(new Vec3(6.5D, 1.0D, 5.5D)), false);
+            try {
+                h.assertTrue(person != null, "The recruit has no person yet");
+                hireBy(h, recruit, owner);
+                int follow = RecruitsBinding.followState(recruit).orElse(-1);
+                owner.setShiftKeyDown(false);
+                owner.setPose(Pose.CROUCHING);
+                CommonHooks.onInteractEntityAt(owner, recruit, Vec3.ZERO, InteractionHand.MAIN_HAND);
+                h.assertTrue(owner.containerMenu == owner.inventoryMenu,
+                        "A plain click opened " + owner.containerMenu.getClass().getName());
+                h.assertTrue(McaBinding.interactingPlayer(person).isPresent(), "MCA's screen did not open on a plain click");
+                h.assertTrue(RecruitsBinding.followState(recruit).orElse(-1) == follow,
+                        "The plain click changed the follow order from " + follow);
+            } finally {
+                owner.closeContainer();
+                TestPlayers.leave(owner);
+            }
+            recruit.discard();
+            h.succeed();
+        });
+    }
+
+    /**
+     * Hires a recruit to a test player through Recruits' own {@code hire(Player, group, message)}, found by its name:
+     * a test player has no Recruits group for the group-based hire.
+     */
+    private static void hireBy(GameTestHelper h, Mob recruit, ServerPlayer owner) {
+        for (java.lang.reflect.Method method : recruit.getClass().getMethods()) {
+            if (method.getName().equals("hire") && method.getParameterCount() == 3
+                    && method.getParameterTypes()[0] == net.minecraft.world.entity.player.Player.class) {
+                try {
+                    h.assertTrue(Boolean.TRUE.equals(method.invoke(recruit, owner, null, false)),
+                            "Recruits refused the hire");
+                    return;
+                } catch (ReflectiveOperationException failure) {
+                    throw new IllegalStateException("Recruits' hire failed", failure);
+                }
+            }
+        }
+        throw new IllegalStateException("Recruits has no hire(Player, group, message)");
+    }
+
     // ---------------------------------------------------------------------- crossfire and factions
 
     /**
@@ -745,6 +898,296 @@ public final class RecruitsParityGameTests {
                             "The person did not come home in the Nether");
                     carried.discard();
                     nether.setChunkForced(2, 2, false);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * In Recruits' Raid stance ({@code 2}) with hold-fire off and no incoming attack, bridged recruits
+     * (including adopted and enlisted crossbowmen, alongside bowmen and melee recruits in a 10+ allied squad)
+     * must proactively acquire visible eligible targets rather than repeatedly selecting their own or allied
+     * hidden MCA proxies via {@code AbstractRecruitEntity#targetingConditions}, retain targets across sync
+     * cycles, switch on target defeat, engage Raid-allowed MCA villagers while sparing them in Neutral stance,
+     * respect Passive and hold-fire orders, and survive save/reload.
+     */
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "recruits_raid", timeoutTicks = 600)
+    public static void raidCrossbowmanProactivelyAcquiresTargetsWithoutIncomingHit(GameTestHelper h) throws Exception {
+        ServerLevel level = h.getLevel();
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                h.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        for (int i = 0; i < 16; i++) {
+            for (int y = 1; y <= 3; y++) {
+                h.setBlock(new BlockPos(i, y, 0), Blocks.STONE);
+                h.setBlock(new BlockPos(i, y, 15), Blocks.STONE);
+                h.setBlock(new BlockPos(0, y, i), Blocks.STONE);
+                h.setBlock(new BlockPos(15, y, i), Blocks.STONE);
+            }
+        }
+        // Clear any stray natural spawns near the arena before starting.
+        level.getEntitiesOfClass(Mob.class, new AABB(h.absolutePos(new BlockPos(8, 1, 8))).inflate(44.0D))
+                .forEach(Entity::discard);
+
+        ServerPlayer commander = RecruitsGameTests.player(h, "RaiderCmd");
+        Scoreboard scoreboard = level.getScoreboard();
+        PlayerTeam squadTeam = scoreboard.addPlayerTeam("mmc_raid_" + (System.nanoTime() % 1000000L));
+        scoreboard.addPlayerToTeam(commander.getStringUUID(), squadTeam);
+
+        List<Mob> squad = new ArrayList<>();
+        List<Villager> strayPersons = new ArrayList<>();
+
+        // 1. Adopted crossbowman
+        Mob adoptedXbow = (Mob) RecruitsGameTests.type("recruits:crossbowman").create(level);
+        adoptedXbow.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(3, 1, 3))));
+        RecruitsBinding.initSpawn(adoptedXbow);
+        List<Object> groups = RecruitsBinding.playerGroups(commander);
+        h.assertTrue(!groups.isEmpty() && RecruitsBinding.handleRecruiting(commander, groups.get(0), adoptedXbow),
+                "Could not hire adopted crossbowman");
+        adoptedXbow.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+        level.addFreshEntity(adoptedXbow);
+        squad.add(adoptedXbow);
+
+        // 2. Enlisted-from-MCA-villager crossbowman
+        Villager enlistedVillager = ProxyGameTests.mcaVillager(h, new BlockPos(5, 1, 3));
+        RecruitsGameTests.nobleHire(h, enlistedVillager, "recruits:crossbowman", commander);
+        Mob enlistedXbow = GuardProxy.guardOf(enlistedVillager);
+        h.assertTrue(enlistedXbow != null, "Enlisted crossbowman did not spawn");
+        squad.add(enlistedXbow);
+
+        // 3. Comparison bowman and melee recruit + 7 more allied squadmates (11 total > Recruits' top-10 pool!)
+        Mob bowman = recruit(h, "recruits:bowman", new BlockPos(7, 1, 3), commander);
+        bowman.setNoAi(false);
+        squad.add(bowman);
+        Mob melee = recruit(h, "recruits:recruit", new BlockPos(9, 1, 3), commander);
+        melee.setNoAi(false);
+        squad.add(melee);
+        for (int i = 0; i < 7; i++) {
+            Mob wing = recruit(h, "recruits:crossbowman", new BlockPos(2 + i, 1, 2), commander);
+            squad.add(wing);
+        }
+
+        for (Mob member : squad) {
+            scoreboard.addPlayerToTeam(member.getStringUUID(), squadTeam);
+            stance(member, RecruitsPolicy.RAID);
+            rangedFire(member, true);
+        }
+
+        List<LivingEntity> proxyTargetAttempts = new ArrayList<>();
+        Consumer<net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent> targetWatch = listen(
+                net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent.class, event -> {
+                    LivingEntity candidate = event.getNewAboutToBeSetTarget();
+                    if (squad.contains(event.getEntity()) && candidate != null && GuardProxy.isProxy(candidate)) {
+                        proxyTargetAttempts.add(candidate);
+                    }
+                });
+        activeRaidTargetWatch = targetWatch;
+
+        Mob[] husk1 = new Mob[1];
+        Mob[] husk2 = new Mob[1];
+        Villager[] raidVillager = new Villager[1];
+        long[] acquireTick = {-1L};
+
+        h.startSequence()
+                // Wait until all 11 squadmates are paired with MCA proxies and in Raid stance with hold fire off.
+                .thenWaitUntil(() -> {
+                    for (Mob member : squad) {
+                        h.assertTrue(GuardProxy.proxyOf(member) != null, "Squad recruit has no proxy yet: " + member.getUUID());
+                        h.assertTrue(RecruitsBinding.stance(member).orElse(-1) == RecruitsPolicy.RAID,
+                                "Squad recruit lost Raid stance");
+                    }
+                })
+                .thenExecute(() -> {
+                    for (Mob member : squad) {
+                        member.setTarget(null);
+                    }
+                    proxyTargetAttempts.clear();
+                    acquireTick[0] = h.getTick();
+                    husk1[0] = h.spawnWithNoFreeWill(EntityType.HUSK, new BlockPos(3, 1, 10));
+                    husk1[0].getAttribute(Attributes.MAX_HEALTH).setBaseValue(400.0D);
+                    husk1[0].setHealth(400.0F);
+                })
+                // Natural acquisition without incoming hit: wait for Recruits' search cycle (20t).
+                .thenWaitUntil(() -> {
+                    h.assertTrue(proxyTargetAttempts.isEmpty(),
+                            "Raid recruit targeted a hidden MCA proxy instead of eligible targets: " + proxyTargetAttempts.size());
+                    h.assertTrue(adoptedXbow.getTarget() == husk1[0],
+                            "Adopted Raid crossbowman did not proactively acquire husk1 (target=" + adoptedXbow.getTarget() + ")");
+                    h.assertTrue(enlistedXbow.getTarget() == husk1[0],
+                            "Enlisted Raid crossbowman did not proactively acquire husk1 (target=" + enlistedXbow.getTarget() + ")");
+                    h.assertTrue(bowman.getTarget() == husk1[0] && melee.getTarget() == husk1[0],
+                            "Comparison bowman/melee did not proactively acquire husk1");
+                    h.assertTrue(adoptedXbow.hurtTime == 0 && enlistedXbow.hurtTime == 0
+                            && adoptedXbow.getLastHurtByMob() == null && enlistedXbow.getLastHurtByMob() == null,
+                            "Recruit was hurt before acquiring target");
+                })
+                // Hold target across > 1 SLOW_INTERVAL sync cycle and verify real proactive attack deals damage.
+                .thenIdle(25)
+                .thenExecute(() -> {
+                    h.assertTrue(adoptedXbow.getTarget() == husk1[0] && enlistedXbow.getTarget() == husk1[0],
+                            "Raid target dropped during GuardProxySync cycle");
+                })
+                .thenWaitUntil(() -> h.assertTrue(husk1[0].getHealth() < 400.0F,
+                        "Proactively targeted Raid recruits did no damage to husk1 (hp=" + husk1[0].getHealth() + ")"))
+                .thenExecute(() -> {
+                    McaMobCompat.LOGGER.info("RECRUITS_RAID bridged first acquisition in {} ticks; husk1 hp={}",
+                            h.getTick() - acquireTick[0], husk1[0].getHealth());
+                    husk1[0].discard();
+                    husk2[0] = h.spawnWithNoFreeWill(EntityType.HUSK, new BlockPos(5, 1, 11));
+                    husk2[0].getAttribute(Attributes.MAX_HEALTH).setBaseValue(400.0D);
+                    husk2[0].setHealth(400.0F);
+                })
+                .thenWaitUntil(() -> h.assertTrue(
+                        adoptedXbow.getTarget() == husk2[0] && enlistedXbow.getTarget() == husk2[0],
+                        "Raid crossbowman did not switch to second target"))
+                // Line-of-sight loss clears target; restoring sight reacquires it proactively.
+                .thenExecute(() -> {
+                    adoptedXbow.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(3, 1, 3))));
+                    adoptedXbow.getNavigation().stop();
+                    enlistedXbow.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(5, 1, 3))));
+                    enlistedXbow.getNavigation().stop();
+                    for (int x = 1; x < 15; x++) {
+                        for (int y = 1; y <= 4; y++) {
+                            h.setBlock(new BlockPos(x, y, 7), Blocks.STONE);
+                        }
+                    }
+                })
+                .thenWaitUntil(() -> h.assertTrue(
+                        adoptedXbow.getTarget() == null && enlistedXbow.getTarget() == null,
+                        "Line-of-sight loss did not clear Raid target"))
+                .thenExecute(() -> {
+                    for (int x = 1; x < 15; x++) {
+                        for (int y = 1; y <= 4; y++) {
+                            h.setBlock(new BlockPos(x, y, 7), Blocks.AIR);
+                        }
+                    }
+                })
+                .thenWaitUntil(() -> h.assertTrue(
+                        adoptedXbow.getTarget() == husk2[0] && enlistedXbow.getTarget() == husk2[0],
+                        "Raid crossbowman did not reacquire target after regaining line of sight"))
+                // Passive order clears/stops acquisition; Raid + hold-fire off re-enables; Neutral spares MCA villager.
+                .thenExecute(() -> {
+                    husk2[0].discard();
+                    stance(adoptedXbow, RecruitsPolicy.PASSIVE);
+                    stance(enlistedXbow, RecruitsPolicy.PASSIVE);
+                    stance(bowman, RecruitsPolicy.PASSIVE);
+                    stance(melee, RecruitsPolicy.PASSIVE);
+                    raidVillager[0] = quietVillager(h, new BlockPos(5, 1, 10));
+                    raidVillager[0].getAttribute(Attributes.MAX_HEALTH).setBaseValue(400.0D);
+                    raidVillager[0].setHealth(400.0F);
+                })
+                .thenIdle(25)
+                .thenExecute(() -> {
+                    h.assertTrue(adoptedXbow.getTarget() == null && enlistedXbow.getTarget() == null,
+                            "Passive recruit acquired/kept target in Passive stance");
+                    stance(adoptedXbow, RecruitsPolicy.NEUTRAL);
+                    stance(enlistedXbow, RecruitsPolicy.NEUTRAL);
+                })
+                .thenIdle(25)
+                .thenExecute(() -> {
+                    h.assertTrue(adoptedXbow.getTarget() == null && enlistedXbow.getTarget() == null,
+                            "Neutral recruit proactively attacked an ordinary MCA villager");
+                    rangedFire(adoptedXbow, false);
+                    stance(adoptedXbow, RecruitsPolicy.RAID);
+                    stance(enlistedXbow, RecruitsPolicy.RAID);
+                })
+                .thenWaitUntil(() -> h.assertTrue(
+                        enlistedXbow.getTarget() == raidVillager[0] && adoptedXbow.getTarget() == raidVillager[0],
+                        "Raid recruit did not proactively acquire ordinary MCA villager"))
+                .thenExecute(() -> {
+                    // Hold fire false allows targeting but keeps hold fire respected natively; toggling back preserves Raid.
+                    h.assertFalse(RecruitsBinding.rangedFire(adoptedXbow).orElse(true), "Hold fire order was overwritten");
+                    rangedFire(adoptedXbow, true);
+                    h.assertTrue(RecruitsBinding.rangedFire(adoptedXbow).orElse(false), "Could not re-enable ranged fire");
+
+                    // Save & reload continuity on enlisted crossbowman + person.
+                    Villager person = GuardProxy.proxyOf(enlistedXbow);
+                    UUID actorId = enlistedXbow.getUUID();
+                    UUID personId = person.getUUID();
+                    squad.remove(enlistedXbow);
+                    enlistedXbow.setTarget(null);
+                    CompoundTag savedActor = new CompoundTag();
+                    CompoundTag savedPerson = new CompoundTag();
+                    h.assertTrue(enlistedXbow.save(savedActor) && person.save(savedPerson), "Save failed");
+                    enlistedXbow.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                    person.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                    Entity reloadedPerson = EntityType.loadEntityRecursive(savedPerson, level, e -> e);
+                    Entity reloadedActor = EntityType.loadEntityRecursive(savedActor, level, e -> e);
+                    h.assertTrue(reloadedActor instanceof Mob && reloadedPerson instanceof Villager, "Reload failed");
+                    level.addWorldGenChunkEntities(Stream.of(reloadedPerson, reloadedActor));
+                    Mob reloadedMob = (Mob) reloadedActor;
+                    strayPersons.add((Villager) reloadedPerson);
+                    squad.add(reloadedMob);
+                    h.assertTrue(actorId.equals(reloadedMob.getUUID()) && personId.equals(reloadedPerson.getUUID()),
+                            "Reload changed UUIDs");
+                    h.assertTrue(RecruitsBinding.stance(reloadedMob).orElse(-1) == RecruitsPolicy.RAID,
+                            "Reload lost Raid stance");
+                })
+                .thenWaitUntil(() -> {
+                    Mob reloadedMob = squad.get(squad.size() - 1);
+                    h.assertTrue(GuardProxy.proxyOf(reloadedMob) != null && reloadedMob.getTarget() == raidVillager[0],
+                            "Reloaded Raid crossbowman failed to pair and reacquire target");
+                })
+                .thenExecute(() -> {
+                    stop(targetWatch);
+                    activeRaidTargetWatch = null;
+                    scoreboard.removePlayerTeam(squadTeam);
+                    raidVillager[0].discard();
+                    squad.forEach(m -> {
+                        Villager p = GuardProxy.proxyOf(m);
+                        m.discard();
+                        if (p != null) {
+                            p.discard();
+                        }
+                    });
+                    strayPersons.forEach(p -> {
+                        if (!p.isRemoved()) {
+                            p.discard();
+                        }
+                    });
+                })
+                .thenSucceed();
+    }
+
+    /** Native unbridged control for Raid acquisition timing, with {@code [recruits] mcaCharacters = false}. */
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "recruits_raid_control", timeoutTicks = 400)
+    public static void raidCrossbowmanNativeControlMatchesRaidBehavior(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                h.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        level.getEntitiesOfClass(Mob.class, new AABB(h.absolutePos(new BlockPos(8, 1, 8))).inflate(44.0D))
+                .forEach(Entity::discard);
+
+        ServerPlayer commander = RecruitsGameTests.player(h, "NativeRaidCmd");
+        Mob nativeXbow = (Mob) RecruitsGameTests.type("recruits:crossbowman").create(level);
+        nativeXbow.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(5, 1, 3))));
+        RecruitsBinding.initSpawn(nativeXbow);
+        List<Object> groups = RecruitsBinding.playerGroups(commander);
+        h.assertTrue(!groups.isEmpty() && RecruitsBinding.handleRecruiting(commander, groups.get(0), nativeXbow),
+                "Could not hire native control crossbowman");
+        nativeXbow.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+        level.addFreshEntity(nativeXbow);
+        stance(nativeXbow, RecruitsPolicy.RAID);
+        rangedFire(nativeXbow, true);
+        Mob husk = h.spawnWithNoFreeWill(EntityType.HUSK, new BlockPos(5, 1, 10));
+        husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(400.0D);
+        husk.setHealth(400.0F);
+        long start = h.getTick();
+        h.startSequence()
+                .thenWaitUntil(() -> {
+                    h.assertTrue(GuardProxy.proxyOf(nativeXbow) == null, "Native control should have no proxy");
+                    h.assertTrue(nativeXbow.getTarget() == husk, "Native Raid crossbowman did not acquire husk");
+                })
+                .thenWaitUntil(() -> h.assertTrue(husk.getHealth() < 400.0F, "Native Raid crossbowman did not damage husk"))
+                .thenExecute(() -> {
+                    McaMobCompat.LOGGER.info("RECRUITS_RAID control damage in {} ticks; husk hp={}",
+                            h.getTick() - start, husk.getHealth());
+                    nativeXbow.discard();
+                    husk.discard();
                 })
                 .thenSucceed();
     }

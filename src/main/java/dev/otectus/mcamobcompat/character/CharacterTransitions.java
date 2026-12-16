@@ -601,6 +601,9 @@ public final class CharacterTransitions {
         if (onReplacementSourceDiscarded(actor)) {
             return true;
         }
+        if (dev.otectus.mcamobcompat.integration.valarian.ValarianPromotionHandler.onActorDiscarded(actor)) {
+            return true;
+        }
         GuardIdentityData data = GuardIdentityStore.get(actor.getServer());
         GuardIdentityData.Entry entry = data.find(actor.getUUID());
         if (entry == null || entry.origin() != CharacterOrigin.ENLISTED_PERSON || data.isReadOnly()) {
@@ -770,6 +773,31 @@ public final class CharacterTransitions {
                 null, null, false, expectedType, "", entry);
         REPLACEMENTS.put(source.getUUID(), replacement);
         window = replacement;
+    }
+
+    /**
+     * Commits an already-joined promoted replacement actor when the source actor discards on a later tick.
+     */
+    public static boolean commitNativePromotion(Mob source, Mob target) {
+        if (source == null || target == null || !(source.level() instanceof ServerLevel level)
+                || source.getServer() == null || !target.isAlive() || target.isRemoved()) {
+            return false;
+        }
+        GuardIdentityData data = GuardIdentityStore.get(source.getServer());
+        GuardIdentityData.Entry entry = data.find(source.getUUID());
+        if (entry == null || entry.proxyUuid() == null || entry.openTransition() != null || data.isReadOnly()) {
+            return false;
+        }
+        UUID tx = data.beginTransition(entry, TransitionKind.HOST_REPLACEMENT, source.getUUID(),
+                null, level.getGameTime(), new CompoundTag());
+        Replacement replacement = new Replacement(source.getUUID(), tx, level, source.position(),
+                null, null, false, target.getType(), "", entry);
+        replacement.discarded = true;
+        replacement.joined = target.getUUID();
+        replacement.joinedActor = target;
+        target.getPersistentData().remove(EnlistContext.KEY_ENLISTING);
+        commitReplacement(replacement, target);
+        return replacement.committed;
     }
 
     private static boolean onReplacementSourceDiscarded(Mob source) {

@@ -148,6 +148,38 @@ elif scenario.startswith('regress-'):
     s = start_server()
     wait_clients([client('RegressPersist', mods, timeout=300, client_mods=extra_mods, packs=packs, options=options)])
     stop_server(s)
+elif scenario.startswith('crouch'):
+    # crouch[-carryon][-rebind][-disabled][-solo]: the crouch-click probe (CrouchProbe) on mods-crouch, or
+    # mods-crouch-carryon with Carry On, whose carry key shares sneak's key unless -rebind moves it to left alt.
+    # -disabled sets [carry_on] carryCharacters = false. -solo opens a copy of the world in single player instead of
+    # joining the dedicated server.
+    mods = rt / ('mods-crouch-carryon' if '-carryon' in scenario else 'mods-crouch')
+    # -rebind: the probe rebinds the carry key itself, as the Controls screen does. An options.txt line does not
+    # serve: Forge ignored it, and NeoForge failed to load the whole file.
+    options = ''
+    if '-rebind' in scenario:
+        os.environ['MCAMOB_PROBE_CARRY_KEY'] = 'key.keyboard.left.alt'
+    reset_server(mods)
+    defaults = server / 'defaultconfigs' / 'mcamobcompat-server.toml'
+    defaults.unlink(missing_ok=True)
+    if '-disabled' in scenario:
+        defaults.parent.mkdir(exist_ok=True)
+        defaults.write_text('[carry_on]\n\tcarryCharacters = false\n')
+    if scenario.endswith('-solo'):
+        s = start_server(); stop_server(s)
+        game = rt / 'games' / 'CrouchSolo'
+        shutil.rmtree(game, ignore_errors=True); (game / 'saves').mkdir(parents=True)
+        shutil.copytree(server / 'world', game / 'saves' / 'crouch-solo')
+        shutil.copytree(mods, game / 'mods')
+        env = dict(os.environ, MCAMOB_PROBE_OPTIONS=options)
+        log = open(out / 'CrouchSolo-stdout.log', 'w')
+        p = subprocess.Popen(['gamescope', '--backend', 'headless', '-W', '960', '-H', '640', '--', 'python3', launcher,
+                              str(rt / 'client'), str(game), 'CrouchSolo', '--solo', 'crouch-solo'],
+                             stdout=log, stderr=subprocess.STDOUT, env=env)
+        wait_clients([(game, p, time.time() + 900)])
+    else:
+        s = start_server()
+        wait_clients([client('CrouchOne', mods, timeout=900, options=options)]); stop_server(s)
 elif scenario == 'solo':
     # A disposable single-player world: the dedicated server writes it, the client opens a copy.
     reset_server(rt / 'mods-base'); s = start_server(); stop_server(s)

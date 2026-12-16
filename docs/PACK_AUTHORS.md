@@ -36,7 +36,7 @@ Always use the `mcamobcompat` namespace so your datapack merges with the shipped
 | `mcamobcompat:mount` | Includes `#mcamobcompat:horse`, camels, striders, `#dragnlivestock:draught_animals`, and 4 Alex's Mobs ground mounts |
 | `mcamobcompat:pet` | Companion pets (`minecraft:cat`, `wolf`, `parrot`, `#forge:cats/dogs/wolves`, plus dynamic `OwnableEntity` detection) |
 | `mcamobcompat:guard` | Entities eligible for the Guard Villagers adapter (`guardvillagers:guard`) |
-| `mcamobcompat:humanoid_npc` | Vanilla/MCA villagers, wandering traders, guards, all 12 Recruits types, all 11 Workers jobs, and 11 Sea Dwellers Mermorph types (44 entries total) |
+| `mcamobcompat:humanoid_npc` | Vanilla/MCA villagers, wandering traders, `vinery:wandering_winemaker`, guards, all 12 Recruits types, all 11 Workers jobs, the 4 Iron's Spells neutral wizards (`priest`, `apothecarist`, `pyromancer`, `cryomancer`), and 11 Sea Dwellers Mermorph types (44 entries total) |
 | `mcamobcompat:mca_villagers` | Canonical MCA villager entity IDs (`mca:male_villager`, `mca:female_villager`) |
 
 *(Tags classify mobs—only a character adapter creates MCA persons. Adding an arbitrary NPC to `humanoid_npc` classifies it without creating a hidden MCA person.)*
@@ -49,6 +49,8 @@ Always use the `mcamobcompat` namespace so your datapack merges with the shipped
 | `mcamobcompat:player_only_mounts` | `swem:swem_horse`, `alexsmobs:elephant`, `grizzly_bear`, `komodo_dragon`, `tusklin`, `endergrade`, `laviathan` | Mounts that refuse MCA villager riders under `npcRidingPolicy = REFUSE` |
 | `mcamobcompat:illager` | Vanilla Vindicator/Evoker/Illusioner + 51 curated modded humanoid Illager IDs across modded Illager packs, Goety, and Iron's mods (54 entries total) | Forces entity types to be bridged as Illager characters under `[illagers]` |
 | `mcamobcompat:excluded_illagers` | 83 non-humanoid/minion/boss/servant IDs (`surrendered`, `creepie`, `clay_golem`, `crocofang`, `ragno`, `wild_ravager`, `redstone_golem`, Goety bosses/cultists/beasts/servants, Iron's `dead_king`/`necromancer`, etc.) | Prevents bridging even if auto-detected or tagged in `illager` |
+| `mcamobcompat:surrender_elites` | `illagerinvasion:invoker`, `irons_spellbooks:archevoker`, `illagerinvasion:inquisitor`, `goety:minister`, `goety:crusher`, `magic_realms:tim` *(0.4.1)* | Marks eligible minibosses/elites that never spawn surrendered, never disarm on heavy hits, never yield from missing equipment, and require a surviving direct player melee hit leaving them at or below `min(lowHealthFraction, eliteLowHealthFraction)` (`10%` default) |
+| `mcamobcompat:surrender_excluded` | `goety:apostle`, `goety:vizier`, `irons_spellbooks:dead_king`, `irons_spellbooks:fire_boss`, `magic_realms:endermage`, `magic_realms:chimera` *(0.4.1)* | Hard-excludes scripted bosses and progression encounters from ever surrendering |
 | `mcamobcompat:illager_outfits/<kind>` | *(not shipped; checked first)* | Overrides the Illager archetype outfit for any entity (`raider`, `brute`, `heavy`, `conjurer`, `illusionist`, `necromancer`, `alchemist`, `pyromancer`, `cryomancer`, `scholar`, `engineer`) |
 
 ---
@@ -173,11 +175,21 @@ You can replace any texture in a standard resource pack. **Do not** edit `data/m
 
 ### Customizing role greetings & messages
 
-A resource pack can override `assets/mcamobcompat/lang/en_us.json` (or add localized language files) to customize serving greetings:
+A resource pack can override `assets/mcamobcompat/lang/en_us.json` (or add localized language files) to customize serving greetings and surrender/redemption messages:
 - `dialogue.mcamobcompat.serving.guard/1` through `/4`
 - `dialogue.mcamobcompat.serving.recruit/1` through `/4`
 - `dialogue.mcamobcompat.serving.worker/1` through `/4`
 - `dialogue.mcamobcompat.serving.cook/1` through `/4`
+- `dialogue.mcamobcompat.surrender.stranger/1` through `/3` and `dialogue.mcamobcompat.surrender.known/1` through `/2` *(0.4.1 guarded parley lines)*
+- `dialogue.mcamobcompat.redeemed.redeemer/1` through `/3` and `dialogue.mcamobcompat.redeemed.stranger/1` through `/3` *(0.4.1 post-redemption lines)*
+- `message.mcamobcompat.surrender.hint` and `message.mcamobcompat.redeem.*`
+
+### Surrender, elite tags, native cue & HUD (`0.4.0` / `0.4.1`)
+
+- **Eligibility & elite tuning:** Surrender & Redemption applies to active bridged mobs whose adapter declares `hostileRole() == true` (including `#mcamobcompat:illager` and auto-detected Illagers). Entities in `#mcamobcompat:surrender_excluded`, `#mcamobcompat:excluded_illagers`, player-owned servants, `NoAI` actors, faction fighters, and provoked friendly NPCs stay excluded. Entities in `#mcamobcompat:surrender_elites` use `[surrender] eliteLowHealthFraction = 0.10` and disable spawn surrender, heavy-hit disarm, and missing-weapon yield.
+- **Custom redemption currency & client HUD:** Set `[surrender] redemptionItem` in server config to any valid `namespace:path` item ID; hints, client interaction gating, and server validation update automatically. Clients can suppress unsolicited automatic surrender action-bar notices locally via `[surrender] showSurrenderText = false`.
+- **Native surrender emblem:** When a surrendered hostile is rendered with a native model instead of its MCA villager model (`NATIVE` server/client config or `nativeRenderTypes`), `assets/mcamobcompat/textures/gui/surrender_flag.png` is drawn cleanly above the entity and can be retextured via any resource pack.
+- **Modded caster spell cancellation:** Surrendering interrupts vanilla `SpellcasterIllager` spells as well as modded casters exposing standard zero-argument `cancelCast()` or `getMagicData().resetCastingState()` methods cleanly without hard mod dependencies.
 
 ---
 
@@ -208,9 +220,22 @@ Other mods can depend strictly on `dev.otectus.mcamobcompat.api` (compile-time s
   - `isCharacterActor(Entity)` *(side-agnostic)*
   - `characterIdentity(Entity actor)` — hidden `VillagerEntityMCA` behind the actor
   - `characterActor(Entity identity)` — native `Mob` body for a hidden person
-  - `characterUuid(Entity actorOrIdentity)` — canonical UUID across promotions and portals
+  - `characterUuid(Entity actorOrIdentity)` — canonical UUID across promotions, redemption, and portals
   - `characterInfo(Entity actorOrIdentity)` — returns `Optional<CharacterInfo>` with `standing()` (`SERVICE`, `HOSTILE`, `VISITOR`, `RESIDENT`), `lifecycle()`, `lawEnforcement()`, `nativeTrading()`, `civilian()`, `questGiver()`, `residentActions()`
   - `maySocialize(Entity, Player)`, `isHostileCharacter(Entity)`, `isVisitorCharacter(Entity)`
+- **Surrender & Redemption (`0.4.0` / `0.4.1`):**
+  - `SurrenderCause` *(0.4.1+)* enum (`UNKNOWN`, `UNARMED_SPAWN`, `DISARM`, `LOW_HEALTH`, `WEAPON_LOSS`, `RETALIATION_COOLED`)
+  - `SurrenderInfo` *(0.4.1+)* record (`characterUuid`, `stage`, `cause`, `initialCause`, `triggerPlayer`, `betrayalCount`, `lastBetrayer`, `redeemed`, `redeemedBy`, `formerAdapter`, `formerActorType`, `redemptionItemId`, plus `calmSurrendered()` / `retaliating()`)
+  - `MobCompatibilityAPI.RedemptionResult` *(0.4.1+)* record (`succeeded`, `messageKey`, `residentUuid`)
+  - `isSurrenderEnabled()` — server config state for `[surrender] enabled`
+  - `surrenderStage(Entity actorOrIdentity)` — `"none"`, `"surrendered"`, or `"retaliating"` (side-agnostic, null-safe)
+  - `isSurrendered(Entity actorOrIdentity)`, `isRetaliating(Entity actorOrIdentity)` — side-agnostic checks on native actors or their hidden identities
+  - `isCalmlySurrendered(Entity actorOrIdentity)` *(0.4.1+)* — side-agnostic check including `[surrender] enabled`
+  - `isRedeemed(Entity)`, `isRedeemedCharacter(Entity)` *(0.4.1+)* — server-side checks whether an MCA villager is a redeemed former hostile
+  - `surrenderInfo(Entity actorOrIdentity)` *(0.4.1+)* — rich `Optional<SurrenderInfo>` snapshot covering active surrendered/retaliating actors, their proxies, and redeemed resident villagers
+  - `redemptionItemId()`, `redemptionItemDisplayName()` *(0.4.1+)* — configured redemption currency registry ID and display `Component`
+  - `redeemFromDialogue(ServerPlayer, Entity)` *(0.4.1+)* — atomic server-side dialogue redemption using the same validation and item-consuming transaction as item right-click
+  - `redemptionInfo(Entity)` — server-side `Optional<RedemptionInfo>` (`character`, `formerActor`, `formerAdapter`, `formerActorType`, `redeemedBy`, `redeemedAt`, `transactionId`)
 
 ### Event bus events (`dev.otectus.mcamobcompat.api.event`)
 
@@ -219,3 +244,6 @@ Other mods can depend strictly on `dev.otectus.mcamobcompat.api` (compile-time s
 - `CharacterIdentityCreatedEvent` *(server, not cancellable)* — fired once when an actor receives a brand-new MCA person
 - `GuardIdentityCreatedEvent` *(server, not cancellable)* — fired once when a guard identity is first stored
 - `GuardHeartsChangedEvent` *(server, not cancellable)* — fired after `GuardIdentity.modHearts` alters a player's heart balance
+- `CharacterSurrenderedEvent` *(server, not cancellable)* — fired when an eligible hostile enters `SURRENDERED`; `isInitialSurrender()` is `true` once per actor (`getTriggerReason()` distinguishes `"melee_disarm"`, `"low_health"`, `"weapon_loss"`, `"spawn_unarmed"`, `"retaliation_ended"`)
+- `CharacterSurrenderBrokenEvent` *(0.4.1+, server, not cancellable)* — fired on the game bus (server side) when a surrendered character breaks truce or refreshes retaliation under subsequent attack (`getIdentity()`, `getCharacterUuid()`, `getAdapter()`, `getActorType()`, `getAggressor()`, `getAggressorPlayer()`, `getBetrayalCount()`, `getRetaliationTicks()`, `isAlreadyRetaliating()`)
+- `CharacterRedeemedEvent` *(server, not cancellable)* — fired once upon atomic redemption completion (`TransitionStage.CLEANED`), preserving `getCharacterUuid()` from actor to `getRedeemedPerson()` and exposing *(0.4.1+)* `getInitialSurrenderCause()`, `getPriorBetrayalCount()`, and `isFromDialogue()`

@@ -19,7 +19,7 @@ Every mob role corresponds to an entity-type tag under `mcamobcompat`:
 | `mount` | `#mcamobcompat:mount` | Anything an MCA villager could plausibly ride (includes `#mcamobcompat:horse`, camels, striders, draught animals, and 4 Alex's Mobs mounts) |
 | `pet` | `#mcamobcompat:pet` | Owned companion animals (cats, dogs/wolves, parrots, plus any animal reporting a vanilla owner via `OwnableEntity`) |
 | `guard` | `#mcamobcompat:guard` | Guard NPCs eligible for Guard Villagers bridging (`guardvillagers:guard`) |
-| `humanoid_npc` | `#mcamobcompat:humanoid_npc` | Humanoid village inhabitants (vanilla/MCA villagers, wandering traders, guards, all 12 Recruits types, all 11 Workers jobs) |
+| `humanoid_npc` | `#mcamobcompat:humanoid_npc` | Humanoid village inhabitants (vanilla/MCA villagers, wandering traders, `vinery:wandering_winemaker`, guards, all 12 Recruits types, all 11 Workers jobs, the 4 `irons_spellbooks` neutral wizards `priest`/`apothecarist`/`pyromancer`/`cryomancer`, and 11 Sea Dwellers Mermorph types — 44 entries total) |
 
 **Horses are deliberately excluded from `livestock`** so hunting villagers never confuse riding mounts with meat animals. On 1.20.1 Forge (and optionally on 1.21.1), conventional `#forge:*` animal tags are also imported automatically.
 

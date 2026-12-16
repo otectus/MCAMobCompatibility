@@ -16,6 +16,9 @@ import dev.otectus.mcamobcompat.combat.CombatPolicy;
 import dev.otectus.mcamobcompat.hook.Hooks;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.mca.McaBinding;
+import dev.otectus.mcamobcompat.network.ProxyPairs;
+import dev.otectus.mcamobcompat.surrender.SurrenderConfig;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import dev.otectus.mcamobcompat.util.ModIds;
 import net.minecraft.core.registries.Registries;
@@ -276,13 +279,19 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
 
     @Override
     public SocialAccess socialAccess(Mob actor, ServerPlayer player) {
+        boolean calmSurrender = SurrenderConfig.allowDialogue() && SurrenderState.isCalm(actor);
         return VanillaPolicy.illagerAccess(actor.isAlive() && !actor.isRemoved(), actor.isNoAi(),
-                actor.getTarget() != null, actor.isAggressive(), raiding(actor));
+                actor.getTarget() != null, actor.isAggressive(), raiding(actor), calmSurrender);
     }
 
     @Override
     public boolean clientMayTalk(Mob actor) {
-        return actor.isNoAi() && !actor.isAggressive();
+        if (actor.isNoAi() && !actor.isAggressive()) {
+            return true;
+        }
+        return actor.level().isClientSide
+                ? ProxyPairs.clientAllowsSurrenderDialogue(actor) && ProxyPairs.isClientSurrendered(actor)
+                : SurrenderConfig.allowDialogue() && SurrenderState.isCalm(actor);
     }
 
     @Override
@@ -444,7 +453,11 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
     @Override
     public NativeRoleState inspect(Mob actor) {
         String activity;
-        if (raiding(actor)) {
+        if (SurrenderState.isCalm(actor)) {
+            activity = "activity.mcamobcompat.surrendered";
+        } else if (SurrenderState.isRetaliating(actor)) {
+            activity = "activity.mcamobcompat.retaliating";
+        } else if (raiding(actor)) {
             activity = "activity.mcamobcompat.raiding";
         } else if ((actor instanceof SpellcasterIllager caster && caster.isCastingSpell())
                 || isExternalSpellCasting(actor)) {

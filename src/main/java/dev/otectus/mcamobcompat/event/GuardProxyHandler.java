@@ -11,6 +11,7 @@ import dev.otectus.mcamobcompat.character.CaravanLeashes;
 import dev.otectus.mcamobcompat.character.CharacterBridge;
 import dev.otectus.mcamobcompat.character.CharacterDepartures;
 import dev.otectus.mcamobcompat.character.CharacterOrigin;
+import dev.otectus.mcamobcompat.character.CharacterRedemption;
 import dev.otectus.mcamobcompat.character.CharacterSettlement;
 import dev.otectus.mcamobcompat.character.CharacterTransitions;
 import dev.otectus.mcamobcompat.character.CharacterTransport;
@@ -23,6 +24,8 @@ import dev.otectus.mcamobcompat.integration.guardvillagers.GuardMeleeCombatGoal;
 import dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures;
 import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.mca.McaEntities;
+import dev.otectus.mcamobcompat.surrender.SurrenderState;
+import dev.otectus.mcamobcompat.surrender.SurrenderSystem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -168,6 +171,9 @@ public final class GuardProxyHandler {
             // read before its own countdown runs (see VanillaDepartures).
             VanillaDepartures.onTickStart(mob);
         }
+        if ((claimant != null && claimant.hostileRole()) || SurrenderState.hasRecord(mob)) {
+            SurrenderSystem.onEligibleActorTick(level, mob);
+        }
         boolean linked = mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY);
         if (claimant == null && !linked && !GuardIdentityStore.hasRecord(level.getServer(), mob.getUUID())) {
             return;
@@ -253,6 +259,7 @@ public final class GuardProxyHandler {
             return false;
         }
         if (CharacterSettlement.settledStamp(proxy) != null
+                || CharacterRedemption.redeemedStamp(proxy) != null
                 || proxy.getPersistentData().contains(CharacterTransitions.KEY_CIVILIAN)) {
             return false;
         }
@@ -470,6 +477,7 @@ public final class GuardProxyHandler {
             if (adapter != null && adapter.createsIdentity(mob)) {
                 GuardProxy.createImmediate(level, mob);
             }
+            SurrenderSystem.onFreshSpawn(level, mob);
         }
         if (queue.isEmpty()) {
             PENDING_IMMEDIATE.remove(level);
@@ -508,6 +516,7 @@ public final class GuardProxyHandler {
         }
         if (!event.isCanceled()) {
             UNLOADED_ACTORS.remove(guard.getUUID());
+            SurrenderSystem.onActorJoinLevel(level, guard, event.loadedFromDisk());
         }
         GuardMeleeCombatGoal.attachIfNeeded(guard);
         if ((NativeCharacterAdapters.claimant(guard) == null
@@ -570,6 +579,7 @@ public final class GuardProxyHandler {
             return;
         }
         removePending(level, mob);
+        dev.otectus.mcamobcompat.integration.townstead.TownsteadNeedsController.onLeave(mob);
         Entity.RemovalReason reason = mob.getRemovalReason();
         if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK
                 || reason == Entity.RemovalReason.CHANGED_DIMENSION
@@ -628,6 +638,7 @@ public final class GuardProxyHandler {
         }
         GuardProxySync.forget(mob);
         VanillaDepartures.forget(mob);
+        SurrenderSystem.onActorRemoved(mob);
     }
 
     /**
