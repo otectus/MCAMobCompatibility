@@ -58,9 +58,9 @@ def find_roots(argv):
         return (a, b) if is_forge(a) else (b, a)
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if is_forge(here):
-        other = os.path.join(os.path.dirname(here), '1.21.1 Ports', 'MCAMobCompatibility_1.21.1')
+        other = os.path.join(here, 'neoforge-1.21.1')
         return here, other
-    other = os.path.join(os.path.dirname(os.path.dirname(here)), 'MCAMobCompatibility')
+    other = os.path.dirname(here)
     return other, here
 
 

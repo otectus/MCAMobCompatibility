@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- **Fixed: a dedicated server could crash while loading a chunk that contains a modded entity with client-only method signatures (`SurrenderSystem`, `OwnerGetters`).** The check that stops summons from surrendered characters looked up an owner getter by reflection on every entity that joined. Java resolves all of a class's public signatures for that lookup, so a type such as `GuiGraphics` made NeoForge stop the server. The lookup now skips such a class and searches its superclass.
+
 ## 0.4.2
 
 - **Fixed: Villager Recruits (including crossbowmen) in Raid stance failing to attack visible targets proactively until hit first (`ProxyLookGuard`, `GuardProxy`).**

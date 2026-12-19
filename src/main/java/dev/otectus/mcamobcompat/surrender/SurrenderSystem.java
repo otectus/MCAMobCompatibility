@@ -572,18 +572,8 @@ public final class SurrenderSystem {
                 return owner != null && SurrenderState.isCalm(owner);
             }
         }
-        Method ownerGetter = SUMMON_OWNER_METHODS.computeIfAbsent(spawned.getClass(), cls -> {
-            for (String name : new String[]{"getTrueOwner", "getOwner"}) {
-                try {
-                    Method m = cls.getMethod(name);
-                    if (m.getParameterCount() == 0 && Entity.class.isAssignableFrom(m.getReturnType())) {
-                        return Optional.of(m);
-                    }
-                } catch (NoSuchMethodException | SecurityException ignored) {
-                }
-            }
-            return Optional.empty();
-        }).orElse(null);
+        Method ownerGetter = SUMMON_OWNER_METHODS
+                .computeIfAbsent(spawned.getClass(), cls -> OwnerGetters.find(cls, Entity.class)).orElse(null);
         if (ownerGetter != null) {
             try {
                 if (ownerGetter.invoke(spawned) instanceof Mob owner) {
