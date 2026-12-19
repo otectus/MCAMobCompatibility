@@ -109,8 +109,6 @@ All five integrations below activate on both **Forge 1.20.1** and **NeoForge 1.2
 | **Dwarf's Tyranny (`dwarfs_tyranny`)** | **1.20.1:** `1.0.9` *(Forge `>=47.4.28`)*<br>**1.21.1:** `1.0.9` *(NeoForge `>=21.1.232`)* | **6 living colony Dwarves (`RESIDENT`):** `dwarf_villager`, `dwarf_blacksmith` (shop), `dwarf_innkeeper` (shop), `dwarf_jeweler` (shop), `dwarf_guard` (`SERVICE` defender `range=28`, `maxAlerted=4`), `dwarf_king` (**Quests** button, refuses follow/stay/move orders) | Excludes all 6 `skeleton_dwarf_*` undead (`villager`, `guard`, `miner`, `scout`, `flamethrower`, `bomber`), `golem_mole`, `dwarf_spit`, `dwarf_rock`, `hammer`, `nail_projectile`, `rc_drill`, and `training_mannequin`. Respects Dwarf Reputation (`<= -5.0` hostile for Guard/King, `<= -2.0` distrusted), Gem Request item pass-through on `dwarf_villager`, and excludes `goblins_tyranny:*` cross-faction attacks from village assault penalties. |
 | **Goblin's Tyranny (`goblins_tyranny`)** | **1.20.1:** `1.2.5b` *(GeckoLib, Forge `>=47.4.28`)*<br>**1.21.1:** `1.2.5` *(GeckoLib `[4.9.3,5)`, NeoForge `>=21.1.232`)* | **5 residents:** `bartender_goblin` (menu), `merchant` (menu + brown-mushroom click; stationary merchant refuses non-stay orders when `movement_speed <= 0.01`), `blacksmith_goblin` (menu + combatant), `bard` (civilian), `drunk_gobs` (`mini_gobelin*` variants, combatant)<br>**1 visitor:** `wanderer_goblin` (Goblin Coin barter, stationary check) | Excludes all hostile camp fighters (`gobs`, `knight_goblin`, `leader_goblin`, `champion_goblin`, `shaman_goblin`, `engineer_goblin`, `engineeress_goblin`, `goblin_hunter`, `goblin_huntsman`), skittish `cave_goblin`, pets/drones/decoys (`glitteron`, `chubby_glitteron`, `droblin`, `grobot`, `decoy_entity`), and all 6 projectile entities. Preserves Blacksmith's native `goblins_disguise` check; excludes `dwarfs_tyranny:*` cross-faction damage from village assault penalties. |
 
-| `goblins_tyranny` | `true` | `true` (`false` themed) | `RESIDENT` / `VISITOR` | All 6 peaceful/neutral Goblins; camp fighters/pets/drones excluded; stationary & Disguise checks kept. |
-
 ### `0.4.1` Integrations (`Magic Realms`, `Hunter's Return`, `Valarian Conquest`, `Visiting Villagers`, `Bountiful Villager`)
 
 | Integration (`modId`) | Audited Versions & Deps | Covered Roles & Native Interactions | Explicit Exclusions & Important Behavior |
@@ -153,8 +151,8 @@ Both editions share the same version (`0.4.2`), feature set, config schema, comm
 
 | Area | Forge 1.20.1 | NeoForge 1.21.1 |
 |---|---|---|
-| **Java / Loader** | Java 17, Forge `47.4.10+` (`47.4.28+` for Dwarf's/Goblin's Tyranny) | Java 21, NeoForge `21.1.248+` |
-| **MCA Reborn** | `[7.6,8)` (`forge.net.mca` or `forge.net.conczin.mca`) | `[7.7,8)` (`net.conczin.mca`, up to `7.8.2`) |
+| **Java / Loader** | Java 17, Forge `47.4.29+` (`[47,)`) | Java 21, NeoForge `21.1.248+` |
+| **MCA Reborn** | `[7.6,8)` (`forge.net.mca` or `forge.net.conczin.mca`) | `[7.7,8)` (`net.conczin.mca`, tested through `7.8.0-beta.1`) |
 | **Villager Workers** | **Supported** (audited `2.0.3` & `2.1.0`) | **Unavailable** (no NeoForge 1.21.1 upstream release; adapter reports unavailable, config keys remain) |
 | **Magic Realms** | **Dormant / Unavailable** (no verified Forge 1.20.1 release; hooks inactive, config keys remain) | **Supported** (`1.5_HF`, `tavernkeep`, 9 mercenaries, `bandit`) |
 | **Bountiful Villager dialogue** | Optional **P1nero's Dialog Lib** (`p1nero_dl` `2.3.0`) bridged via MCA entity-type extension aliases | Built-in `BountifulNpcConfig.ENABLE_DIALOGUE` (`enable_dialogue`) routing with sneak-click MCA social override |

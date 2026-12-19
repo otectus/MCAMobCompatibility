@@ -279,7 +279,7 @@ mod (`CharacterGameTests` is in the core namespace).
 
 ## Parity with the NeoForge build
 This mod ships from two repositories: this Forge 1.20.1 one and the NeoForge 1.21.1 port at
-`../1.21.1 Ports/MCAMobCompatibility_1.21.1` (branch `neoforge/1.21.1`). They are one mod: same
+`neoforge-1.21.1` (branch `neoforge/1.21.1`). They are one mod: same
 version, features, config keys and defaults, commands, tags, lang keys, API and tests, differing only
 where the loader or Minecraft version forces it.
 - Make every behaviour change on **both** sides, then run `python3 scripts/parity.py` (identical in
@@ -332,4 +332,4 @@ the verified companion tuple per release is kept once, in `MCAReputation/docs/FA
   read at setup `AFTER` and one that consumes you `BEFORE`; two mods that each declare the other `AFTER`
   are a cycle Forge refuses to start with (MCA: Crime and Ultima Kingdoms were, until 2026-09-28).
 - **MCA: Reputation's capability strings are drift-checked** by every consumer at startup, and the
-  `1.21.1 Ports/` NeoForge trees mirror every change made here.
+  nested `neoforge-1.21.1/` trees mirror every change made here.

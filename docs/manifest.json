@@ -67,7 +67,7 @@
       "nav_title": "Compatibility & Ports",
       "section": "pack-makers",
       "order": 7,
-      "summary": "MCA addon suite integration (including Conversations 2.0.1 surrender parley), Magic Realms, Hunter's Return, Valarian Conquest, Visiting Villagers, Bountiful Villager, Alex's Caves Neo, optional Mixin hooks, and 1.21.1 NeoForge port notes."
+      "summary": "MCA addon suite integration (including Conversations 2.0.1+/2.0.2 surrender parley), Magic Realms, Hunter's Return, Valarian Conquest, Visiting Villagers, Bountiful Villager, Alex's Caves Neo, optional Mixin hooks, and 1.21.1 NeoForge port notes."
     },
     {
       "file": "PACK_AUTHORS.md",

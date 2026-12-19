@@ -3,7 +3,7 @@
 ## Installation & multiplayer
 
 **Do both clients and the server need MCA: Mob Compatibility?**
-Yes, at the matching version. Clients and servers synchronize character pairs and policy over protocol `4` *(updated in `0.4.1`)*; unmodded or mismatched clients are disconnected at login.
+Yes, at the matching version. Clients and servers synchronize character pairs and policy over protocol `4` *(updated in `0.4.0`)*; unmodded or mismatched clients are disconnected at login.
 
 **Which optional mods do I actually need?**
 None besides **MCA Reborn** (and Architectury API if you run MCA `7.6.x` on 1.20.1 Forge). Wandering Traders, Pillagers, Witches, and Vanilla/Modded Illagers work with only MCA installed, and every other mod integration activates automatically when that mod is present.

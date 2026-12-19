@@ -16,8 +16,8 @@ Available to any player without operator permissions. Every action enforces serv
 | `/mcamobcompat character controls` | — | 8 blocks | Opens the looked-at NPC's native mod screen, matching MCA's **Other** button: Guard Villagers inventory, Recruits orders/hire, Workers management/stall, Wandering Trader & Vinery Winemaker offers, Iron's Spells merchant wizards, Sea Dwellers Mermorph barters, Ribbit Merchant/Fisherman trades, Kobold & Goblin Wanderer barters, Dwarf shops & King quests, or Goblin Bartender/Merchant/Blacksmith menus *(unavailable on Pillagers, Witches, Illagers, and Guard Ribbits)*. |
 | `/mcamobcompat character trade` | — | 8 blocks | Opens the primary shop, barter, or role screen of a character that keeps one: **Wandering Traders**, **Vinery Winemakers**, **Villager Workers** merchants (stall) / Craftsmen (**Crafting Orders** once assigned a Workshop) / Couriers (**Routes** for owner), **Villager Recruits** nobles (hire) / delivering Messengers / Governors, **Iron's Spells** merchant wizards, **Sea Dwellers** Mermorphs, **Ribbits** Merchants/Fishermen, **Kobolds**, **Dwarf's Tyranny** shops & King (quests), and **Goblin's Tyranny** Bartender/Merchant/Blacksmith/Wanderer. |
 | `/mcamobcompat character orders` | — | 8 blocks | Alias for `/mcamobcompat character trade` suited to non-merchant role screens (Craftsman Crafting Orders, Courier Routes, delivering Messenger). |
-| `/mcamobcompat character enlist <role>` | `<role>` (tab-completed entity type ID, e.g., `guardvillagers:guard`, `recruits:bowman`, `workers:farmer`) | 16 blocks | Enlists the adult MCA villager you are looking at into a native role using that mod's own hiring rules, payment, and ownership (`[characters] playerEnlistment`). |
-| `/mcamobcompat character release` | — | 16 blocks | Returns an enlisted guard, recruit, or worker back to civilian life as the same MCA villager, moving its possessions into its villager inventory (`[characters] playerCivilianReturn`). Allowed for the enlister, the recruit/worker's owner, or an operator. |
+| `/mcamobcompat character enlist <role>` | `<role>` (tab-completed entity type ID, e.g., `guardvillagers:guard`, `recruits:bowman`, `workers:farmer`) | 8 blocks *(16-block raycast)* | Enlists the adult MCA villager you are looking at into a native role using that mod's own hiring rules, payment, and ownership (`[characters] playerEnlistment`). |
+| `/mcamobcompat character release` | — | 8 blocks *(16-block raycast)* | Returns an enlisted guard, recruit, or worker back to civilian life as the same MCA villager, moving its possessions into its villager inventory (`[characters] playerCivilianReturn`). Allowed for the enlister, the recruit/worker's owner, or an operator. |
 | `/mcamobcompat character settle [target]` | `[target]` (optional single entity selector; defaults to entity aimed at) | 8 blocks | Asks a visiting Wandering Trader to settle down permanently as a village resident (`[wandering_traders] allowSettlement`). Requires positive hearts (`> 0`), room in your last-visited village, and inventory fit. |
 
 ---
@@ -26,6 +26,8 @@ Available to any player without operator permissions. Every action enforces serv
 
 ### Character diagnostics & repairs (`/mcamobcompat characters ...`)
 
+![In-game /characters adapters and /mcamobcompat status chat output listing active adapters and roles](/screenshots/docs/mca-mob-compatibility/character-adapters-status-chat.webp "Verify loaded compatibility adapters and cached entity classifications via /characters adapters.")
+
 | Command | Arguments | What it does |
 |---|---|---|
 | `/mcamobcompat characters status` | — | Prints total saved records (`schema 5`), breakdowns by adapter/state/origin, open transitions, quarantined or unreadable records, loaded actor/identity census, `[surrender]` feature status & item with active surrendered/retaliating counts, every Mixin hook's armed state, and Carry On chunk ticket count. |
@@ -33,7 +35,7 @@ Available to any player without operator permissions. Every action enforces serv
 | `/mcamobcompat characters adapters` | — | Lists all character adapters in selection order, installed mod versions or platform availability, active config states, residency/hook checks, village defense tuning, transition support, Recruits/Workers reflective binding status, and Mixin hook status. |
 | `/mcamobcompat characters transitions` | — | Lists all transition journal entries across saved character records (highlighting any non-terminal open transitions). |
 | `/mcamobcompat characters settle-visitor <target>` | `<target>` (required single entity selector) | Administrative settlement of a Wandering Trader: bypasses the player-hearts and village-room checks (still requires a player within 8 blocks, adult loaded identity, and inventory fit). |
-| `repair` / `purge` & `[action]` | `/mcamobcompat characters repair <target> [relink\|clear-stale-link\|restore-civilian\|settle\|settle-transport]` | Without `[action]`, previews which non-destructive repairs apply to the target. With `[action]`, runs the selected repair without ever re-rolling a character's identity (`settle-transport` clears stuck non-carried Carry On transport operations). |
+| `repair` & `[action]` | `/mcamobcompat characters repair <target> [relink\|clear-stale-link\|restore-civilian\|settle\|settle-transport]` | Without `[action]`, previews which non-destructive repairs apply to the target. With `[action]`, runs the selected repair without ever re-rolling a character's identity (`settle-transport` clears stuck non-carried Carry On transport operations; `purge` lives under `/mcamobcompat guards purge <days>`). |
 
 #### Repair actions explained
 

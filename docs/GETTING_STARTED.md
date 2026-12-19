@@ -21,11 +21,11 @@ On the surface, it solves two big problems in modded MCA worlds:
 
 ## Requirements & supported platforms
 
-Install **MCA: Mob Compatibility** on **both the server and every connecting client** at the matching version. Clients synchronize paired identities and server routing policy over the `mcamobcompat:proxy_pair` channel (protocol `3`); mismatched or missing clients are rejected at login.
+Install **MCA: Mob Compatibility** on **both the server and every connecting client** at the matching version. Clients synchronize paired identities and server routing policy over the `mcamobcompat:proxy_pair` channel (protocol `4`); mismatched or missing clients are rejected at login.
 
 | Requirement / Mod | Minecraft 1.20.1 (Forge) | Minecraft 1.21.1 (NeoForge) | Side | Required? |
 |---|---|---|---|---|
-| **Mod Loader** | Forge `47.4.10+` (`[47,)`, Java 17) | NeoForge `21.1.248+` (`[21.1.248,21.2)`, Java 21) | Both | Mandatory |
+| **Mod Loader** | Forge `47.4.29+` (`[47,)`, Java 17) | NeoForge `21.1.248+` (`[21.1.248,21.2)`, Java 21) | Both | Mandatory |
 | **MCA Reborn (`mca`)** | `[7.6,8)` (tested on `7.6.20`–`7.7.2`) | `[7.7,8)` (tested on `7.7.0`–`7.8.0-beta.1`) | Both | Mandatory |
 | **Architectury API** | Required by MCA `7.6.x` (not needed on `7.7+`) | Not required | Both | MCA 7.6 only |
 | **Guard Villagers (`guardvillagers`)** | Any version (tested `1.6.19`) | Any version (tested `2.4.12`) | Both | Optional |
@@ -78,6 +78,8 @@ MCA: Mob Compatibility adds **no custom keybinds**. Everything uses standard Min
 ---
 
 ## Your first 10 minutes
+
+![Pillager Jeronima with crossbow, Wandering Trader Soledad, and Witch Magno rendered with MCA models](/screenshots/docs/mca-mob-compatibility/bridged-vanilla-mobs-lineup.webp "Bridges vanilla Pillagers, Witches, Wandering Traders, and guards onto articulated MCA character rigs.")
 
 1. **Install and launch:** Put MCA Reborn and MCA: Mob Compatibility (plus any optional mods you want) into both your client and server `mods/` folders.
 2. **Visit a village or settlement:** Any Guard Villagers guards, Villager Recruits, Villager Workers, Swamp Ribbits, Guard Ribbits, adult Kobolds, living colony Dwarves, or peaceful tavern/trader Goblins already in the world immediately join MCA's social systems (preserving their original appearance, sounds, and animations by default for `0.3.8` species and Sea Dwellers, or MCA appearance for villagers/guards/recruits/workers). Plain-click to socialize; use MCA's **Trade**/**Quests** or **Other** button (or `/mcamobcompat character controls`) for their native gear, shops, quests, and commands.
