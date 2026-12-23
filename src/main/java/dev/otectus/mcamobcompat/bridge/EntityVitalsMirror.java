@@ -19,6 +19,22 @@ public final class EntityVitalsMirror {
         if (actor == null || view == null || actor == view) {
             return;
         }
+        mirrorNonHealthVitals(actor, view);
+        float targetHealth = Mth.clamp(actor.getHealth(), 0.0F, view.getMaxHealth());
+        if (Math.abs(view.getHealth() - targetHealth) > 1.0E-4F) {
+            view.setHealth(targetHealth);
+        }
+    }
+
+    /**
+     * Copies non-health combat vitals (max health, armor, toughness, absorption, air, freeze) onto a
+     * detached render view without mutating {@code DATA_HEALTH_ID}, so client-side health-delta
+     * listeners (e.g. blood/hit-particle mods) never fire false damage effects on healthy characters.
+     */
+    public static void mirrorNonHealthVitals(LivingEntity actor, LivingEntity view) {
+        if (actor == null || view == null || actor == view) {
+            return;
+        }
         double actorMax = Math.max(1.0D, actor.getMaxHealth());
         var maxHealth = view.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth != null && Math.abs(maxHealth.getBaseValue() - actorMax) > 1.0E-4D) {
@@ -43,10 +59,6 @@ public final class EntityVitalsMirror {
         }
         if (Math.abs(view.getAbsorptionAmount() - absorption) > 1.0E-4F) {
             view.setAbsorptionAmount(absorption);
-        }
-        float targetHealth = Mth.clamp(actor.getHealth(), 0.0F, view.getMaxHealth());
-        if (Math.abs(view.getHealth() - targetHealth) > 1.0E-4F) {
-            view.setHealth(targetHealth);
         }
         int air = actor.getAirSupply();
         if (view.getAirSupply() != air) {

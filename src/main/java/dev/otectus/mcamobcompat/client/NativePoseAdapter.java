@@ -137,7 +137,7 @@ final class NativePoseAdapter {
     }
 
     static void mirrorVitals(LivingEntity actor, Villager view) {
-        EntityVitalsMirror.mirror(actor, view);
+        EntityVitalsMirror.mirrorNonHealthVitals(actor, view);
     }
 
     /**

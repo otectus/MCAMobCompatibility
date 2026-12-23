@@ -5,6 +5,7 @@ import dev.otectus.mcamobcompat.integration.alexsmobs.AlexsMobsModule;
 import dev.otectus.mcamobcompat.integration.bountiful.BountifulVillagerModule;
 import dev.otectus.mcamobcompat.integration.dragnlivestock.DragnLivestockModule;
 import dev.otectus.mcamobcompat.integration.dwarfstyranny.DwarfsTyrannyModule;
+import dev.otectus.mcamobcompat.integration.fantasyknights.FantasyKnightsModule;
 import dev.otectus.mcamobcompat.integration.geneticanimals.GeneticAnimalsModule;
 import dev.otectus.mcamobcompat.integration.goblins.GoblinsTyrannyModule;
 import dev.otectus.mcamobcompat.integration.guardribbits.GuardRibbitsModule;
@@ -13,6 +14,7 @@ import dev.otectus.mcamobcompat.integration.huntersreturn.HuntersReturnModule;
 import dev.otectus.mcamobcompat.integration.icysbetterhorses.IcysBetterHorsesModule;
 import dev.otectus.mcamobcompat.integration.kobolds.KoboldsModule;
 import dev.otectus.mcamobcompat.integration.magicrealms.MagicRealmsModule;
+import dev.otectus.mcamobcompat.integration.millager.MillagerModule;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsModule;
 import dev.otectus.mcamobcompat.integration.ribbits.RibbitsModule;
 import dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersModule;
@@ -57,6 +59,8 @@ public final class ModIntegrations {
     private static final ValarianConquestModule VALARIAN_CONQUEST = new ValarianConquestModule();
     private static final VisitingVillagersModule VISITING_VILLAGERS = new VisitingVillagersModule();
     private static final BountifulVillagerModule BOUNTIFUL_VILLAGER = new BountifulVillagerModule();
+    private static final FantasyKnightsModule FANTASY_KNIGHTS = new FantasyKnightsModule();
+    private static final MillagerModule MILLAGER = new MillagerModule();
     private static final VanillaCharactersModule VANILLA = new VanillaCharactersModule();
     private static final dev.otectus.mcamobcompat.integration.carryon.CarryOnModule CARRY_ON =
             new dev.otectus.mcamobcompat.integration.carryon.CarryOnModule();
@@ -72,7 +76,7 @@ public final class ModIntegrations {
     private static final List<IntegrationModule> MODULES = List.of(GUARD_VILLAGERS, SWEM, GENETIC_ANIMALS,
             DRAGN_LIVESTOCK, ICYS_BETTER_HORSES, ALEXS_MOBS, RECRUITS, WORKERS, SEA_DWELLERS, VINERY,
             RIBBITS, GUARD_RIBBITS, KOBOLDS, DWARFS_TYRANNY, GOBLINS_TYRANNY, MAGIC_REALMS, HUNTERS_RETURN,
-            VALARIAN_CONQUEST, VISITING_VILLAGERS, BOUNTIFUL_VILLAGER, VANILLA, CARRY_ON,
+            VALARIAN_CONQUEST, VISITING_VILLAGERS, BOUNTIFUL_VILLAGER, FANTASY_KNIGHTS, MILLAGER, VANILLA, CARRY_ON,
             MOB_PLAYER_ANIMATOR, BETTER_MOB_COMBAT, BETTER_MOB_COMBAT_REIMAGINED, TOWNSTEAD);
 
     private static final Map<String, IntegrationModule> BY_NAMESPACE = new HashMap<>();
@@ -266,6 +270,14 @@ public final class ModIntegrations {
 
     public static BountifulVillagerModule bountifulVillager() {
         return BOUNTIFUL_VILLAGER;
+    }
+
+    public static FantasyKnightsModule fantasyKnights() {
+        return FANTASY_KNIGHTS;
+    }
+
+    public static MillagerModule millager() {
+        return MILLAGER;
     }
 
     /** Pillagers and Wandering Traders as MCA characters: built in, needing no optional mod. */

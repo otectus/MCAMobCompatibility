@@ -35,6 +35,18 @@ public final class CharacterSync {
     private CharacterSync() {
     }
 
+    /** Records an immediate location update when an actor crosses a chunk boundary. */
+    public static void noteLocationImmediate(ServerLevel level, Mob actor) {
+        if (level == null || actor == null || actor.getServer() == null) {
+            return;
+        }
+        GuardIdentityData data = GuardIdentityStore.get(actor.getServer());
+        GuardIdentityData.Entry entry = data.find(actor.getUUID());
+        if (entry != null && !data.isReadOnly()) {
+            data.noteLocation(entry, level.dimension().location().toString(), actor.blockPosition().asLong());
+        }
+    }
+
     /** One heartbeat of a pair: where it is, and whether its person's appearance changed. */
     public static void observe(ServerLevel level, Mob actor, Villager identity) {
         if (actor.getServer() == null) {
@@ -46,7 +58,7 @@ public final class CharacterSync {
             return;
         }
         data.noteLocation(entry, level.dimension().location().toString(), actor.blockPosition().asLong());
-        if (identity.tickCount % OBSERVE_INTERVAL >= 20) {
+        if (actor.tickCount % OBSERVE_INTERVAL >= 20) {
             return;
         }
         int fingerprint = fingerprint(identity);

@@ -111,6 +111,18 @@ public final class GuardProxyHandler {
     /** Actors observed unloading cleanly this session (chunk unload, dimension change, Carry On unload). */
     private static final Set<UUID> UNLOADED_ACTORS = ConcurrentHashMap.newKeySet();
 
+    /** Consecutive 20-tick probes during which a proxy had no loaded actor before background orphan repair runs. */
+    private static final int ORPHAN_AUTO_REPAIR_STRIKES = 3;
+
+    /** Server uptime grace ticks after startup before background phantom-orphan repair may run. */
+    private static final int ORPHAN_STARTUP_GRACE_TICKS = 200;
+
+    /** Temporary 5-minute despawn grace (inside 128 blocks) for player-caused calm surrenders. */
+    private static final long SURRENDER_REDEMPTION_DESPAWN_GRACE_TICKS = 6000L;
+
+    /** Consecutive missing-actor probe count per proxy UUID for automatic background orphan checks. */
+    private static final Map<UUID, Integer> ORPHAN_STRIKES = new ConcurrentHashMap<>();
+
     private GuardProxyHandler() {
     }
 
@@ -119,6 +131,7 @@ public final class GuardProxyHandler {
         PENDING_IMMEDIATE.clear();
         PENDING_ACTORS.clear();
         UNLOADED_ACTORS.clear();
+        ORPHAN_STRIKES.clear();
         CaravanLeashes.clear();
     }
 
@@ -127,6 +140,7 @@ public final class GuardProxyHandler {
         if (level == null) {
             return;
         }
+        GuardProxySync.clearLevel(level);
         Queue<WeakReference<Mob>> queue = PENDING_IMMEDIATE.remove(level);
         if (queue != null) {
             WeakReference<Mob> ref;
@@ -195,7 +209,7 @@ public final class GuardProxyHandler {
                 proxy = GuardProxy.proxyOf(mob);
             }
             if (proxy != null && proxy.level() == level && proxy.isAlive() && mob.isAlive()) {
-                if (proxy.tickCount % CREATE_INTERVAL == 0 && !GuardIdentityStore.proxyUuid(level.getServer(),
+                if (mob.tickCount % CREATE_INTERVAL == 0 && !GuardIdentityStore.proxyUuid(level.getServer(),
                         mob.getUUID()).map(proxy.getUUID()::equals).orElse(false)) {
                     // The entities name each other and the store does not: an unclean stop saved them
                     // after a commit the store never saw. Record the pair again, never re-roll it.
@@ -235,6 +249,7 @@ public final class GuardProxyHandler {
             proxy.getPersistentData().remove(LEGACY_ORPHAN_KEY);
         }
         if (guard != null && guard.level() == proxy.level() && guard.isAlive()) {
+            ORPHAN_STRIKES.remove(proxy.getUUID());
             if (proxy.isPassenger()) {
                 proxy.stopRiding();
             }
@@ -244,7 +259,15 @@ public final class GuardProxyHandler {
         if (guard == null && proxy.tickCount >= GuardProxy.CREATE_GRACE_TICKS
                 && proxy.tickCount % CREATE_INTERVAL == 0
                 && proxy.level() instanceof ServerLevel level) {
-            tryRepairConfirmedOrphan(level, proxy);
+            MinecraftServer server = level.getServer();
+            if (server == null || server.getTickCount() < ORPHAN_STARTUP_GRACE_TICKS) {
+                return;
+            }
+            int strikes = ORPHAN_STRIKES.merge(proxy.getUUID(), 1, Integer::sum);
+            if (strikes >= ORPHAN_AUTO_REPAIR_STRIKES) {
+                ORPHAN_STRIKES.remove(proxy.getUUID());
+                tryRepairConfirmedOrphan(level, proxy);
+            }
         }
     }
 
@@ -304,15 +327,19 @@ public final class GuardProxyHandler {
         if (!storeDisowns && entry.origin() == CharacterOrigin.ADOPTED_ACTOR
                 && proxy.getUUID().equals(entry.proxyUuid())
                 && !UNLOADED_ACTORS.contains(entry.uuid())
+                && CharacterDepartures.disposable(entry, proxy)
                 && allNeighbourChunksEntitiesLoaded(level, proxy.chunkPosition())) {
             String lastDim = entry.lastDimension();
-            if (lastDim.isEmpty()) {
-                confirmedMissingPhantom = true;
-            } else {
+            // Fail closed when lastDimension is empty (legacy pre-0.4.3 record) or points to a different
+            // dimension / distant stale chunk; genuine denied-spawn phantoms sit in the same loaded neighborhood.
+            if (!lastDim.isEmpty()) {
                 ServerLevel ownerLevel = levelMatchingDimension(server, lastDim);
-                if (ownerLevel != null) {
+                if (ownerLevel == level) {
                     ChunkPos ownerChunk = new ChunkPos(BlockPos.of(entry.lastPos()));
-                    if (allNeighbourChunksEntitiesLoaded(ownerLevel, ownerChunk)
+                    ChunkPos proxyChunk = proxy.chunkPosition();
+                    boolean coLocated = Math.abs(ownerChunk.x - proxyChunk.x) <= 1
+                            && Math.abs(ownerChunk.z - proxyChunk.z) <= 1;
+                    if (coLocated && allNeighbourChunksEntitiesLoaded(ownerLevel, ownerChunk)
                             && ownerLevel.getEntity(entry.uuid()) == null) {
                         confirmedMissingPhantom = true;
                     }
@@ -322,6 +349,7 @@ public final class GuardProxyHandler {
         if (!storeDisowns && !confirmedMissingPhantom) {
             return false;
         }
+        ORPHAN_STRIKES.remove(proxy.getUUID());
         McaMobCompat.LOGGER.info("Retiring confirmed orphan helper villager {} (actor {}, disowns={}, phantom={}).",
                 proxy.getUUID(), guardId, storeDisowns, confirmedMissingPhantom);
         CharacterDepartures.retireConfirmedOrphan(level, proxy, data, entry);
@@ -579,6 +607,7 @@ public final class GuardProxyHandler {
             return;
         }
         removePending(level, mob);
+        ORPHAN_STRIKES.remove(mob.getUUID());
         dev.otectus.mcamobcompat.integration.townstead.TownsteadNeedsController.onLeave(mob);
         Entity.RemovalReason reason = mob.getRemovalReason();
         if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK
@@ -643,8 +672,9 @@ public final class GuardProxyHandler {
 
     /**
      * The loader asks whether a mob may despawn from inside vanilla's despawn check, just before the mob
-     * ticks; a Pillager discarded before its tick starts was discarded by that check. Lowest, and only
-     * observed: the answer is never changed here.
+     * ticks; a Pillager discarded before its tick starts was discarded by that check. Player-caused calm
+     * surrenders receive a bounded redemption grace window ({@code DENY}) inside 128 blocks; all other
+     * outcomes are left untouched and hostile checks are recorded for {@link VanillaDepartures}.
      */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDespawnCheck(MobDespawnEvent event) {
@@ -652,9 +682,31 @@ public final class GuardProxyHandler {
         if (event.getResult() == MobDespawnEvent.Result.DENY) {
             return;
         }
+        if (shouldPreservePlayerSurrenderedMob(mob)) {
+            event.setResult(MobDespawnEvent.Result.DENY);
+            return;
+        }
         if (mob instanceof AbstractIllager || mob instanceof Witch || isHostileClaimant(mob)) {
             VanillaDepartures.noteDespawnCheck(mob);
         }
+    }
+
+    /**
+     * Briefly protects a player-caused calm surrendered mob from 32-128 block random despawn during
+     * its redemption window so a player fetching a redemption item does not lose it, while preserving
+     * Peaceful removal, >128-block instant despawn, and normal despawning for unattended spawn_unarmed mobs.
+     */
+    private static boolean shouldPreservePlayerSurrenderedMob(Mob mob) {
+        if (mob == null || !SurrenderState.isCalm(mob) || SurrenderState.triggerPlayer(mob) == null
+                || mob.level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) {
+            return false;
+        }
+        long elapsed = mob.level().getGameTime() - SurrenderState.surrenderedAt(mob);
+        if (elapsed < 0L || elapsed >= SURRENDER_REDEMPTION_DESPAWN_GRACE_TICKS) {
+            return false;
+        }
+        Player nearest = mob.level().getNearestPlayer(mob, -1.0D);
+        return nearest != null && mob.distanceToSqr(nearest) < 128.0D * 128.0D;
     }
 
     private static boolean isHostileClaimant(Mob mob) {

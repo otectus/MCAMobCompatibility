@@ -23,8 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class VanillaDepartures {
 
-    /** The mob a despawn check last asked about, until its tick starts; one at a time, as vanilla runs them. */
-    private static volatile Mob despawnCheck;
+    /** Mobs whose despawn check is currently running, until their own tick starts or the tick ends. */
+    private static final Set<UUID> IN_DESPAWN_CHECK = ConcurrentHashMap.newKeySet();
 
     /** Loaded traders seen with a running departure timer. */
     private static final Set<UUID> TIMED = ConcurrentHashMap.newKeySet();
@@ -34,13 +34,15 @@ public final class VanillaDepartures {
 
     /** The loader's despawn check is deciding about this mob now. */
     public static void noteDespawnCheck(Mob mob) {
-        despawnCheck = mob;
+        if (mob != null) {
+            IN_DESPAWN_CHECK.add(mob.getUUID());
+        }
     }
 
     /** This mob's own tick is starting: its despawn check, if any, is over. */
     public static void onTickStart(Mob mob) {
-        if (despawnCheck == mob) {
-            despawnCheck = null;
+        if (mob != null) {
+            IN_DESPAWN_CHECK.remove(mob.getUUID());
         }
         if (mob instanceof WanderingTrader trader && trader.getDespawnDelay() > 0) {
             TIMED.add(trader.getUUID());
@@ -53,12 +55,12 @@ public final class VanillaDepartures {
      * range -- can only mislabel a removal that comes later, such as a command between ticks.
      */
     public static void onServerTickEnd() {
-        despawnCheck = null;
+        IN_DESPAWN_CHECK.clear();
     }
 
     /** Whether this mob is being discarded by the despawn check that just asked about it. */
     public static boolean inDespawnCheck(Mob mob) {
-        return mob != null && despawnCheck == mob;
+        return mob != null && IN_DESPAWN_CHECK.contains(mob.getUUID());
     }
 
     /** Whether this trader was seen with a running timer. */
@@ -69,16 +71,15 @@ public final class VanillaDepartures {
     /** Forgets an actor that left the world. */
     public static void forget(Mob mob) {
         if (mob != null) {
-            TIMED.remove(mob.getUUID());
-            if (despawnCheck == mob) {
-                despawnCheck = null;
-            }
+            UUID id = mob.getUUID();
+            TIMED.remove(id);
+            IN_DESPAWN_CHECK.remove(id);
         }
     }
 
     /** Drops everything; called when the server stops. */
     public static void clear() {
         TIMED.clear();
-        despawnCheck = null;
+        IN_DESPAWN_CHECK.clear();
     }
 }

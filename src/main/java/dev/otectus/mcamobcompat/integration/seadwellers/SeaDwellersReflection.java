@@ -76,7 +76,7 @@ public final class SeaDwellersReflection {
             }
             Object raw = field.get(null);
             return raw instanceof EntityDataAccessor<?> accessor ? (EntityDataAccessor<Integer>) accessor : null;
-        } catch (NoSuchFieldException | IllegalAccessException | RuntimeException absent) {
+        } catch (NoSuchFieldException | IllegalAccessException | LinkageError | RuntimeException absent) {
             return null;
         }
     }

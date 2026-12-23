@@ -1,6 +1,8 @@
 package dev.otectus.mcamobcompat.character;
 
 import dev.otectus.mcamobcompat.integration.dwarfstyranny.DwarfsTyrannyAdapter;
+import dev.otectus.mcamobcompat.integration.fantasyknights.FantasyKnightsAdapter;
+import dev.otectus.mcamobcompat.integration.fantasyknights.FantasyKnightsHostileAdapter;
 import dev.otectus.mcamobcompat.integration.goblins.GoblinsTyrannyAdapter;
 import dev.otectus.mcamobcompat.integration.guardribbits.GuardRibbitsAdapter;
 import dev.otectus.mcamobcompat.integration.guardvillagers.GuardVillagersAdapter;
@@ -8,6 +10,7 @@ import dev.otectus.mcamobcompat.integration.huntersreturn.HuntersReturnAdapter;
 import dev.otectus.mcamobcompat.integration.kobolds.KoboldsAdapter;
 import dev.otectus.mcamobcompat.integration.magicrealms.MagicRealmsAdapter;
 import dev.otectus.mcamobcompat.integration.magicrealms.MagicRealmsHostileAdapter;
+import dev.otectus.mcamobcompat.integration.millager.MillagerAdapter;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsAdapter;
 import dev.otectus.mcamobcompat.integration.ribbits.RibbitsAdapter;
 import dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersAdapter;
@@ -63,6 +66,9 @@ public final class NativeCharacterAdapters {
         order.add(HuntersReturnAdapter.INSTANCE);
         order.add(ValarianConquestAdapter.INSTANCE);
         order.add(VisitingVillagersAdapter.INSTANCE);
+        order.add(FantasyKnightsAdapter.INSTANCE);
+        order.add(FantasyKnightsHostileAdapter.INSTANCE);
+        order.add(MillagerAdapter.INSTANCE);
         order.add(PillagerAdapter.INSTANCE);
         order.add(WitchAdapter.INSTANCE);
         order.add(WanderingTraderAdapter.INSTANCE);

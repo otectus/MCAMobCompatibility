@@ -126,6 +126,10 @@ public final class McaMobCompat {
             NativeCharacterAdapters.invalidate();
             ChoreSafetyHandler.invalidateConfig();
             SurrenderConfig.invalidate();
+            dev.otectus.mcamobcompat.character.TraitPolicy.invalidate();
+            dev.otectus.mcamobcompat.character.SummonedZombieVillagerPolicy.invalidate();
+            dev.otectus.mcamobcompat.integration.fantasyknights.FantasyKnightsRole.invalidate();
+            dev.otectus.mcamobcompat.integration.millager.MillagerRole.invalidate();
             // A module switched on while a world runs is activated for real -- its bindings resolved and its
             // listeners registered -- on the server thread, never on the config watcher's; clients learn the
             // server's new routing policy. Nothing is discarded for a module switched off.

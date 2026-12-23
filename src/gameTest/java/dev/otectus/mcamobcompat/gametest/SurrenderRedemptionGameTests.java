@@ -51,6 +51,7 @@ import net.minecraft.world.entity.monster.Evoker;
 import net.minecraft.world.entity.monster.Pillager;
 import net.minecraft.world.entity.monster.SpellcasterIllager;
 import net.minecraft.world.entity.monster.Vex;
+import net.minecraft.world.entity.monster.Vindicator;
 import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.WanderingTrader;
@@ -1350,6 +1351,85 @@ public final class SurrenderRedemptionGameTests {
             } finally {
                 TestPlayers.leave(redeemer);
                 TestPlayers.leave(bystander);
+            }
+        });
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "surrender_fresh", timeoutTicks = 80)
+    public static void surrenderClearsPatrollingFlagAndSkipsRaidOrStructureFreshAutoYield(GameTestHelper h) {
+        walledFloor(h);
+        ServerLevel level = h.getLevel();
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderEnabled, true);
+        ConfigAccess.pin(McaMobCompatConfig.SERVER.surrenderUnarmedSpawnChance, 1.0D);
+
+        // 1) F-04: leaveRaidAndPatrol must clear patrolling=false even after setPatrolTarget(null).
+        Pillager patroller = spawnNatural(h, EntityType.PILLAGER, new BlockPos(3, 1, 5), false);
+        patroller.setPatrolLeader(true);
+        patroller.setPatrolTarget(h.absolutePos(new BlockPos(20, 1, 20)));
+        dev.otectus.mcamobcompat.surrender.SurrenderCombat.leaveRaidAndPatrol(patroller);
+        h.assertFalse(patroller.isPatrolLeader(), "leaveRaidAndPatrol left patrolLeader=true");
+        h.assertFalse(patroller.hasPatrolTarget(), "leaveRaidAndPatrol left patrolTarget non-null");
+        h.assertFalse(dev.otectus.mcamobcompat.surrender.SurrenderCombat.isPatrollingFlag(patroller),
+                "leaveRaidAndPatrol left vanilla patrolling=true via setPatrolTarget(null) ordering bug (F-04)");
+
+        // 2) F-05: Active raid (MobSpawnType.EVENT) and Mansion structure spawns never auto-surrender on tick 0.
+        Vindicator raidVind = EntityType.VINDICATOR.create(level);
+        raidVind.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(6, 1, 5))));
+        EventHooks.finalizeMobSpawn(raidVind, level, level.getCurrentDifficultyAt(raidVind.blockPosition()),
+                MobSpawnType.EVENT, null);
+        raidVind.setCanJoinRaid(true);
+        level.addFreshEntity(raidVind);
+
+        Vindicator mansionVind = EntityType.VINDICATOR.create(level);
+        mansionVind.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 1, 5))));
+        EventHooks.finalizeMobSpawn(mansionVind, level, level.getCurrentDifficultyAt(mansionVind.blockPosition()),
+                MobSpawnType.STRUCTURE, null);
+        mansionVind.setPersistenceRequired();
+        level.addFreshEntity(mansionVind);
+
+        // 3) F-10: Concurrent despawn checks track multiple mobs simultaneously without clobbering.
+        dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.noteDespawnCheck(raidVind);
+        dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.noteDespawnCheck(mansionVind);
+        h.assertTrue(dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.inDespawnCheck(raidVind)
+                        && dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.inDespawnCheck(mansionVind),
+                "VanillaDepartures clobbered concurrent despawn check markers");
+        dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.onTickStart(raidVind);
+        h.assertFalse(dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.inDespawnCheck(raidVind),
+                "onTickStart did not clear mobA despawn marker");
+        h.assertTrue(dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.inDespawnCheck(mansionVind),
+                "onTickStart cleared unrelated mobB despawn marker");
+        dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.onServerTickEnd();
+
+        // 4) Player-caused calm surrender receives bounded despawn grace inside 128 blocks; spawn_unarmed does not.
+        ServerPlayer player = TestPlayers.join(level, "DespawnGraceTester",
+                h.absoluteVec(new Vec3(4.0D, 1.0D, 5.0D)), false);
+        Pillager playerSurrendered = spawnNatural(h, EntityType.PILLAGER, new BlockPos(4, 1, 7), false);
+        Pillager autoSurrendered = spawnNatural(h, EntityType.PILLAGER, new BlockPos(7, 1, 7), false);
+        SurrenderSystem.enterSurrendered(level, playerSurrendered, player, false, player, "low_health");
+        SurrenderSystem.enterSurrendered(level, autoSurrendered, null, false, null, "spawn_unarmed");
+
+        h.runAtTickTime(4, () -> {
+            try {
+                h.assertTrue(SurrenderState.stage(raidVind) == SurrenderStage.NONE
+                                && raidVind.canJoinRaid() && !raidVind.getMainHandItem().isEmpty(),
+                        "Raid EVENT vindicator auto-surrendered on tick 0 (F-05)");
+                h.assertTrue(SurrenderState.stage(mansionVind) == SurrenderStage.NONE
+                                && !mansionVind.getMainHandItem().isEmpty(),
+                        "Persistent STRUCTURE vindicator auto-surrendered on tick 0 (F-05)");
+                playerSurrendered.setNoActionTime(650);
+                h.assertTrue(EventHooks.checkMobDespawn(playerSurrendered)
+                                && playerSurrendered.getNoActionTime() == 0,
+                        "Player-caused calm surrender was not granted redemption despawn grace");
+                h.assertFalse(EventHooks.checkMobDespawn(autoSurrendered),
+                        "Unattended spawn_unarmed surrender must keep vanilla despawn eligibility");
+                h.succeed();
+            } finally {
+                TestPlayers.leave(player);
+                if (!patroller.isRemoved()) patroller.discard();
+                if (!raidVind.isRemoved()) raidVind.discard();
+                if (!mansionVind.isRemoved()) mansionVind.discard();
+                if (!playerSurrendered.isRemoved()) playerSurrendered.discard();
+                if (!autoSurrendered.isRemoved()) autoSurrendered.discard();
             }
         });
     }

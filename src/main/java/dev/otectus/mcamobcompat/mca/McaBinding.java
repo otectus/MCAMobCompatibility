@@ -119,12 +119,15 @@ public final class McaBinding {
     private static volatile Method getGenetics;
     private static volatile Method getGender;
 
-    /** {@code VillagerEntityMCA#getTraits()} and {@code Traits.LEFT_HANDED}: view arm handedness alignment. */
+    /** {@code VillagerEntityMCA#getTraits()} and {@code Traits} management across MCA 7.6/7.7/7.8. */
     private static volatile Method getTraits;
     private static volatile Field leftHandedTraitField;
     private static volatile Method hasTraitMethod;
     private static volatile Method addTraitMethod;
     private static volatile Method removeTraitMethod;
+    private static volatile Method getTraitsSetMethod;
+    private static volatile Method allTraitsMethod;
+    private static volatile Method traitIdMethod;
 
     /** Residency: how a proxy gets a home village, so the addons that key a deed to one find it. */
     private static volatile Method getResidency;
@@ -243,10 +246,16 @@ public final class McaBinding {
     private static volatile Method familyRemove;
     private static volatile Method familyWillBeRemembered;
 
-    /** {@code Config#getInstance()} and its {@code useMCAVoices} / {@code useVanillaVoices} flags. */
+    /** {@code Config#getInstance()} and its voice, nameplate, and zombie-villager flags. */
     private static volatile Method configInstance;
     private static volatile Field useMcaVoicesField;
     private static volatile Field useVanillaVoicesField;
+    private static volatile Field showNameTagsField;
+    private static volatile Field nameTagDistanceField;
+    private static volatile Field overwriteOriginalZombieVillagersField;
+    private static volatile Field fractionOfVanillaZombiesField;
+    private static volatile Field villagerDimensionBlacklistField;
+    private static volatile Field villagerTagBlacklistField;
 
     /** Lazy client-only lookup of {@code InteractScreen#villager}; never loaded on dedicated servers. */
     private static volatile Class<?> interactScreenClass;
@@ -522,6 +531,25 @@ public final class McaBinding {
                     addTraitMethod = add;
                     removeTraitMethod = remove;
                 }
+                Method getSet = typed(traitsClass, "getTraits", Set.class);
+                Method idAccessor = hasPublicMethod(traitType, "getId")
+                        ? typed(traitType, "getId", ResourceLocation.class)
+                        : typed(traitType, "id", String.class);
+                Method allMethod = null;
+                if (hasPublicMethod(traitsClass, "all")) {
+                    Method candidate = typed(traitsClass, "all", java.util.Collection.class);
+                    if (candidate != null && Modifier.isStatic(candidate.getModifiers())) {
+                        allMethod = candidate;
+                    }
+                } else if (hasPublicMethod(traitType, "values")) {
+                    Method candidate = typed(traitType, "values", java.util.Collection.class);
+                    if (candidate != null && Modifier.isStatic(candidate.getModifiers())) {
+                        allMethod = candidate;
+                    }
+                }
+                getTraitsSetMethod = getSet;
+                traitIdMethod = idAccessor;
+                allTraitsMethod = allMethod;
             } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
                 warnMissing("Traits.LEFT_HANDED", t);
             }
@@ -568,10 +596,33 @@ public final class McaBinding {
             configInstance = instance;
             useMcaVoicesField = mcaVoices;
             useVanillaVoicesField = vanillaVoices;
+            try {
+                Field showTags = configClass.getField("showNameTags");
+                if (showTags.getType() == boolean.class) {
+                    showNameTagsField = showTags;
+                }
+                Field tagDist = configClass.getField("nameTagDistance");
+                if (tagDist.getType() == float.class || tagDist.getType() == double.class || tagDist.getType() == int.class) {
+                    nameTagDistanceField = tagDist;
+                }
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+                showNameTagsField = null;
+                nameTagDistanceField = null;
+            }
+            overwriteOriginalZombieVillagersField = optionalConfigField(configClass, "overwriteOriginalZombieVillagers", boolean.class);
+            fractionOfVanillaZombiesField = optionalConfigField(configClass, "fractionOfVanillaZombies", float.class);
+            villagerDimensionBlacklistField = optionalConfigField(configClass, "villagerDimensionBlacklist", List.class);
+            villagerTagBlacklistField = optionalConfigField(configClass, "villagerTagBlacklist", List.class);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
             configInstance = null;
             useMcaVoicesField = null;
             useVanillaVoicesField = null;
+            showNameTagsField = null;
+            nameTagDistanceField = null;
+            overwriteOriginalZombieVillagersField = null;
+            fractionOfVanillaZombiesField = null;
+            villagerDimensionBlacklistField = null;
+            villagerTagBlacklistField = null;
             warnMissing("Config.voices", t);
         }
     }
@@ -2086,6 +2137,9 @@ public final class McaBinding {
         hasTraitMethod = null;
         addTraitMethod = null;
         removeTraitMethod = null;
+        getTraitsSetMethod = null;
+        allTraitsMethod = null;
+        traitIdMethod = null;
         getResidency = null;
         seekHome = null;
         getHomeVillage = null;
@@ -2131,9 +2185,309 @@ public final class McaBinding {
         configInstance = null;
         useMcaVoicesField = null;
         useVanillaVoicesField = null;
+        showNameTagsField = null;
+        nameTagDistanceField = null;
+        overwriteOriginalZombieVillagersField = null;
+        fractionOfVanillaZombiesField = null;
+        villagerDimensionBlacklistField = null;
+        villagerTagBlacklistField = null;
         interactScreenClass = null;
         interactScreenVillagerField = null;
         FAILURES.clear();
+    }
+
+    private static Field optionalConfigField(Class<?> configClass, String name, Class<?> expectedType) {
+        try {
+            Field f = configClass.getField(name);
+            return expectedType.isAssignableFrom(f.getType()) ? f : null;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /** Whether MCA's {@code overwriteOriginalZombieVillagers} config is enabled (defaults true when unbound). */
+    public static boolean mcaOverwriteOriginalZombieVillagers() {
+        Method instance = configInstance;
+        Field field = overwriteOriginalZombieVillagersField;
+        if (instance == null || field == null) {
+            return true;
+        }
+        try {
+            Object cfg = instance.invoke(null);
+            return cfg == null || field.getBoolean(cfg);
+        } catch (Throwable t) {
+            overwriteOriginalZombieVillagersField = null;
+            return true;
+        }
+    }
+
+    /** MCA's {@code fractionOfVanillaZombies} probability in [0, 1] (defaults 0.0F when unbound). */
+    public static float mcaFractionOfVanillaZombies() {
+        Method instance = configInstance;
+        Field field = fractionOfVanillaZombiesField;
+        if (instance == null || field == null) {
+            return 0.0F;
+        }
+        try {
+            Object cfg = instance.invoke(null);
+            if (cfg == null) {
+                return 0.0F;
+            }
+            float f = field.getFloat(cfg);
+            return Float.isFinite(f) ? Math.max(0.0F, Math.min(1.0F, f)) : 0.0F;
+        } catch (Throwable t) {
+            fractionOfVanillaZombiesField = null;
+            return 0.0F;
+        }
+    }
+
+    /** Whether MCA's {@code villagerDimensionBlacklist} excludes {@code dimensionId}. */
+    public static boolean mcaIsDimensionBlacklisted(String dimensionId) {
+        if (dimensionId == null || dimensionId.isEmpty()) {
+            return false;
+        }
+        Method instance = configInstance;
+        Field field = villagerDimensionBlacklistField;
+        if (instance == null || field == null) {
+            return false;
+        }
+        try {
+            Object cfg = instance.invoke(null);
+            Object raw = cfg == null ? null : field.get(cfg);
+            return raw instanceof List<?> list && list.contains(dimensionId);
+        } catch (Throwable t) {
+            villagerDimensionBlacklistField = null;
+            return false;
+        }
+    }
+
+    /** Whether any tag in {@code entityTags} appears in MCA's {@code villagerTagBlacklist}. */
+    public static boolean mcaHasBlacklistedTag(Set<String> entityTags) {
+        if (entityTags == null || entityTags.isEmpty()) {
+            return false;
+        }
+        Method instance = configInstance;
+        Field field = villagerTagBlacklistField;
+        if (instance == null || field == null) {
+            return false;
+        }
+        try {
+            Object cfg = instance.invoke(null);
+            Object raw = cfg == null ? null : field.get(cfg);
+            if (raw instanceof List<?> list) {
+                for (Object entry : list) {
+                    if (entry instanceof String s && entityTags.contains(s)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (Throwable t) {
+            villagerTagBlacklistField = null;
+            return false;
+        }
+    }
+
+    /** Whether MCA's own {@code Config.showNameTags} is enabled (defaults true when unbound). */
+    public static boolean mcaShowNameTags() {
+        Method instance = configInstance;
+        Field field = showNameTagsField;
+        if (instance == null || field == null) {
+            return true;
+        }
+        try {
+            Object cfg = instance.invoke(null);
+            return cfg == null || field.getBoolean(cfg);
+        } catch (Throwable t) {
+            showNameTagsField = null;
+            return true;
+        }
+    }
+
+    /** MCA's own {@code Config.nameTagDistance} in blocks (defaults 20.0F when unbound, clamped to [1, 64]). */
+    public static float mcaNameTagDistance() {
+        Method instance = configInstance;
+        Field field = nameTagDistanceField;
+        if (instance == null || field == null) {
+            return 20.0F;
+        }
+        try {
+            Object cfg = instance.invoke(null);
+            if (cfg == null) {
+                return 20.0F;
+            }
+            Object raw = field.get(cfg);
+            if (raw instanceof Number n) {
+                float d = n.floatValue();
+                return Float.isFinite(d) ? Math.max(1.0F, Math.min(64.0F, d)) : 20.0F;
+            }
+        } catch (Throwable t) {
+            nameTagDistanceField = null;
+        }
+        return 20.0F;
+    }
+
+    /** Whether MCA's trait list can be inspected and filtered on this MCA build. */
+    public static boolean canManageTraits() {
+        return getTraits != null && getTraitsSetMethod != null && removeTraitMethod != null && traitIdMethod != null;
+    }
+
+    /**
+     * All trait ids currently registered in MCA (including add-on traits), normalized to
+     * {@code namespace:path} (bare 7.6 ids default to {@code mca:<id>}). Empty when unbound.
+     */
+    public static Set<String> allRegisteredTraitIds() {
+        Method all = allTraitsMethod;
+        Method idReader = traitIdMethod;
+        if (all == null || idReader == null) {
+            return Set.of();
+        }
+        try {
+            Object raw = all.invoke(null);
+            if (!(raw instanceof java.util.Collection<?> collection)) {
+                return Set.of();
+            }
+            Set<String> ids = new java.util.LinkedHashSet<>();
+            for (Object trait : collection) {
+                String canonical = canonicalTraitId(trait, idReader);
+                if (canonical != null) {
+                    ids.add(canonical);
+                }
+            }
+            return Set.copyOf(ids);
+        } catch (Throwable t) {
+            allTraitsMethod = null;
+            retire("Traits.all", t);
+            return Set.of();
+        }
+    }
+
+    /** Active trait ids on {@code entity}, normalized to {@code namespace:path}. */
+    public static List<String> traitIds(Entity entity) {
+        Method traitsAccessor = getTraits;
+        Method setAccessor = getTraitsSetMethod;
+        Method idReader = traitIdMethod;
+        if (traitsAccessor == null || setAccessor == null || idReader == null || !isBoundVillager(entity)) {
+            return List.of();
+        }
+        try {
+            Object traits = traitsAccessor.invoke(entity);
+            if (traits == null) {
+                return List.of();
+            }
+            Object raw = setAccessor.invoke(traits);
+            if (!(raw instanceof Set<?> active) || active.isEmpty()) {
+                return List.of();
+            }
+            List<String> result = new ArrayList<>(active.size());
+            for (Object trait : active) {
+                String canonical = canonicalTraitId(trait, idReader);
+                if (canonical != null) {
+                    result.add(canonical);
+                }
+            }
+            return List.copyOf(result);
+        } catch (Throwable t) {
+            getTraitsSetMethod = null;
+            retire("Traits.getTraits", t);
+            return List.of();
+        }
+    }
+
+    /**
+     * Removes every trait on {@code entity} whose canonical {@code namespace:path} id matches
+     * {@code predicate}. Never adds or rerolls any trait. Returns the number of traits removed.
+     */
+    public static int removeTraits(Entity entity, java.util.function.Predicate<String> predicate) {
+        Method traitsAccessor = getTraits;
+        Method setAccessor = getTraitsSetMethod;
+        Method remover = removeTraitMethod;
+        Method idReader = traitIdMethod;
+        if (predicate == null || traitsAccessor == null || setAccessor == null || remover == null
+                || idReader == null || !isBoundVillager(entity)) {
+            return 0;
+        }
+        try {
+            Object traits = traitsAccessor.invoke(entity);
+            if (traits == null) {
+                return 0;
+            }
+            Object raw = setAccessor.invoke(traits);
+            if (!(raw instanceof Set<?> active) || active.isEmpty()) {
+                return 0;
+            }
+            List<Object> toRemove = new ArrayList<>();
+            for (Object trait : List.copyOf(active)) {
+                String canonical = canonicalTraitId(trait, idReader);
+                if (canonical != null && predicate.test(canonical)) {
+                    toRemove.add(trait);
+                }
+            }
+            for (Object trait : toRemove) {
+                remover.invoke(traits, trait);
+            }
+            if (!toRemove.isEmpty()) {
+                entity.refreshDimensions();
+            }
+            return toRemove.size();
+        } catch (Throwable t) {
+            removeTraitMethod = null;
+            retire("Traits.removeTrait", t);
+            return 0;
+        }
+    }
+
+    /**
+     * Removes ALL active traits on {@code entity}, including registered add-on traits, without
+     * rerolling replacements. Returns the number of traits removed.
+     */
+    public static int clearAllTraits(Entity entity) {
+        Method traitsAccessor = getTraits;
+        Method setAccessor = getTraitsSetMethod;
+        Method remover = removeTraitMethod;
+        if (traitsAccessor == null || setAccessor == null || remover == null || !isBoundVillager(entity)) {
+            return 0;
+        }
+        try {
+            Object traits = traitsAccessor.invoke(entity);
+            if (traits == null) {
+                return 0;
+            }
+            Object raw = setAccessor.invoke(traits);
+            if (!(raw instanceof Set<?> active) || active.isEmpty()) {
+                return 0;
+            }
+            List<Object> snapshot = List.copyOf(active);
+            for (Object trait : snapshot) {
+                remover.invoke(traits, trait);
+            }
+            if (!snapshot.isEmpty()) {
+                entity.refreshDimensions();
+            }
+            return snapshot.size();
+        } catch (Throwable t) {
+            removeTraitMethod = null;
+            retire("Traits.removeTrait", t);
+            return 0;
+        }
+    }
+
+    private static String canonicalTraitId(Object trait, Method idReader) throws ReflectiveOperationException {
+        if (trait == null) {
+            return null;
+        }
+        Object rawId = idReader.invoke(trait);
+        if (rawId == null) {
+            return null;
+        }
+        if (rawId instanceof ResourceLocation rl) {
+            return rl.toString().toLowerCase(Locale.ROOT);
+        }
+        String text = rawId.toString().trim().toLowerCase(Locale.ROOT);
+        if (text.isEmpty()) {
+            return null;
+        }
+        return text.contains(":") ? text : "mca:" + text;
     }
 
     /**

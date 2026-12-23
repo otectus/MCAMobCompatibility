@@ -417,6 +417,9 @@ public final class GuardProxy {
                 McaMobCompat.debug("Proxy initialisation for guard {} was rejected", guard.getUUID());
                 return null;
             }
+            // Apply server-authoritative trait generation policy ONCE before traits affect stats,
+            // appearance, persistence, syncing, or CharacterIdentityCreatedEvent listeners.
+            dev.otectus.mcamobcompat.character.TraitPolicy.applyToNewIdentity(guard, proxy, adapter);
             applyVillagerData(proxy, guard, false);
             hide(proxy);
             proxy.setPersistenceRequired();

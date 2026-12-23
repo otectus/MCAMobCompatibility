@@ -30,6 +30,8 @@ public final class McaEntities {
 
     public static final ResourceLocation MALE_VILLAGER = McaMobCompat.location(ModIds.MCA, "male_villager");
     public static final ResourceLocation FEMALE_VILLAGER = McaMobCompat.location(ModIds.MCA, "female_villager");
+    public static final ResourceLocation MALE_ZOMBIE_VILLAGER = McaMobCompat.location(ModIds.MCA, "male_zombie_villager");
+    public static final ResourceLocation FEMALE_ZOMBIE_VILLAGER = McaMobCompat.location(ModIds.MCA, "female_zombie_villager");
 
     /**
      * The authoritative set of MCA villager types, as a Java constant.
@@ -45,6 +47,7 @@ public final class McaEntities {
      * be free to attack them.
      */
     private static final Set<ResourceLocation> VILLAGER_IDS = Set.of(MALE_VILLAGER, FEMALE_VILLAGER);
+    private static final Set<ResourceLocation> ZOMBIE_VILLAGER_IDS = Set.of(MALE_ZOMBIE_VILLAGER, FEMALE_ZOMBIE_VILLAGER);
 
     /**
      * Id of the tag holding extra entity types to treat as MCA villagers, for packs running an MCA
@@ -93,6 +96,16 @@ public final class McaEntities {
             additionalVillagers = resolved;
         }
         return resolved;
+    }
+
+    /** True for an MCA zombie villager ({@code mca:male_zombie_villager} or {@code mca:female_zombie_villager}). */
+    public static boolean isMcaZombieVillager(Entity entity) {
+        return entity != null && isMcaZombieVillager(entity.getType());
+    }
+
+    /** True for an MCA zombie villager entity type. Null-safe. */
+    public static boolean isMcaZombieVillager(EntityType<?> type) {
+        return type != null && ZOMBIE_VILLAGER_IDS.contains(EntityType.getKey(type));
     }
 
     /** The canonical MCA villager ids, for logs and command output. */

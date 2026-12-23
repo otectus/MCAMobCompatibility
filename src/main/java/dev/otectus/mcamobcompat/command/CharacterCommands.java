@@ -484,6 +484,11 @@ public final class CharacterCommands {
             line(source, ChatFormatting.WHITE, "  adapter " + adapter.id() + " (" + adapter.displayName() + " "
                     + adapter.module().installedVersion().orElse("?") + "), bridged " + onOff(NativeCharacterAdapters.bridging(actor) != null)
                     + ", MCA interaction " + onOff(adapter.opensMcaInteraction()) + ", appearance " + adapter.appearanceMode());
+            if (NativeCharacterAdapters.bridging(actor) == null) {
+                line(source, ChatFormatting.YELLOW, "  rejection: moduleActive=" + adapter.isActive()
+                        + ", bridgesActor=" + adapter.bridgesActor(actor)
+                        + ", bindingProblem=" + adapter.bindingProblem().orElse("none"));
+            }
             line(source, ChatFormatting.WHITE, "  role line: " + roleLine(actor, adapter).getString());
             Set<Capability> have = adapter.capabilities(actor);
             EnumSet<Capability> missing = EnumSet.allOf(Capability.class);
@@ -538,6 +543,23 @@ public final class CharacterCommands {
         } else if (actor == null && !GuardProxy.isProxy(target)) {
             line(source, ChatFormatting.YELLOW, "  not a native actor or a hidden identity");
         }
+        net.minecraft.world.entity.MobSpawnType spawnReason =
+                dev.otectus.mcamobcompat.character.SpawnProvenance.of(target);
+        if (spawnReason != null) {
+            line(source, ChatFormatting.GRAY, "  spawn provenance: " + spawnReason.name());
+        }
+        if (target.getPersistentData().contains(
+                dev.otectus.mcamobcompat.character.SummonedZombieVillagerPolicy.KEY_DECISION)) {
+            String zvRoute = target.getPersistentData().getString(
+                    dev.otectus.mcamobcompat.character.SummonedZombieVillagerPolicy.KEY_DECISION);
+            String summoner = target.getPersistentData().getString(
+                    dev.otectus.mcamobcompat.character.SummonedZombieVillagerPolicy.KEY_SUMMONER);
+            boolean visualTag = target.getTags().contains(
+                    dev.otectus.mcamobcompat.character.SummonedZombieVillagerPolicy.TAG_UNDEAD_VISUAL);
+            line(source, ChatFormatting.WHITE, "  summoned zombie villager: route=" + zvRoute
+                    + (summoner.isEmpty() ? "" : ", summoner=" + summoner)
+                    + ", visualBridgeTag=" + visualTag);
+        }
         if (entry == null) {
             line(source, ChatFormatting.YELLOW, "  no record" + (actor != null && actor.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
                     ? ", but it names a person: " + actor.getPersistentData().getUUID(GuardProxy.KEY_PROXY) : ""));
@@ -564,6 +586,13 @@ public final class CharacterCommands {
         line(source, identity == null ? ChatFormatting.YELLOW : ChatFormatting.GREEN, "  identity "
                 + (identity == null ? "not loaded" : "loaded, " + BuiltInRegistries.VILLAGER_PROFESSION.getKey(
                 identity.getVillagerData().getProfession())));
+        if (identity != null) {
+            boolean traitPolicyApplied = identity.getPersistentData().getBoolean(
+                    dev.otectus.mcamobcompat.character.TraitPolicy.KEY_TRAITS_POLICY_APPLIED);
+            java.util.List<String> traits = McaBinding.traitIds(identity);
+            line(source, ChatFormatting.GRAY, "  traits: " + (traits.isEmpty() ? "none" : String.join(", ", traits))
+                    + " (policyApplied=" + traitPolicyApplied + ")");
+        }
         List<GuardIdentityData.Transition> journal = entry.journal();
         for (int i = Math.max(0, journal.size() - 3); i < journal.size(); i++) {
             GuardIdentityData.Transition transition = journal.get(i);

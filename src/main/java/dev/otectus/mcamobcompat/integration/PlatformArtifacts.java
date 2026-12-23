@@ -32,7 +32,7 @@ public final class PlatformArtifacts {
             ModIds.GUARD_VILLAGERS, ModIds.RECRUITS, ModIds.SEA_DWELLERS, ModIds.VINERY,
             ModIds.RIBBITS, ModIds.GUARD_RIBBITS, ModIds.KOBOLDS, ModIds.DWARFS_TYRANNY, ModIds.GOBLINS_TYRANNY,
             ModIds.MAGIC_REALMS, ModIds.HUNTERS_RETURN, ModIds.VALARIAN_CONQUEST,
-            ModIds.VISITING_VILLAGERS, ModIds.BOUNTIFUL_NPC);
+            ModIds.VISITING_VILLAGERS, ModIds.BOUNTIFUL_NPC, ModIds.FANTASY_KNIGHTS, ModIds.MILLAGER);
 
     /**
      * The audited builds of the mods an accessory integration reaches inside of, by mod id.

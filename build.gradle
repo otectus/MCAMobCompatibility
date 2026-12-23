@@ -90,6 +90,7 @@ neoForge {
  * vanilla characters need nothing but MCA.
  */
 def gameTestNamespaces() {
+    if (project.hasProperty('gameTestNamespaces')) return project.property('gameTestNamespaces').toString()
     if (project.hasProperty('mcaOnly')) {
         return 'mcamobcompat_vanilla'
     }
@@ -119,6 +120,9 @@ def gameTestNamespaces() {
     if (project.hasProperty('withBountiful') || project.hasProperty('withAll041')) namespaces << 'mcamobcompat_bountiful'
     // MCA: Crime's law on a recruit's person: needs both mods.
     if (project.hasProperty('withCrime') && project.hasProperty('withRecruits')) namespaces << 'mcamobcompat_crime_recruits'
+    if (project.hasProperty('withSmallShips')) namespaces << 'mcamobcompat_smallships'
+    if (project.hasProperty('withFantasyKnights')) namespaces << 'mcamobcompat_fantasyknights'
+    if (project.hasProperty('withMillager')) namespaces << 'mcamobcompat_millager'
     return namespaces.join(',')
 }
 
@@ -180,7 +184,8 @@ dependencies {
     }
     if (project.hasProperty('withIrons') || project.hasProperty('ironsRestartPhase')
             || project.hasProperty('withRibbits') || project.hasProperty('withGuardRibbits')
-            || project.hasProperty('withGoblins') || project.hasProperty('withAll038')
+            || project.hasProperty('withGoblins') || project.hasProperty('withBornInChaos')
+            || project.hasProperty('withAll038')
             || project.hasProperty('withMagicRealms') || project.hasProperty('withAll041')) {
         localRuntime("software.bernie.geckolib:geckolib-neoforge-1.21.1:${dev_geckolib_irons_version}") { transitive = false }
     } else if (project.hasProperty('withSwem') || project.hasProperty('withIcy116') || project.hasProperty('withCrime') || project.hasProperty('withSeaDwellers')) {
@@ -283,6 +288,24 @@ dependencies {
         localRuntime("maven.modrinth:lithostitched:${dev_lithostitched_version}") { transitive = false }
         localRuntime files("${auditModsDir}/bountiful_npc-neoforge-1.21.1-1.1.0.jar")
     }
+    if (project.hasProperty('withSmallShips')) {
+        localRuntime("maven.modrinth:rGWEHQrP:${dev_smallships_version}") { transitive = false }
+    }
+    if (project.hasProperty('withBornInChaos')) {
+        localRuntime("maven.modrinth:1kcHy4de:${dev_borninchaos_version}") { transitive = false }
+    }
+    if (project.hasProperty('withFantasyKnights')) {
+        localRuntime("maven.modrinth:zPjzMzn9:${dev_fantasyknights_version}") { transitive = false }
+    }
+    if (project.hasProperty('withMillager')) {
+        localRuntime("maven.modrinth:DFGcsxUu:${dev_millager_version}") { transitive = false }
+    }
+    if (project.hasProperty('withSimpleBlood')) {
+        localRuntime("maven.modrinth:l7Ddlxg5:${dev_simpleblood_version}") { transitive = false }
+    }
+    if (project.hasProperty('withLythrooSimpleBlood')) {
+        localRuntime("maven.modrinth:lAKYDTAr:${dev_lythroo_simpleblood_version}") { transitive = false }
+    }
     // -PwithCrime -PcrimeJar=<path to a built NeoForge 1.21.1 MCA: Crime jar> runs the mcamobcompat_crime
     // suite: Crime's effects on a hidden proxy reach the guard. Crime is not a dependency of this mod.
     if (project.hasProperty('withCrime')) {
@@ -348,6 +371,9 @@ tasks.register('checkJarContents') {
                          'com/yungnickyoung/minecraft/ribbits/', 'com/yungnickyoung/minecraft/yungsapi/',
                          'sunbatheproductions28/guardribbits/', 'net/salju/kobolds/',
                          'net/nyra/dwarfstyranny/', 'goblinstyranny/',
+                         'com/javic/villagerpatrols/', 'org/lzyzl/millager/',
+                         'net/mcreator/borninchaosv/', 'com/talhanation/smallships/',
+                         'io/redspace/simpleblood/', 'com/simpleblood/',
                          'neoforge/net/mca/', 'neoforge/net/conczin/mca/', 'forge/net/mca/', 'net/mca/', 'forge/net/conczin/mca/',
                          'net/conczin/mca/', 'dev/architectury/',
                          // The GameTest mod is its own source set and must never reach this jar.
@@ -377,6 +403,9 @@ tasks.register('checkJarContents') {
                               'net/mcreator/valarian_conquest', 'net/redstonegames/visitingvillagers',
                               'com/p1nero/bountiful_npc', 'com/p1nero/dialog_lib',
                               'io/ejekta/bountiful', 'io/ejekta/kambrik',
+                              'com/javic/villagerpatrols', 'org/lzyzl/millager',
+                              'net/mcreator/borninchaosv', 'com/talhanation/smallships',
+                              'io/redspace/simpleblood', 'com/simpleblood',
                               // Optional mods' dotted names that no class may hold at all.
                               'tallestegg.guardvillagers', 'com.alaharranhonor.swem',
                               'mokiyoki.enhancedanimals', 'com.dragn0007', 'icy.betterhorses',
@@ -393,7 +422,10 @@ tasks.register('checkJarContents') {
                               'com.yungnickyoung.minecraft.ribbits', 'com.yungnickyoung.minecraft.yungsapi',
                               'sunbatheproductions28.guardribbits', 'net.salju.kobolds',
                               'net.nyra.dwarfstyranny', 'goblinstyranny.',
-                              'net.redstonegames.visitingvillagers', 'baguchan.bagus_lib']
+                              'net.redstonegames.visitingvillagers', 'baguchan.bagus_lib',
+                              'com.javic.villagerpatrols', 'org.lzyzl.millager',
+                              'net.mcreator.borninchaosv', 'com.talhanation.smallships',
+                              'io.redspace.simpleblood', 'com.simpleblood']
         // Dotted form is a Class.forName or Mixin target name. Each root may appear only in the exact
         // class files listed -- the reflective bindings and the optional hooks -- and no prefix matches.
         def dottedAllowlist = [

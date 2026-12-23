@@ -187,6 +187,18 @@ public final class ModIds {
     /** P1nero's Dialog Lib (optional Forge 1.20.1 receptionist dialogue UI). */
     public static final String P1NERO_DL = "p1nero_dl";
 
+    /**
+     * Fantasy Knights &amp; Factions ({@code villagerpatrols}).
+     * Audited at 1.0.3 on Forge 1.20.1 and 1.0.3b on NeoForge 1.21.1.
+     */
+    public static final String FANTASY_KNIGHTS = "villagerpatrols";
+
+    /**
+     * Millager: Village Defenders ({@code millager}).
+     * Audited at 0.7.7 on both Forge 1.20.1 and NeoForge 1.21.1.
+     */
+    public static final String MILLAGER = "millager";
+
     private ModIds() {
     }
 }

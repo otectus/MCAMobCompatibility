@@ -164,10 +164,11 @@ public final class SurrenderCombat {
             raider.setWave(0);
         }
         if (actor instanceof PatrollingMonster patroller) {
-            patroller.setPatrolLeader(false);
-            // PatrollingMonster#setPatrolLeader(false) sets patrolling=true in vanilla; clear explicitly after.
-            clearPatrollingFlag(patroller);
+            // Both setPatrolTarget(null) AND setPatrolLeader(false) unconditionally set patrolling=true
+            // in vanilla PatrollingMonster; clearPatrollingFlag MUST execute last.
             patroller.setPatrolTarget(null);
+            patroller.setPatrolLeader(false);
+            clearPatrollingFlag(patroller);
         }
         SurrenderState.markLeftRaid(actor);
     }
@@ -254,6 +255,18 @@ public final class SurrenderCombat {
             if (running.isRunning() && !(goal instanceof FloatGoal) && !(goal instanceof SurrenderCalmGoal)) {
                 running.stop();
             }
+        }
+    }
+
+    /** Reads {@code PatrollingMonster#patrolling} without widening vanilla visibility. */
+    public static boolean isPatrollingFlag(PatrollingMonster patroller) {
+        if (patroller == null || PATROLLING_FIELD == null) {
+            return false;
+        }
+        try {
+            return PATROLLING_FIELD.getBoolean(patroller);
+        } catch (IllegalAccessException | RuntimeException ignored) {
+            return false;
         }
     }
 

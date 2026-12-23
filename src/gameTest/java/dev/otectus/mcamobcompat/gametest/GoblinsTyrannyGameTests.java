@@ -160,7 +160,7 @@ public final class GoblinsTyrannyGameTests {
                         h.assertTrue(flags != null && (flags & ProxyPairs.Policy.BRIDGES) != 0
                                         && (flags & ProxyPairs.Policy.ROUTES) == 0
                                         && (flags & ProxyPairs.Policy.MCA_APPEARANCE) != 0
-                                        && ProxyPairs.fingerprint(merchant, merchantPerson).endsWith("/false/true/" + h.getLevel().dimension().location()),
+                                        && ProxyPairs.fingerprint(merchant, merchantPerson).endsWith("/false/true/0/0/" + h.getLevel().dimension().location()),
                                 "Expected visual-only pair in OFF/ON mode");
                         h.assertTrue(McaBinding.isMarkedVisitor(merchantPerson),
                                 "Visual-only proxy must be VISITOR");

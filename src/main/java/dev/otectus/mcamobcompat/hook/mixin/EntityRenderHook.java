@@ -47,7 +47,8 @@ public abstract class EntityRenderHook {
                                                      int packedLight, CallbackInfo callback) {
         if (entity instanceof Mob actor) {
             CharacterRenderHandler.onPostRenderNonLivingMob(
-                    (EntityRenderDispatcher) (Object) this, actor, x, y, z, partialTick, poseStack, bufferSource);
+                    (EntityRenderDispatcher) (Object) this, actor, x, y, z, partialTick,
+                    poseStack, bufferSource, packedLight);
         }
     }
 }

@@ -10,6 +10,7 @@ import dev.otectus.mcamobcompat.character.CharacterActions;
 import dev.otectus.mcamobcompat.character.CharacterBridge;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.character.SpawnProvenance;
 import dev.otectus.mcamobcompat.integration.huntersreturn.HuntersReturnBridge;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
@@ -28,6 +29,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TraceableEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -41,11 +43,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
 import java.lang.ref.WeakReference;
-import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -88,7 +91,6 @@ public final class SurrenderSystem {
     private static final Map<UUID, WeakReference<Mob>> ACTIVE_ACTORS = new ConcurrentHashMap<>();
     private static final Map<HintKey, Long> HINT_COOLDOWNS = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> PLAYER_AUTO_HINT_COOLDOWNS = new ConcurrentHashMap<>();
-    private static final Map<Class<?>, Optional<Method>> SUMMON_OWNER_METHODS = new ConcurrentHashMap<>();
 
     private SurrenderSystem() {
     }
@@ -120,7 +122,7 @@ public final class SurrenderSystem {
             return false;
         }
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
-        return adapter != null && adapter.hostileRole();
+        return adapter != null && adapter.allowsSurrender(actor);
     }
 
     /** Records the primary target of a player's melee swing so sweep hits can be excluded later. */
@@ -143,6 +145,16 @@ public final class SurrenderSystem {
         boolean normallyArmed = SurrenderWeapons.isNormallyArmed(actor);
         if (normallyArmed) {
             SurrenderState.markHadUsableWeapon(actor);
+        }
+        // Active raid waves (MobSpawnType.EVENT / active raid) and persistent structure garrisons
+        // (e.g., Woodland Mansion Vindicators) must never auto-surrender on tick 0 before combat.
+        MobSpawnType spawnType = SpawnProvenance.of(actor);
+        boolean activeRaidSpawn = spawnType == MobSpawnType.EVENT
+                || (actor instanceof Raider raider && (raider.hasActiveRaid() || raider.getCurrentRaid() != null));
+        boolean persistentOrStructureSpawn = spawnType == MobSpawnType.STRUCTURE || actor.isPersistenceRequired();
+        if (activeRaidSpawn || persistentOrStructureSpawn) {
+            SurrenderState.markSpawnRolled(actor);
+            return;
         }
         boolean elite = isElite(actor);
         double roll = actor.getRandom().nextDouble();
@@ -288,7 +300,8 @@ public final class SurrenderSystem {
         if (SurrenderState.hasLeftRaid(actor)
                 && ((actor instanceof Raider raider && (raider.canJoinRaid() || raider.getCurrentRaid() != null))
                     || (actor instanceof PatrollingMonster patroller
-                        && (patroller.isPatrolLeader() || patroller.hasPatrolTarget())))) {
+                        && (patroller.isPatrolLeader() || patroller.hasPatrolTarget()
+                            || SurrenderCombat.isPatrollingFlag(patroller))))) {
             SurrenderCombat.leaveRaidAndPatrol(actor);
         }
 
@@ -553,36 +566,97 @@ public final class SurrenderSystem {
         return false;
     }
 
-    /** Cancels summons, fangs or projectiles freshly spawned by a calm surrendered actor. */
+    /** Fast O(1) guard: true only when at least one mob is currently tracked in an active surrender state. */
+    public static boolean hasActiveActors() {
+        return !ACTIVE_ACTORS.isEmpty();
+    }
+
+    /**
+     * Cancels summons, fangs, or projectiles freshly spawned by a calm surrendered actor.
+     *
+     * <p>Exits immediately on the wrong logical side, when surrender is disabled, when no calm
+     * surrendered actors exist, or when {@code spawned} is an irrelevant entity kind (vehicles,
+     * boats, decorations, pickups, players, ordinary pets, or mounts). Walks indirect ownership
+     * chains with a strict depth cap and cycle detection, resolves UUIDs without loading chunks,
+     * and cancels only when a live, unremoved, same-server calm surrendered {@link Mob} is proven.
+     */
     public static boolean shouldCancelSummonOrProjectile(Entity spawned) {
-        if (spawned == null || spawned.level().isClientSide || !SurrenderConfig.enabled()) {
+        if (spawned == null || spawned.level().isClientSide || !SurrenderConfig.enabled()
+                || ACTIVE_ACTORS.isEmpty()) {
             return false;
         }
-        if (spawned instanceof TraceableEntity traceable && traceable.getOwner() instanceof Mob owner) {
-            return SurrenderState.isCalm(owner);
+        if (!OwnerResolvers.isCandidateAttackOrSummon(spawned)) {
+            return false;
         }
-        if (spawned instanceof Vex vex && vex.getOwner() != null) {
-            return SurrenderState.isCalm(vex.getOwner());
+        MinecraftServer server = spawned.getServer();
+        if (server == null || !(spawned.level() instanceof ServerLevel level)) {
+            return false;
         }
-        if (spawned instanceof OwnableEntity ownable) {
-            UUID ownerId = ownable.getOwnerUUID();
-            if (ownerId != null && ACTIVE_ACTORS.containsKey(ownerId)) {
-                WeakReference<Mob> ref = ACTIVE_ACTORS.get(ownerId);
-                Mob owner = ref == null ? null : ref.get();
-                return owner != null && SurrenderState.isCalm(owner);
+        Mob calmOwner = resolveCalmOwner(level, server, spawned);
+        return calmOwner != null;
+    }
+
+    /**
+     * Walks the owner chain of {@code spawned} up to {@link OwnerResolvers#MAX_CHAIN_DEPTH} steps
+     * with cycle detection, returning the owning calm surrendered {@link Mob} or {@code null}.
+     */
+    private static Mob resolveCalmOwner(ServerLevel level, MinecraftServer server, Entity spawned) {
+        Set<Entity> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        Entity current = spawned;
+        for (int depth = 0; depth < OwnerResolvers.MAX_CHAIN_DEPTH && current != null; depth++) {
+            if (!visited.add(current)) {
+                return null;
             }
-        }
-        Method ownerGetter = SUMMON_OWNER_METHODS
-                .computeIfAbsent(spawned.getClass(), cls -> OwnerGetters.find(cls, Entity.class)).orElse(null);
-        if (ownerGetter != null) {
-            try {
-                if (ownerGetter.invoke(spawned) instanceof Mob owner) {
-                    return SurrenderState.isCalm(owner);
+            OwnerResolvers.OwnerStep step = OwnerResolvers.resolveDirectOwner(current);
+            if (step.isEmpty()) {
+                return null;
+            }
+            Entity next = step.entity();
+            if (next == null && step.uuid() != null) {
+                next = resolveLoadedOwnerWithoutLoadingChunks(level, server, step.uuid());
+            }
+            if (next == null) {
+                return null;
+            }
+            if (next instanceof Player) {
+                return null;
+            }
+            if (next instanceof Mob mob) {
+                if (isProvenCalmOwner(mob, server)) {
+                    return mob;
                 }
-            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // Indirect summon (e.g. projectile -> summon -> surrendered caster): continue walking chain.
+            }
+            current = next;
+        }
+        return null;
+    }
+
+    private static Entity resolveLoadedOwnerWithoutLoadingChunks(ServerLevel level, MinecraftServer server, UUID ownerId) {
+        WeakReference<Mob> ref = ACTIVE_ACTORS.get(ownerId);
+        if (ref != null) {
+            Mob tracked = ref.get();
+            if (tracked != null && !tracked.isRemoved() && tracked.getServer() == server) {
+                return tracked;
+            }
+            if (tracked == null || tracked.isRemoved() || tracked.getServer() != server) {
+                ACTIVE_ACTORS.remove(ownerId, ref);
             }
         }
-        return false;
+        // ServerLevel#getEntity(UUID) checks only currently loaded entities and never loads chunks.
+        Entity loaded = level.getEntity(ownerId);
+        if (loaded != null && !loaded.isRemoved() && loaded.getServer() == server) {
+            return loaded;
+        }
+        return null;
+    }
+
+    private static boolean isProvenCalmOwner(Mob candidate, MinecraftServer expectedServer) {
+        return candidate != null
+                && candidate.isAlive()
+                && !candidate.isRemoved()
+                && candidate.getServer() == expectedServer
+                && SurrenderState.isCalm(candidate);
     }
 
     /** Re-asserts raid departure and marks loaded spawns rolled when an entity joins a server level. */
@@ -684,6 +758,7 @@ public final class SurrenderSystem {
         ACTIVE_ACTORS.clear();
         HINT_COOLDOWNS.clear();
         PLAYER_AUTO_HINT_COOLDOWNS.clear();
+        OwnerResolvers.clear();
     }
 
     private static boolean isDirectPrimaryPlayerMelee(DamageSource source, Mob victim) {

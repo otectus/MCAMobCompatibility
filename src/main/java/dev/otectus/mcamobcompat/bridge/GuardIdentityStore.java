@@ -294,6 +294,121 @@ public final class GuardIdentityStore {
         }
     }
 
+    /**
+     * Reads hearts for any bridged character (actor or hidden proxy) or MCA villager without creating
+     * a record. Uses live MCA hearts first with offline {@link GuardIdentityData} fallback.
+     */
+    public static java.util.OptionalInt hearts(Entity actorOrIdentity, UUID playerId) {
+        MinecraftServer server = serverFor(actorOrIdentity);
+        if (server == null || playerId == null) {
+            return java.util.OptionalInt.empty();
+        }
+        GuardIdentityData data = get(server);
+        GuardIdentityData.Entry entry = resolveEntry(data, actorOrIdentity);
+        if (entry != null) {
+            return java.util.OptionalInt.of(new GuardIdentityView(server, data, entry).hearts(playerId));
+        }
+        if (dev.otectus.mcamobcompat.mca.McaEntities.isMcaVillager(actorOrIdentity)) {
+            return dev.otectus.mcamobcompat.mca.McaBinding.hearts(actorOrIdentity, playerId);
+        }
+        return java.util.OptionalInt.empty();
+    }
+
+    /**
+     * Adjusts hearts for any bridged character (actor or hidden proxy) or MCA villager on the server thread,
+     * applying live via MCA or queueing pending deltas and flushing the store snapshot.
+     */
+    public static boolean modHearts(Entity actorOrIdentity, net.minecraft.server.level.ServerPlayer player, int delta) {
+        MinecraftServer server = serverFor(actorOrIdentity);
+        if (server == null || player == null || delta == 0 || !server.isSameThread()) {
+            return false;
+        }
+        GuardIdentityData data = get(server);
+        GuardIdentityData.Entry entry = resolveEntry(data, actorOrIdentity);
+        if (entry != null) {
+            if (data.isReadOnly()) {
+                return false;
+            }
+            new GuardIdentityView(server, data, entry).modHearts(player.getUUID(), delta);
+            return true;
+        }
+        if (dev.otectus.mcamobcompat.mca.McaEntities.isMcaVillager(actorOrIdentity)) {
+            return dev.otectus.mcamobcompat.mca.McaBinding.modHearts(actorOrIdentity, player, delta);
+        }
+        return false;
+    }
+
+    /**
+     * Immediately flushes live MCA state (hearts, name, personality) from a bridged character's hidden
+     * identity into {@link GuardIdentityData} after an external MCA interaction (such as custom gifting).
+     */
+    public static boolean synchronizeEntity(Entity actorOrIdentity) {
+        MinecraftServer server = serverFor(actorOrIdentity);
+        if (server == null || !server.isSameThread()) {
+            return false;
+        }
+        Mob actor = GuardProxy.isProxy(actorOrIdentity)
+                ? GuardProxy.guardOf(actorOrIdentity)
+                : (actorOrIdentity instanceof Mob mob && !dev.otectus.mcamobcompat.mca.McaEntities.isMcaVillager(mob)
+                        ? mob : null);
+        if (actor != null) {
+            GuardIdentityData data = get(server);
+            GuardIdentityData.Entry entry = data.find(actor.getUUID());
+            if (entry != null) {
+                synchronize(actor);
+                return true;
+            }
+        }
+        GuardIdentityData data = get(server);
+        GuardIdentityData.Entry entry = resolveEntry(data, actorOrIdentity);
+        if (entry != null) {
+            new GuardIdentityView(server, data, entry).synchronize();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Reads the MCA personality name for any bridged character (actor or hidden proxy) or MCA villager,
+     * preferring live MCA data and falling back to the persisted snapshot.
+     */
+    public static Optional<String> personality(Entity actorOrIdentity) {
+        MinecraftServer server = serverFor(actorOrIdentity);
+        if (server == null) {
+            return Optional.empty();
+        }
+        Entity proxy = GuardProxy.isProxy(actorOrIdentity)
+                ? actorOrIdentity
+                : (actorOrIdentity instanceof Mob mob ? GuardProxy.proxyOf(mob) : null);
+        if (proxy != null) {
+            Optional<String> live = dev.otectus.mcamobcompat.mca.McaBinding.personality(proxy);
+            if (live.isPresent() && !live.get().isBlank()) {
+                return live;
+            }
+        } else if (dev.otectus.mcamobcompat.mca.McaEntities.isMcaVillager(actorOrIdentity)) {
+            Optional<String> live = dev.otectus.mcamobcompat.mca.McaBinding.personality(actorOrIdentity);
+            if (live.isPresent() && !live.get().isBlank()) {
+                return live;
+            }
+        }
+        GuardIdentityData.Entry entry = resolveEntry(get(server), actorOrIdentity);
+        if (entry != null && entry.personality() != null && !entry.personality().isBlank()) {
+            return Optional.of(entry.personality());
+        }
+        return Optional.empty();
+    }
+
+    private static GuardIdentityData.Entry resolveEntry(GuardIdentityData data, Entity actorOrIdentity) {
+        if (data == null || actorOrIdentity == null) {
+            return null;
+        }
+        GuardIdentityData.Entry entry = data.find(actorOrIdentity.getUUID());
+        if (entry != null) {
+            return entry;
+        }
+        return data.findByProxy(actorOrIdentity.getUUID());
+    }
+
     /** The server this entity belongs to, or null when it is client-side or not in a level yet. */
     private static MinecraftServer serverFor(Entity entity) {
         if (entity == null || entity.level().isClientSide) {

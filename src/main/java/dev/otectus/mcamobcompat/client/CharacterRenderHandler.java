@@ -5,10 +5,10 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
+import dev.otectus.mcamobcompat.character.IllusionAppearanceMode;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.LightTexture;
@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.IllusionerRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -27,6 +28,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.monster.Illusioner;
+import net.minecraft.world.entity.monster.ZombieVillager;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
@@ -104,16 +108,20 @@ public final class CharacterRenderHandler {
     /** Actor types MCA's renderer failed for this session: drawn natively from then on. */
     private static final Set<EntityType<?>> FAILED = ConcurrentHashMap.newKeySet();
 
-    /** Active detached view whose overlay hooks are suppressed so overlays run on the real actor instead. */
+    /** Active detached view whose nameplate event is denied so overlays and nameplates run on the real actor instead. */
     private static Villager suppressedView;
     private static boolean suppressedNameTagReached;
-    private static boolean suppressScaledNameTag;
-    private static float suppressedSavedHealth = Float.NaN;
-    private static boolean suppressedHasSavedInvisible;
-    private static boolean suppressedSavedInvisible;
+    private static boolean suppressedViewPostReached;
 
-    /** How many client ticks to hold off drawing the native body of a brand-new actor expecting MCA appearance. */
-    private static final int PENDING_APPEARANCE_TICKS = 15;
+    /** Active entity drawn inside a GUI portrait whose world nameplate must be suppressed. */
+    private static LivingEntity portraitSuppressedEntity;
+
+    /**
+     * Bounded client-tick holdback ONLY when a pair has already arrived for a nearby actor and only its
+     * tracked proxy entity packet is 1-2 ticks behind; never hides unpaired or distant (>64 block) actors.
+     */
+    private static final int PENDING_VIEW_HOLD_TICKS = 2;
+    private static final double PROXY_TRACKING_HOLD_RANGE_SQR = 64.0D * 64.0D;
 
     /** White surrender flag cue drawn above natively-rendered surrendered actors whose models cannot raise arms. */
     private static final ResourceLocation SURRENDER_FLAG_TEXTURE =
@@ -164,32 +172,16 @@ public final class CharacterRenderHandler {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onRenderNameTagPre(RenderNameTagEvent event) {
-        if (suppressedView == null || event.getEntity() != suppressedView) {
-            return;
-        }
-        suppressedNameTagReached = true;
-        suppressedSavedHealth = suppressedView.getHealth();
-        suppressedView.setHealth(0.0F);
-        suppressedSavedInvisible = suppressedView.isInvisible();
-        suppressedHasSavedInvisible = true;
-        suppressedView.setInvisible(true);
-        if (!inWorld || suppressScaledNameTag) {
+        Entity entity = event.getEntity();
+        if (suppressedView != null && entity == suppressedView) {
+            // Suppress detached-view labels cleanly via TriState.FALSE — NEVER mutate view health
+            // or invisibility during rendering (health writes trigger client blood/hit trackers).
+            suppressedNameTagReached = true;
             event.setCanRender(TriState.FALSE);
-        }
-    }
-
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void onRenderNameTagPost(RenderNameTagEvent event) {
-        if (suppressedView == null || event.getEntity() != suppressedView) {
             return;
         }
-        if (!Float.isNaN(suppressedSavedHealth)) {
-            suppressedView.setHealth(suppressedSavedHealth);
-            suppressedSavedHealth = Float.NaN;
-        }
-        if (suppressedHasSavedInvisible) {
-            suppressedView.setInvisible(suppressedSavedInvisible);
-            suppressedHasSavedInvisible = false;
+        if (!inWorld && portraitSuppressedEntity != null && entity == portraitSuppressedEntity) {
+            event.setCanRender(TriState.FALSE);
         }
     }
 
@@ -208,14 +200,32 @@ public final class CharacterRenderHandler {
             }
             return;
         }
-        if (!(entity instanceof Mob actor) || shouldSkipAppearance(actor)) {
+        if (!(entity instanceof Mob actor)) {
+            return;
+        }
+        if (actor instanceof ZombieVillager zv && UndeadVisualBridge.handles(zv)) {
+            substituting = true;
+            try {
+                if (UndeadVisualBridge.render(zv, event.getPartialTick(), event.getPoseStack(),
+                        event.getMultiBufferSource(), event.getPackedLight())) {
+                    event.setCanceled(true);
+                    return;
+                }
+            } finally {
+                substituting = false;
+            }
+        }
+        boolean illusionDecoy = isIllusionerDecoyPass(actor, event.getRenderer());
+        if (illusionDecoy) {
+            if (FAILED.contains(actor.getType()) || ClientAppearancePolicy.shouldSkipAppearance(actor)) {
+                return;
+            }
+        } else if (shouldSkipAppearance(actor)) {
             return;
         }
         ProxyPairs.Pair pair = resolveAppearancePair(actor);
         if (pair == null) {
-            if (inWorld && actor.tickCount < PENDING_APPEARANCE_TICKS && ProxyPairs.clientExpectsMcaAppearance(actor)) {
-                event.setCanceled(true);
-            }
+            // Failure/delay is visible, never invisible: draw natively until the server's Pair arrives.
             return;
         }
         if (!pair.mcaAppearance()) {
@@ -224,25 +234,35 @@ public final class CharacterRenderHandler {
         Villager identity = ProxyPairs.clientIdentityOf(actor.level(), pair);
         Villager view = identity == null ? null : CharacterRenderViews.viewOf(identity, pair, actor);
         if (view == null) {
-            if (inWorld && actor.tickCount < PENDING_APPEARANCE_TICKS) {
+            if (inWorld && !illusionDecoy && actor.tickCount < PENDING_VIEW_HOLD_TICKS
+                    && withinProxyTrackingHoldRange(actor)) {
                 event.setCanceled(true);
             }
             return;
         }
         event.setCanceled(true);
-        if (!draw(view, actor, actor, event, pair)) {
+        if (!draw(view, actor, actor, event, pair, illusionDecoy)) {
             drawNatively(actor, event);
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRenderLivingPost(RenderLivingEvent.Post<?, ?> event) {
-        if (!inWorld || postingMcaHooks) {
+        LivingEntity entity = event.getEntity();
+        if (suppressedView != null && entity == suppressedView) {
+            suppressedViewPostReached = true;
             return;
         }
-        LivingEntity entity = event.getEntity();
-        if (entity != suppressedView && entity instanceof Mob actor && SurrenderPose.isSurrenderedActor(actor)) {
-            renderSurrenderCue(actor, event.getPartialTick(), event.getPoseStack(), event.getMultiBufferSource());
+        if (!inWorld || postingMcaHooks || substituting) {
+            return;
+        }
+        if (entity instanceof Mob actor && !GuardProxy.isProxy(actor)
+                && !(actor instanceof Illusioner && actor.isInvisible())) {
+            NativeNameplates.maybeRender(actor, event.getRenderer(), event.getPartialTick(),
+                    event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight());
+            if (SurrenderPose.isSurrenderedActor(actor)) {
+                renderSurrenderCue(actor, event.getPartialTick(), event.getPoseStack(), event.getMultiBufferSource());
+            }
         }
     }
 
@@ -311,9 +331,7 @@ public final class CharacterRenderHandler {
         }
         ProxyPairs.Pair pair = resolveAppearancePair(actor);
         if (pair == null) {
-            boolean hold = inWorld && actor.tickCount < PENDING_APPEARANCE_TICKS && ProxyPairs.clientExpectsMcaAppearance(actor);
-            lastNonLivingSubstituted = hold;
-            return hold;
+            return false;
         }
         if (!pair.mcaAppearance()) {
             return false;
@@ -321,37 +339,41 @@ public final class CharacterRenderHandler {
         Villager identity = ProxyPairs.clientIdentityOf(actor.level(), pair);
         Villager view = identity == null ? null : CharacterRenderViews.viewOf(identity, pair, actor);
         if (view == null) {
-            boolean hold = inWorld && actor.tickCount < PENDING_APPEARANCE_TICKS;
+            boolean hold = inWorld && actor.tickCount < PENDING_VIEW_HOLD_TICKS && withinProxyTrackingHoldRange(actor);
             lastNonLivingSubstituted = hold;
             return hold;
         }
         boolean substituted = substituteRender(view, actor, actor, poseStack, bufferSource, partialTick, packedLight,
-                nativeRenderer, dispatcher, x, y, z, yaw, pair);
+                nativeRenderer, dispatcher, x, y, z, yaw, pair, false);
         lastNonLivingSubstituted = substituted;
         return substituted;
     }
 
     /**
-     * Renders the native surrender flag cue after non-{@link LivingEntityRenderer} native draws
-     * (e.g. GeckoLib casters when rendered natively).
+     * Renders supplemental native-model nameplates (e.g. Ribbits, Guard Ribbits on GeckoLib) and
+     * native surrender flag cues after non-{@link LivingEntityRenderer} native draws.
      */
     public static void onPostRenderNonLivingMob(EntityRenderDispatcher dispatcher, Mob actor,
                                                 double x, double y, double z, float partialTick,
-                                                PoseStack poseStack, MultiBufferSource bufferSource) {
+                                                PoseStack poseStack, MultiBufferSource bufferSource,
+                                                int packedLight) {
         boolean wasSubstituted = lastNonLivingSubstituted;
         lastNonLivingSubstituted = false;
         if (!inWorld || wasSubstituted || substituting || postingMcaHooks || dispatcher == null || actor == null
-                || GuardProxy.isProxy(actor) || !SurrenderPose.isSurrenderedActor(actor)) {
+                || GuardProxy.isProxy(actor)) {
             return;
         }
         EntityRenderer<? super Mob> renderer = dispatcher.getRenderer(actor);
-        if (renderer instanceof LivingEntityRenderer<?, ?>) {
+        if (renderer == null || renderer instanceof LivingEntityRenderer<?, ?>) {
             return;
         }
         poseStack.pushPose();
         poseStack.translate(x, y, z);
         try {
-            renderSurrenderCue(actor, partialTick, poseStack, bufferSource);
+            NativeNameplates.maybeRender(actor, renderer, partialTick, poseStack, bufferSource, packedLight);
+            if (SurrenderPose.isSurrenderedActor(actor)) {
+                renderSurrenderCue(actor, partialTick, poseStack, bufferSource);
+            }
         } finally {
             poseStack.popPose();
         }
@@ -362,6 +384,29 @@ public final class CharacterRenderHandler {
                 || ClientAppearancePolicy.shouldSkipAppearance(actor);
     }
 
+    private static boolean withinProxyTrackingHoldRange(Mob actor) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gameRenderer == null || mc.gameRenderer.getMainCamera() == null) {
+            return false;
+        }
+        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        return cam.distanceToSqr(actor.getX(), actor.getY(), actor.getZ()) < PROXY_TRACKING_HOLD_RANGE_SQR;
+    }
+
+    /**
+     * True when vanilla {@link IllusionerRenderer} is rendering one of an invisible Illusioner's
+     * active mirror decoys (already translated by vanilla's offset vector) and client config allows
+     * decoys to follow the Illusioner's chosen MCA appearance.
+     */
+    private static boolean isIllusionerDecoyPass(Mob actor, EntityRenderer<?> renderer) {
+        if (!inWorld || !(actor instanceof Illusioner) || !actor.isInvisible()
+                || !(renderer instanceof IllusionerRenderer)) {
+            return false;
+        }
+        return ConfigAccess.enumValue(McaMobCompatConfig.CLIENT.illusionAppearance, IllusionAppearanceMode.FOLLOW_ACTOR)
+                == IllusionAppearanceMode.FOLLOW_ACTOR;
+    }
+
     private static ProxyPairs.Pair resolveAppearancePair(Mob actor) {
         ProxyPairs.Pair pair = ProxyPairs.clientPairOfActor(actor);
         return pair != null ? pair : ProxyPairs.clientPairOfCarried(actor);
@@ -369,18 +414,24 @@ public final class CharacterRenderHandler {
 
     /**
      * A screen is drawing the hidden identity: draw the person in its place, posed as the screen posed
-     * the identity and wearing the actor's equipment. Without a view, the actor is drawn there instead,
-     * as before 0.3.0.
+     * the identity and wearing the actor's equipment. Resolves the pair from the identity first so
+     * pair-only fallback works even when the live actor is temporarily unloaded/outside range.
      */
     private static void portrait(Villager identity, RenderLivingEvent.Pre<?, ?> event) {
-        Mob actor = GuardProxy.nearbyGuardOf(identity);
-        ProxyPairs.Pair pair = actor == null ? null : ProxyPairs.clientPairOfActor(actor);
+        ProxyPairs.Pair pair = ProxyPairs.clientPairOfIdentity(identity);
+        Mob actor = ProxyPairs.clientGuardOf(identity);
+        if (actor == null) {
+            actor = GuardProxy.nearbyGuardOf(identity);
+        }
+        if (pair == null && actor != null) {
+            pair = ProxyPairs.clientPairOfActor(actor);
+        }
         boolean allow = actor != null
                 ? !FAILED.contains(actor.getType()) && ClientAppearancePolicy.shouldRenderAsMca(actor, pair)
                 : pair != null && pair.mcaAppearance() && ConfigAccess.bool(McaMobCompatConfig.CLIENT.mcaAppearance, true);
         Villager view = allow ? CharacterRenderViews.viewOf(identity, pair, actor) : null;
         if (view != null) {
-            if (!draw(view, actor != null ? actor : identity, identity, event, pair) && actor != null) {
+            if (!draw(view, actor != null ? actor : identity, identity, event, pair, false) && actor != null) {
                 drawActorInsteadOf(identity, actor, event);
             }
         } else if (actor != null) {
@@ -393,10 +444,10 @@ public final class CharacterRenderHandler {
      * failed, so the caller can draw the actor natively in the same frame instead of leaving a gap.
      */
     private static boolean draw(Villager view, LivingEntity actor, LivingEntity facing,
-                                RenderLivingEvent.Pre<?, ?> event, ProxyPairs.Pair pair) {
+                                RenderLivingEvent.Pre<?, ?> event, ProxyPairs.Pair pair, boolean illusionDecoy) {
         return substituteRender(view, actor, facing, event.getPoseStack(), event.getMultiBufferSource(),
                 event.getPartialTick(), event.getPackedLight(), event.getRenderer(), null,
-                0.0D, 0.0D, 0.0D, 0.0F, pair);
+                0.0D, 0.0D, 0.0D, 0.0F, pair, illusionDecoy);
     }
 
     private static boolean substituteRender(Villager view, LivingEntity actor, LivingEntity facing,
@@ -404,30 +455,27 @@ public final class CharacterRenderHandler {
                                             float partialTick, int packedLight,
                                             EntityRenderer<?> nativeRenderer, EntityRenderDispatcher dispatcher,
                                             double renderX, double renderY, double renderZ, float renderYaw,
-                                            ProxyPairs.Pair pair) {
+                                            ProxyPairs.Pair pair, boolean illusionDecoy) {
         HumanoidModel<?> model = null;
         NativePoseAdapter.ArmState arms = null;
         AnimationBridge.Lease lease = null;
         boolean drawn = false;
         Villager previousView = suppressedView;
         boolean previousReached = suppressedNameTagReached;
-        boolean previousSuppressScaled = suppressScaledNameTag;
-        float previousHealth = suppressedSavedHealth;
-        boolean previousHasInvisible = suppressedHasSavedInvisible;
-        boolean previousInvisible = suppressedSavedInvisible;
+        boolean previousPostReached = suppressedViewPostReached;
         LivingEntity previousWorldActor = currentWorldActor;
         float previousPartialTick = currentPartialTick;
         boolean reachedNameTag = false;
-        SpeciesRenderState.VisualScale scale = facing == actor
-                ? SpeciesRenderState.visualScale(actor)
-                : SpeciesRenderState.VisualScale.IDENTITY;
+        boolean isPortrait = !inWorld && facing != actor;
+        SpeciesRenderState.VisualScale scale = SpeciesRenderState.visualScale(actor);
         boolean scaled = scale.isScaled();
+        PortraitFraming.Transform portraitAdj = isPortrait
+                ? PortraitFraming.forScaledMcaView(facing, actor, scale.y())
+                : PortraitFraming.Transform.IDENTITY;
         substituting = true;
         suppressedView = view;
         suppressedNameTagReached = false;
-        suppressScaledNameTag = scaled && inWorld && facing == actor;
-        suppressedSavedHealth = Float.NaN;
-        suppressedHasSavedInvisible = false;
+        suppressedViewPostReached = false;
         currentWorldActor = facing == actor ? actor : null;
         currentPartialTick = partialTick;
         if (dispatcher == null) {
@@ -435,6 +483,11 @@ public final class CharacterRenderHandler {
         }
         try {
             NativePoseAdapter.apply(actor, facing, view);
+            if (isPortrait) {
+                view.setPose(Pose.STANDING);
+                view.setShiftKeyDown(false);
+                view.setSwimming(false);
+            }
             EntityRenderer<? super Villager> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(view);
             if (renderer instanceof LivingEntityRenderer<?, ?> living) {
                 EntityModel<?> base = living.getModel();
@@ -445,9 +498,17 @@ public final class CharacterRenderHandler {
             }
             float yaw = Mth.lerp(partialTick, facing.yRotO, facing.getYRot());
             lease = facing == actor ? AnimationBridge.lend(actor, view) : null;
-            boolean swimLean = dispatcher == null && facing == actor && actor instanceof Mob seaMob
+            boolean swimLean = !isPortrait && dispatcher == null && facing == actor && actor instanceof Mob seaMob
                     && dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersAdapter.INSTANCE.supports(seaMob)
                     && (actor.isInWaterOrBubble() || actor.isSwimming()) && !actor.onGround();
+            boolean applyPortraitTransform = isPortrait && !portraitAdj.isIdentity();
+            if (applyPortraitTransform) {
+                poseStack.pushPose();
+                poseStack.translate(0.0F, portraitAdj.translateY(), 0.0F);
+                if (Math.abs(portraitAdj.scale() - 1.0F) > 1.0E-3F) {
+                    poseStack.scale(portraitAdj.scale(), portraitAdj.scale(), portraitAdj.scale());
+                }
+            }
             if (scaled) {
                 poseStack.pushPose();
                 if (dispatcher != null) {
@@ -486,8 +547,13 @@ public final class CharacterRenderHandler {
                 if (scaled) {
                     poseStack.popPose();
                 }
+                if (applyPortraitTransform) {
+                    poseStack.popPose();
+                }
             }
-            drawn = true;
+            // If another client mod silently cancelled RenderLivingEvent.Pre on our detached view,
+            // fall back to native rendering instead of leaving the real actor invisible.
+            drawn = !(renderer instanceof LivingEntityRenderer<?, ?>) || suppressedViewPostReached;
             reachedNameTag = suppressedNameTagReached;
         } catch (RuntimeException failure) {
             if (FAILED.add(actor.getType())) {
@@ -495,18 +561,9 @@ public final class CharacterRenderHandler {
                         EntityType.getKey(actor.getType()), failure);
             }
         } finally {
-            if (!Float.isNaN(suppressedSavedHealth)) {
-                view.setHealth(suppressedSavedHealth);
-            }
-            if (suppressedHasSavedInvisible) {
-                view.setInvisible(suppressedSavedInvisible);
-            }
             suppressedView = previousView;
             suppressedNameTagReached = previousReached;
-            suppressScaledNameTag = previousSuppressScaled;
-            suppressedSavedHealth = previousHealth;
-            suppressedHasSavedInvisible = previousHasInvisible;
-            suppressedSavedInvisible = previousInvisible;
+            suppressedViewPostReached = previousPostReached;
             currentWorldActor = previousWorldActor;
             currentPartialTick = previousPartialTick;
             if (lease != null) {
@@ -521,9 +578,9 @@ public final class CharacterRenderHandler {
             }
             substituting = false;
         }
-        if (drawn && inWorld && facing == actor) {
+        if (drawn && inWorld && facing == actor && !illusionDecoy) {
             postActorWorldHooks(view, actor, nativeRenderer, poseStack, bufferSource, packedLight,
-                    partialTick, reachedNameTag, scaled, scale.y(), dispatcher != null, renderX, renderY, renderZ);
+                    partialTick, reachedNameTag, pair, scale.y(), dispatcher != null, renderX, renderY, renderZ);
         }
         return drawn;
     }
@@ -532,25 +589,32 @@ public final class CharacterRenderHandler {
     private static void postActorWorldHooks(Villager view, LivingEntity actor, EntityRenderer<?> renderer,
                                             PoseStack poseStack, MultiBufferSource bufferSource,
                                             int packedLight, float partialTick, boolean reachedNameTag,
-                                            boolean drawUnscaledNameTag, float scaleY,
+                                            ProxyPairs.Pair pair, float scaleY,
                                             boolean translateToEntity, double renderX, double renderY, double renderZ) {
         if (reachedNameTag) {
-            Component name = view.getCustomName() != null ? view.getCustomName() : actor.getDisplayName();
-            if (translateToEntity) {
-                poseStack.pushPose();
-                poseStack.translate(renderX, renderY, renderZ);
-            }
-            try {
-                RenderNameTagEvent nameEvent = new RenderNameTagEvent(actor, name, renderer,
-                        poseStack, bufferSource, packedLight, partialTick);
-                NeoForge.EVENT_BUS.post(nameEvent);
-                if (drawUnscaledNameTag && !nameEvent.canRender().isFalse()) {
-                    float tagY = Math.max(actor.getBbHeight(), view.getBbHeight() * scaleY) + 0.45F;
-                    renderUnscaledNameTag(actor, nameEvent.getContent(), tagY, poseStack, bufferSource, packedLight);
-                }
-            } finally {
+            Component name = NativeNameplates.resolveCanonicalName(
+                    actor.hasCustomName(),
+                    actor.hasCustomName() ? actor.getCustomName() : null,
+                    pair != null && pair.enabled(),
+                    GuardProxy.personName(view));
+            if (name != null) {
                 if (translateToEntity) {
-                    poseStack.popPose();
+                    poseStack.pushPose();
+                    poseStack.translate(renderX, renderY, renderZ);
+                }
+                try {
+                    RenderNameTagEvent nameEvent = new RenderNameTagEvent(actor, name, renderer,
+                            poseStack, bufferSource, packedLight, partialTick);
+                    NeoForge.EVENT_BUS.post(nameEvent);
+                    if (!nameEvent.canRender().isFalse() && nameEvent.getContent() != null) {
+                        float tagY = Math.max(actor.getBbHeight(), view.getBbHeight() * scaleY) + 0.45F;
+                        NativeNameplates.drawBillboardNameTag(actor, nameEvent.getContent(), tagY,
+                                poseStack, bufferSource, packedLight);
+                    }
+                } finally {
+                    if (translateToEntity) {
+                        poseStack.popPose();
+                    }
                 }
             }
         }
@@ -607,37 +671,6 @@ public final class CharacterRenderHandler {
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(last, 0.0F, 1.0F, 0.0F);
         consumer.addVertex(poseMatrix, -half, half, 0.0F).setColor(255, 255, 255, 255).setUv(0.0F, 0.0F)
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(last, 0.0F, 1.0F, 0.0F);
-        poseStack.popPose();
-    }
-
-    private static void renderUnscaledNameTag(LivingEntity actor, Component name, float yOffset,
-                                              PoseStack poseStack, MultiBufferSource bufferSource,
-                                              int packedLight) {
-        if (name == null) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        EntityRenderDispatcher dispatcher = mc.getEntityRenderDispatcher();
-        if (dispatcher.distanceToSqr(actor) > 4096.0D) {
-            return;
-        }
-        boolean seeThrough = !actor.isDiscrete();
-        int textY = "deadmau5".equals(name.getString()) ? -10 : 0;
-        poseStack.pushPose();
-        poseStack.translate(0.0F, yOffset, 0.0F);
-        poseStack.mulPose(dispatcher.cameraOrientation());
-        poseStack.scale(0.025F, -0.025F, 0.025F);
-        Matrix4f matrix = poseStack.last().pose();
-        float bgAlpha = mc.options.getBackgroundOpacity(0.25F);
-        int bgColor = (int) (bgAlpha * 255.0F) << 24;
-        Font font = mc.font;
-        float textX = (float) (-font.width(name) / 2);
-        font.drawInBatch(name, textX, textY, 0x20FFFFFF, false, matrix, bufferSource,
-                seeThrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL, bgColor, packedLight);
-        if (seeThrough) {
-            font.drawInBatch(name, textX, textY, -1, false, matrix, bufferSource,
-                    Font.DisplayMode.NORMAL, 0, packedLight);
-        }
         poseStack.popPose();
     }
 
@@ -736,8 +769,14 @@ public final class CharacterRenderHandler {
         float yRotO = guard.yRotO;
         float xRot = guard.getXRot();
         float xRotO = guard.xRotO;
+        Pose savedPose = guard.getPose();
+        boolean savedShift = guard.isShiftKeyDown();
+        boolean savedSwim = guard.isSwimming();
+        LivingEntity previousPortraitEntity = portraitSuppressedEntity;
+        PortraitFraming.Transform adj = PortraitFraming.forNativeActor(proxy, guard);
 
         substituting = true;
+        portraitSuppressedEntity = guard;
         event.getPoseStack().pushPose();
         try {
             guard.yBodyRot = proxy.yBodyRot;
@@ -748,6 +787,21 @@ public final class CharacterRenderHandler {
             guard.yRotO = proxy.yRotO;
             guard.setXRot(proxy.getXRot());
             guard.xRotO = proxy.xRotO;
+            if (savedPose != Pose.STANDING) {
+                guard.setPose(Pose.STANDING);
+            }
+            if (savedShift) {
+                guard.setShiftKeyDown(false);
+            }
+            if (savedSwim) {
+                guard.setSwimming(false);
+            }
+            if (!adj.isIdentity()) {
+                event.getPoseStack().translate(0.0F, adj.translateY(), 0.0F);
+                if (Math.abs(adj.scale() - 1.0F) > 1.0E-3F) {
+                    event.getPoseStack().scale(adj.scale(), adj.scale(), adj.scale());
+                }
+            }
 
             EntityRenderer<? super Mob> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(guard);
             renderer.render(guard, 0.0F, event.getPartialTick(), event.getPoseStack(),
@@ -756,6 +810,7 @@ public final class CharacterRenderHandler {
             McaMobCompat.debug("Could not draw actor {} in place of its identity: {}", guard.getUUID(), e.toString());
         } finally {
             event.getPoseStack().popPose();
+            portraitSuppressedEntity = previousPortraitEntity;
             substituting = false;
             guard.yBodyRot = yBodyRot;
             guard.yBodyRotO = yBodyRotO;
@@ -765,6 +820,15 @@ public final class CharacterRenderHandler {
             guard.yRotO = yRotO;
             guard.setXRot(xRot);
             guard.xRotO = xRotO;
+            if (guard.getPose() != savedPose) {
+                guard.setPose(savedPose);
+            }
+            if (guard.isShiftKeyDown() != savedShift) {
+                guard.setShiftKeyDown(savedShift);
+            }
+            if (guard.isSwimming() != savedSwim) {
+                guard.setSwimming(savedSwim);
+            }
         }
     }
 }
