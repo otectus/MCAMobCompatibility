@@ -3,6 +3,7 @@ package dev.otectus.mcamobcompat.event;
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.combat.CombatRelations;
+import dev.otectus.mcamobcompat.destiny.ArrivalGuardTracker;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -14,7 +15,9 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 
 /**
  * Applies the crossfire policy ({@code combat.CombatPolicy}) where a hit begins, so a protected hit never
@@ -73,6 +76,22 @@ public final class CombatPolicyHandler {
             McaMobCompat.debug("Cancelled {}'s {} hit on {} ({})", hit.attacker().getName().getString(),
                     hit.relation().name().toLowerCase(java.util.Locale.ROOT), hit.victim().getName().getString(),
                     hit.victimKind().name().toLowerCase(java.util.Locale.ROOT));
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onTargetChange(LivingChangeTargetEvent event) {
+        if (event.getEntity() instanceof Mob mob && !mob.level().isClientSide
+                && ArrivalGuardTracker.isProtectedFrom(mob, event.getNewAboutToBeSetTarget())) {
+            event.setNewAboutToBeSetTarget(null);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerAttackEntity(AttackEntityEvent event) {
+        if (event.getEntity() != null && !event.getEntity().level().isClientSide) {
+            ArrivalGuardTracker.onPlayerAggression(event.getEntity().getUUID());
         }
     }
 

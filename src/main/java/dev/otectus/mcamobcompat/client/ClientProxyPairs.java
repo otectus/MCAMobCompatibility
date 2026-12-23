@@ -208,6 +208,7 @@ public final class ClientProxyPairs {
             CharacterRenderViews.clear();
             UndeadVisualBridge.clear();
             CharacterRenderHandler.resetFailures();
+            DestinyOfferClient.clear();
         }
     }
 
@@ -220,5 +221,6 @@ public final class ClientProxyPairs {
         PortraitFraming.invalidate();
         AnimationBridge.reset();
         TownsteadRenderBridge.reset();
+        DestinyOfferClient.clear();
     }
 }

@@ -93,6 +93,15 @@ public final class Hooks {
      */
     public static final String LIVING_PROXY_PICKABLE = "minecraft.living_proxy_pickable";
 
+    /** MCA's server-side Destiny launch &amp; selection message interception for managed settlement starts. */
+    public static final String MCA_DESTINY_SERVER = "mca.destiny_server";
+
+    /** MCA's client-side DestinyScreen location page hook for the merged settlement picker. */
+    public static final String MCA_DESTINY_CLIENT = "mca.destiny_client";
+
+    /** AMBUSH's invasion resident filter: excludes hidden MCA identity proxies from village population/supplies. */
+    public static final String AMBUSH_INVASION_FILTER = "ambush.invasion_filter";
+
     /**
      * One hook's contract: what it hooks, where, and what happens when it is missing. Targets are
      * described, not named in full: the dotted names live only in the mixin classes themselves, the
@@ -107,13 +116,13 @@ public final class Hooks {
             new Contract(MCA_EDITOR_SAVE, "mca",
                     "<mca root>.network.c2s.VillagerEditorSyncRequest",
                     "receive(Lnet/minecraft/server/level/ServerPlayer;)V (Forge) / handleServer(...)V (NeoForge)",
-                    "MCA Reborn 7.6.20-7.7.1-beta.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)",
+                    "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.x-7.8.5 (NeoForge 1.21.1)",
                     "server", "runs, with the payload rebuilt (and narrowed on 7.7.36+); skipped when refused",
                     "head + every return", "bridged characters cannot be opened in MCA's editor"),
             new Contract(MCA_COMMAND, "mca",
                     "<mca root>.entity.interaction.VillagerCommandHandler",
                     "handle(Lnet/minecraft/server/level/ServerPlayer;Ljava/lang/String;)Z",
-                    "MCA Reborn 7.6.20-7.7.1-beta.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "server",
+                    "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.x-7.8.5 (NeoForge 1.21.1)", "server",
                     "runs for every command; for a bridged character's Follow/Stay/Move only after the native "
                             + "order was accepted", "head",
                     "orders fall back to the heartbeat: Follow by MCA's follow memory, Stay and Move only where the "
@@ -121,7 +130,7 @@ public final class Hooks {
             new Contract(MCA_DIALOGUE, "mca",
                     "<mca root>.network.c2s.InteractionDialogueMessage and InteractionDialogueInitMessage",
                     "receive(Lnet/minecraft/server/level/ServerPlayer;)V (Forge) / handleServer(...)V (NeoForge)",
-                    "MCA Reborn 7.6.20-7.7.1-beta.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "server",
+                    "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.x-7.8.5 (NeoForge 1.21.1)", "server",
                     "runs for every villager; for the person of a vanilla character only while the sender may talk "
                             + "to it", "head (2 call sites)",
                     "a vanilla character's conversation is gated only by its screen, which this mod opens only for "
@@ -130,7 +139,7 @@ public final class Hooks {
                     "<mca root>.resources.data.dialogue.Question (with Dialogues#selectAnswer and Answer#isValidForConstraint)",
                     "getValidAnswers(Lnet/minecraft/server/level/ServerPlayer;L<mca root>/entity/VillagerEntityMCA;)"
                             + "Ljava/util/List;",
-                    "MCA Reborn 7.6.20-7.7.1-beta.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "server",
+                    "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.x-7.8.5 (NeoForge 1.21.1)", "server",
                     "runs for every villager; for a visiting trader's person MCA's own \"stay\" answer is added to its "
                             + "main menu and admitted on selection while settlement would be accepted", "return",
                     "MCA's \"stay\" answer stays its adventurers' alone: a trader settles through the command or the "
@@ -157,12 +166,14 @@ public final class Hooks {
                     "enlistment through a noble is unavailable and MCA villagers are not protected from it; "
                             + "warned at start"),
             new Contract(MCA_MODEL_ANIMATION, "mca",
-                    "<mca root>.client.model.VillagerEntityBaseModelMCA and VillagerEntityModelMCA",
-                    "setupAnim(...)V, copyPropertiesTo(...)V, renderToBuffer(...)V",
-                    "MCA Reborn 7.6.20-7.7.1-beta.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "client",
-                    "preserves active combat-animation arms against panic poses, keeps riders seated and child "
-                            + "heads anchored, aligns breasts and *wear layers, and syncs bends",
-                    "post-super + tail + copyProperties head/tail",
+                    "<mca root>.client.model.VillagerEntityBaseModelMCA, VillagerEntityModelMCA (7.6-7.8.0), "
+                            + "and VillagerPlayerModel / VillagerOverlayModel (7.8.1+)",
+                    "prepareMobModel(...)V, setupAnim(...)V, copyPropertiesTo(...)V / copyFrom(...)V, renderToBuffer(...)V",
+                    "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.x-7.8.5 (NeoForge 1.21.1)", "client",
+                    "re-applies bridged actor arm poses after MCA prepareMobModel on the active model instance, "
+                            + "preserves active combat-animation arms against panic poses, keeps riders seated and child "
+                            + "heads anchored, aligns breasts and wear/sleeve layers, and syncs bends",
+                    "prepareMobModel return + post-super + setupAnim return + copy head/tail",
                     "combat poses fall back to vanilla humanoid model setup without MCA *wear/breast alignment"),
             new Contract(MCA_COMBAT_TASK, "mca",
                     "<conczin mca root>.entity.ai.brain.tasks.ExtendedMeleeAttackTask",
@@ -174,7 +185,7 @@ public final class Hooks {
             new Contract(MCA_PROXY_HURT, "mca",
                     "<mca root>.entity.VillagerEntityMCA",
                     "hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z (m_6469_ on Forge)",
-                    "MCA Reborn 7.6.20-7.7.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "server",
+                    "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.x-7.8.5 (NeoForge 1.21.1)", "server",
                     "runs for every villager and every relayed hit; a hidden person refuses any other hit (a sweep, "
                             + "a splash, a blast) before MCA reacts", "head",
                     "the attack event still refuses the damage, but MCA's own reaction to it -- its hurt line, "
@@ -183,7 +194,7 @@ public final class Hooks {
                     "<mca root>.entity.interaction.Constraint",
                     "static allMatching(L<mca root>/entity/VillagerLike;Lnet/minecraft/server/level/ServerPlayer;)"
                             + "Ljava/util/Set;",
-                    "MCA Reborn 7.6.20-7.7.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "server",
+                    "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.x-7.8.5 (NeoForge 1.21.1)", "server",
                     "runs for every villager; the person of an actor that keeps a shop of its own gains MCA's "
                             + "trader standing (TRADER, never NOT_TRADER), in MCA's own set", "return",
                     "MCA's screen shows no Trade button for such a person; its Other button and "
@@ -191,15 +202,14 @@ public final class Hooks {
             new Contract(MCA_OTHER_BUTTON, "mca",
                     "<mca root>.client.gui.MCAScreens",
                     "getScreen(Ljava/lang/String;)Ljava/util/Optional;",
-                    "MCA Reborn 7.6.20-7.7.2 (Forge 1.20.1), 7.7.x-7.8.0-beta.1 (NeoForge 1.21.1)", "client",
+                    "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.x-7.8.5 (NeoForge 1.21.1)", "client",
                     "runs for every layout; MCA's main page of a bridged person whose actor has native controls "
                             + "gains an Other button, sent to the server as MCA's own command", "return",
                     "MCA's screen shows no Other button; /mcamobcompat character controls still opens the native "
                             + "controls"),
             new Contract(ENTITY_RENDER, "minecraft",
-                    "net.minecraft.client.renderer.entity.EntityRenderDispatcher",
-                    "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;"
-                            + "Lnet/minecraft/client/renderer/MultiBufferSource;I)V (m_114384_ on Forge)",
+                    "EntityRenderDispatcher",
+                    "render(Entity, DDDFF, PoseStack, MultiBufferSource, I)V (m_114384_ on Forge)",
                     "Minecraft 1.20.1 (Forge), 1.21.1 (NeoForge)", "client",
                     "runs for every entity; replaces non-LivingEntityRenderer bridged mobs (such as GeckoLib casters) "
                             + "with their MCA character view",
@@ -222,7 +232,31 @@ public final class Hooks {
                             + "on a hidden proxy while ordinary and revealed MCA villagers stay pickable",
                     "head",
                     "vanilla projectiles still skip via ProjectileImpactEvent, but custom raycast projectiles "
-                            + "(such as TaCZ pierce <= 1 bullets) can be intercepted and discarded by hidden proxies"));
+                            + "(such as TaCZ pierce <= 1 bullets) can be intercepted and discarded by hidden proxies"),
+            new Contract(MCA_DESTINY_SERVER, "mca",
+                    "<mca root>.server.ServerInteractionManager and <mca root>.network.c2s.DestinyMessage",
+                    "launchDestiny(Lnet/minecraft/server/level/ServerPlayer;)V and receive(ServerPlayer)V / handle(Player)V",
+                    "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.0-7.8.5 (NeoForge 1.21.1)", "server",
+                    "defers Destiny when Tensura race selection is pending, pushes server-authoritative settlement "
+                            + "offers, and validates managed/protected settlement selections before any teleport",
+                    "head + tail (launchDestiny), head (DestinyMessage)",
+                    "managed settlement starts and server-side castle protection are inactive on this MCA build"),
+            new Contract(MCA_DESTINY_CLIENT, "mca",
+                    "<mca root>.client.gui.DestinyScreen",
+                    "setPage(Ljava/lang/String;)V",
+                    "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.0-7.8.5 (NeoForge 1.21.1)", "client",
+                    "opens the merged settlement picker with mod badges and Valarian citizenship confirmation when "
+                            + "entering Destiny's destination page",
+                    "head",
+                    "Destiny displays only stock MCA choices; server safety checks still guard raw requests"),
+            new Contract(AMBUSH_INVASION_FILTER, "ambush",
+                    "AmbushInvasionState (AMBUSH root package)",
+                    "resident(Lnet/minecraft/world/entity/LivingEntity;)Z",
+                    "Create Aeronautics: AMBUSH 1.2.0 (NeoForge 1.21.1)", "server",
+                    "returns false for hidden MCA identity proxies so bridged guards/crew are never counted twice "
+                            + "toward defended village population, supplies, or casualties",
+                    "head",
+                    "hidden MCA proxies inside an invasion radius may be counted by AMBUSH's resident scan"));
 
     /** Injected handler name fragment to the hook it belongs to, and how many of that kind it needs. */
     static final Map<String, String> HANDLERS = Map.ofEntries(
@@ -234,6 +268,7 @@ public final class Hooks {
             Map.entry("mcamobcompat$createRecruit", RECRUITS_CREATE_RECRUIT),
             Map.entry("mcamobcompat$createNoble", RECRUITS_CREATE_NOBLE),
             Map.entry("mcamobcompat$hireFromVillager", RECRUITS_HIRE_FROM_VILLAGER),
+            Map.entry("mcamobcompat$postPrepareMobModel", MCA_MODEL_ANIMATION),
             Map.entry("mcamobcompat$postSuperSetupAnim", MCA_MODEL_ANIMATION),
             Map.entry("mcamobcompat$postSetupAnim", MCA_MODEL_ANIMATION),
             Map.entry("mcamobcompat$copyPropertiesHead", MCA_MODEL_ANIMATION),
@@ -245,7 +280,12 @@ public final class Hooks {
             Map.entry("mcamobcompat$otherButton", MCA_OTHER_BUTTON),
             Map.entry("mcamobcompat$renderNonLivingMob", ENTITY_RENDER),
             Map.entry("mcamobcompat$entityPlaySound", ENTITY_SOUND),
-            Map.entry("mcamobcompat$livingProxyPickable", LIVING_PROXY_PICKABLE));
+            Map.entry("mcamobcompat$livingProxyPickable", LIVING_PROXY_PICKABLE),
+            Map.entry("mcamobcompat$destinyLaunchHead", MCA_DESTINY_SERVER),
+            Map.entry("mcamobcompat$destinyLaunchTail", MCA_DESTINY_SERVER),
+            Map.entry("mcamobcompat$destinyMessage", MCA_DESTINY_SERVER),
+            Map.entry("mcamobcompat$destinySetPage", MCA_DESTINY_CLIENT),
+            Map.entry("mcamobcompat$ambushInvasionResident", AMBUSH_INVASION_FILTER));
 
     /**
      * Handler name fragment to the call sites it needs before its hook counts as armed, where that is more

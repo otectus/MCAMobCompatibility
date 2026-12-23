@@ -129,10 +129,31 @@ public final class CharacterActions {
             return true;
         }
         UUID id = McaBinding.dialogueVillager(request).orElse(null);
-        if (id == null || !(player.serverLevel().getEntity(id) instanceof Villager identity) || !GuardProxy.isProxy(identity)) {
+        if (id == null || !(player.serverLevel().getEntity(id) instanceof Villager identity)) {
+            return true;
+        }
+        if (!GuardProxy.isProxy(identity)) {
+            SocialAccess ambushSub = dev.otectus.mcamobcompat.integration.ambush.AmbushContext
+                    .socialAccess(identity, player);
+            if (!ambushSub.allowed()) {
+                dev.otectus.mcamobcompat.hook.Hooks.called(dev.otectus.mcamobcompat.hook.Hooks.MCA_DIALOGUE);
+                closeDialogueSession(player, identity);
+                player.displayClientMessage(Component.translatable(ambushSub.reasonKey(), identity.getName()), true);
+                return false;
+            }
             return true;
         }
         Mob actor = GuardProxy.guardOf(identity);
+        if (actor != null) {
+            SocialAccess ambushAccess = dev.otectus.mcamobcompat.integration.ambush.AmbushContext
+                    .socialAccess(actor, player);
+            if (!ambushAccess.allowed()) {
+                dev.otectus.mcamobcompat.hook.Hooks.called(dev.otectus.mcamobcompat.hook.Hooks.MCA_DIALOGUE);
+                closeDialogueSession(player, identity);
+                player.displayClientMessage(Component.translatable(ambushAccess.reasonKey(), actor.getName()), true);
+                return false;
+            }
+        }
         NativeCharacterAdapter adapter = actor != null ? NativeCharacterAdapters.claimant(actor)
                 : adapterOfIdentity(player.getServer(), identity.getUUID());
         if (actor == null || !actor.isAlive() || actor.isRemoved()) {
@@ -193,6 +214,18 @@ public final class CharacterActions {
         }
         Mob actor = GuardProxy.guardOf(villager);
         NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.claimant(actor);
+        if (adapter == dev.otectus.mcamobcompat.integration.tensura.TensuraAdapter.INSTANCE && actor != null) {
+            var cls = dev.otectus.mcamobcompat.integration.tensura.TensuraAdapter.classify(actor);
+            var cfg = dev.otectus.mcamobcompat.integration.ModIntegrations.tensura().snapshotConfig();
+            if (!dev.otectus.mcamobcompat.integration.tensura.TensuraPolicy.allowsRomance(cls, cfg)) {
+                gateIntimate = true;
+            } else if (!dev.otectus.mcamobcompat.integration.tensura.TensuraPolicy.allowsParenting(cls, cfg)) {
+                try {
+                    valid.removeIf(a -> "procreate".equals(a) || "procreate_engaged".equals(a) || "adopt".equals(a));
+                } catch (RuntimeException ignored) {
+                }
+            }
+        }
         String name = McaBinding.questionName(question).orElse(null);
         Set<String> admitted = adapter != null && adapter.decidesMcaActions()
                 && unavailable(adapter, actor, villager, player) == null && name != null
@@ -313,6 +346,22 @@ public final class CharacterActions {
         }
         Mob actor = GuardProxy.guardOf(villager);
         NativeCharacterAdapter adapter = actor == null ? null : NativeCharacterAdapters.claimant(actor);
+        if (adapter == dev.otectus.mcamobcompat.integration.tensura.TensuraAdapter.INSTANCE && actor != null) {
+            var cls = dev.otectus.mcamobcompat.integration.tensura.TensuraAdapter.classify(actor);
+            var cfg = dev.otectus.mcamobcompat.integration.ModIntegrations.tensura().snapshotConfig();
+            if (("procreate".equals(answer) || "procreate_engaged".equals(answer) || "adopt".equals(answer))
+                    && !dev.otectus.mcamobcompat.integration.tensura.TensuraPolicy.allowsParenting(cls, cfg)) {
+                player.displayClientMessage(Component.translatable("message.mcamobcompat.tensura.parenting_disabled",
+                        actor.getName()), true);
+                return true;
+            }
+            if (SURRENDER_GATED_ANSWERS.contains(answer)
+                    && !dev.otectus.mcamobcompat.integration.tensura.TensuraPolicy.allowsRomance(cls, cfg)) {
+                player.displayClientMessage(Component.translatable("message.mcamobcompat.tensura.romance_unavailable",
+                        actor.getName()), true);
+                return true;
+            }
+        }
         if (adapter == null || !adapter.decidesMcaActions() || unavailable(adapter, actor, villager, player) != null) {
             return false;
         }

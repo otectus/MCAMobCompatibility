@@ -199,6 +199,18 @@ public final class ModIds {
      */
     public static final String MILLAGER = "millager";
 
+    /**
+     * Create Aeronautics: AMBUSH ({@code ambush}).
+     * Audited at 1.2.0 on NeoForge 1.21.1; no published Forge 1.20.1 build exists.
+     */
+    public static final String AMBUSH = "ambush";
+
+    /**
+     * Tensura: Reincarnated ({@code tensura}, by ManasMods).
+     * Audited at 2.0.1.5 on NeoForge 1.21.1; Forge line targets 1.19.2 only.
+     */
+    public static final String TENSURA = "tensura";
+
     private ModIds() {
     }
 }

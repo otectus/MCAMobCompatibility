@@ -332,6 +332,26 @@ public final class GuardBridgeHandler {
             cancel(event, forwarding(() -> McaEditorBridge.open(serverPlayer, actor, proxy, editorHand)));
             return;
         }
+        SocialAccess ambushAccess = dev.otectus.mcamobcompat.integration.ambush.AmbushContext
+                .socialAccess(actor, serverPlayer);
+        if (!ambushAccess.allowed()) {
+            var snap = dev.otectus.mcamobcompat.integration.ambush.AmbushContext.snapshot(actor);
+            if (snap.captive() || snap.actorClass() == dev.otectus.mcamobcompat.integration.ambush.AmbushPolicy.ActorClass.NEUTRAL_TRADER) {
+                // Allow native rescue or convoy trade gesture on the real actor; show localized status hint.
+                serverPlayer.displayClientMessage(Component.translatable(ambushAccess.reasonKey(), actor.getName()), true);
+                if (selectedProxy) {
+                    cancel(event, forward(serverPlayer, actor, event.getHand()));
+                }
+                return;
+            }
+            if (selectedProxy) {
+                cancel(event, InteractionResult.FAIL);
+            } else if (snap.actorClass() != dev.otectus.mcamobcompat.integration.ambush.AmbushPolicy.ActorClass.HOSTILE_CREW) {
+                serverPlayer.displayClientMessage(Component.translatable(ambushAccess.reasonKey(), actor.getName()), true);
+                cancel(event, InteractionResult.FAIL);
+            }
+            return;
+        }
         SocialAccess access = adapter == null ? SocialAccess.ALLOWED : adapter.socialAccess(actor, serverPlayer);
         if (!access.allowed()) {
             if (adapter.hostileRole()) {
@@ -478,6 +498,9 @@ public final class GuardBridgeHandler {
     }
 
     private static boolean carryOnAllowed(PlayerInteractEvent event, Mob actor) {
+        if (dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksCarryOn(actor)) {
+            return false;
+        }
         if (event.getLevel().isClientSide) {
             return ProxyPairs.clientAllowsCarryOn(actor);
         }

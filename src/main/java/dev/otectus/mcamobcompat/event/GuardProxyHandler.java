@@ -108,8 +108,29 @@ public final class GuardProxyHandler {
     /** Actor UUIDs currently queued in {@link #PENDING_IMMEDIATE} (prevents duplicate queueing on repeat notifications). */
     private static final Set<UUID> PENDING_ACTORS = ConcurrentHashMap.newKeySet();
 
+    /** Maximum session-lifetime unloaded-actor entries retained (bounded LRU to prevent unbounded heap growth). */
+    static final int MAX_UNLOADED_ACTORS = 8192;
+
+    /** Maximum one-shot non-disposable orphan warning entries retained per session. */
+    private static final int MAX_ORPHAN_WARNINGS = 1024;
+
     /** Actors observed unloading cleanly this session (chunk unload, dimension change, Carry On unload). */
-    private static final Set<UUID> UNLOADED_ACTORS = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, Boolean> UNLOADED_ACTORS = Collections.synchronizedMap(
+            new java.util.LinkedHashMap<>(256, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<UUID, Boolean> eldest) {
+                    return size() > MAX_UNLOADED_ACTORS;
+                }
+            });
+
+    /** Non-disposable orphan proxies already logged once this session so repeated ticks do not spam logs. */
+    private static final Map<UUID, Boolean> NON_DISPOSABLE_ORPHAN_WARNED = Collections.synchronizedMap(
+            new java.util.LinkedHashMap<>(64, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<UUID, Boolean> eldest) {
+                    return size() > MAX_ORPHAN_WARNINGS;
+                }
+            });
 
     /** Consecutive 20-tick probes during which a proxy had no loaded actor before background orphan repair runs. */
     private static final int ORPHAN_AUTO_REPAIR_STRIKES = 3;
@@ -131,6 +152,7 @@ public final class GuardProxyHandler {
         PENDING_IMMEDIATE.clear();
         PENDING_ACTORS.clear();
         UNLOADED_ACTORS.clear();
+        NON_DISPOSABLE_ORPHAN_WARNED.clear();
         ORPHAN_STRIKES.clear();
         CaravanLeashes.clear();
     }
@@ -159,6 +181,21 @@ public final class GuardProxyHandler {
         if (actorId != null) {
             UNLOADED_ACTORS.remove(actorId);
         }
+    }
+
+    /** Records an actor UUID as unloaded cleanly in the bounded LRU session cache. */
+    static void markActorUnloaded(UUID actorId) {
+        if (actorId != null) {
+            UNLOADED_ACTORS.put(actorId, Boolean.TRUE);
+        }
+    }
+
+    static boolean isActorUnloaded(UUID actorId) {
+        return actorId != null && UNLOADED_ACTORS.containsKey(actorId);
+    }
+
+    static int unloadedActorCountForTest() {
+        return UNLOADED_ACTORS.size();
     }
 
     /**
@@ -221,6 +258,9 @@ public final class GuardProxyHandler {
         }
         // A person is created apart from whether anyone may talk to it: a hostile Pillager has one too.
         if (mob.tickCount % CREATE_INTERVAL == 0 && mob.isAlive()) {
+            if (dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksNewIdentityCreation(mob)) {
+                return;
+            }
             if (GuardBridge.isBridgedGuard(mob)) {
                 GuardIdentityStore.ensureRecord(mob);
             }
@@ -305,7 +345,7 @@ public final class GuardProxyHandler {
             return false;
         }
         if (guardId != null && (GuardIdentityStore.resolveLoaded(server, guardId) != null
-                || UNLOADED_ACTORS.contains(guardId))) {
+                || isActorUnloaded(guardId))) {
             return false;
         }
         if (CharacterTransport.isCarried(server, guardId, proxy.getUUID())
@@ -326,7 +366,7 @@ public final class GuardProxyHandler {
         boolean confirmedMissingPhantom = false;
         if (!storeDisowns && entry.origin() == CharacterOrigin.ADOPTED_ACTOR
                 && proxy.getUUID().equals(entry.proxyUuid())
-                && !UNLOADED_ACTORS.contains(entry.uuid())
+                && !isActorUnloaded(entry.uuid())
                 && CharacterDepartures.disposable(entry, proxy)
                 && allNeighbourChunksEntitiesLoaded(level, proxy.chunkPosition())) {
             String lastDim = entry.lastDimension();
@@ -349,11 +389,23 @@ public final class GuardProxyHandler {
         if (!storeDisowns && !confirmedMissingPhantom) {
             return false;
         }
+        if (!CharacterDepartures.canRetireConfirmedOrphan(entry, proxy)) {
+            ORPHAN_STRIKES.remove(proxy.getUUID());
+            if (NON_DISPOSABLE_ORPHAN_WARNED.put(proxy.getUUID(), Boolean.TRUE) == null) {
+                McaMobCompat.LOGGER.warn("Preserving non-disposable orphan helper villager {} "
+                                + "(actor {}, disowns={}); keeping hidden for re-association or /mcamobcompat characters repair.",
+                        proxy.getUUID(), guardId, storeDisowns);
+            }
+            return false;
+        }
         ORPHAN_STRIKES.remove(proxy.getUUID());
-        McaMobCompat.LOGGER.info("Retiring confirmed orphan helper villager {} (actor {}, disowns={}, phantom={}).",
-                proxy.getUUID(), guardId, storeDisowns, confirmedMissingPhantom);
-        CharacterDepartures.retireConfirmedOrphan(level, proxy, data, entry);
-        return true;
+        boolean retired = CharacterDepartures.retireConfirmedOrphan(level, proxy, data, entry);
+        if (retired) {
+            NON_DISPOSABLE_ORPHAN_WARNED.remove(proxy.getUUID());
+            McaMobCompat.LOGGER.info("Retiring confirmed orphan helper villager {} (actor {}, disowns={}, phantom={}).",
+                    proxy.getUUID(), guardId, storeDisowns, confirmedMissingPhantom);
+        }
+        return retired;
     }
 
     private static boolean allNeighbourChunksEntitiesLoaded(ServerLevel level, ChunkPos center) {
@@ -616,7 +668,10 @@ public final class GuardProxyHandler {
             if (!McaEntities.isMcaVillager(mob) && (mob.getPersistentData().hasUUID(GuardProxy.KEY_PROXY)
                     || CharacterBridge.adapterOf(mob) != null
                     || GuardIdentityStore.hasRecord(level.getServer(), mob.getUUID()))) {
-                UNLOADED_ACTORS.add(mob.getUUID());
+                markActorUnloaded(mob.getUUID());
+                if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK) {
+                    GuardProxySync.forgetTransientOnUnload(mob);
+                }
             }
             if (reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER
                     && !McaEntities.isMcaVillager(mob)

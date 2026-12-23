@@ -6,6 +6,7 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.character.IllusionAppearanceMode;
+import dev.otectus.mcamobcompat.hook.Hooks;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.client.Minecraft;
@@ -398,7 +399,7 @@ public final class CharacterRenderHandler {
      * active mirror decoys (already translated by vanilla's offset vector) and client config allows
      * decoys to follow the Illusioner's chosen MCA appearance.
      */
-    private static boolean isIllusionerDecoyPass(Mob actor, EntityRenderer<?> renderer) {
+    static boolean isIllusionerDecoyPass(Mob actor, EntityRenderer<?> renderer) {
         if (!inWorld || !(actor instanceof Illusioner) || !actor.isInvisible()
                 || !(renderer instanceof IllusionerRenderer)) {
             return false;
@@ -459,10 +460,12 @@ public final class CharacterRenderHandler {
         HumanoidModel<?> model = null;
         NativePoseAdapter.ArmState arms = null;
         AnimationBridge.Lease lease = null;
+        AnimationBridge.ArmPoseContext previousArmPose = AnimationBridge.beginArmPose(view, actor);
         boolean drawn = false;
         Villager previousView = suppressedView;
         boolean previousReached = suppressedNameTagReached;
         boolean previousPostReached = suppressedViewPostReached;
+        LivingEntity previousPortraitSuppressed = portraitSuppressedEntity;
         LivingEntity previousWorldActor = currentWorldActor;
         float previousPartialTick = currentPartialTick;
         boolean reachedNameTag = false;
@@ -476,6 +479,9 @@ public final class CharacterRenderHandler {
         suppressedView = view;
         suppressedNameTagReached = false;
         suppressedViewPostReached = false;
+        if (isPortrait) {
+            portraitSuppressedEntity = view;
+        }
         currentWorldActor = facing == actor ? actor : null;
         currentPartialTick = partialTick;
         if (dispatcher == null) {
@@ -483,13 +489,25 @@ public final class CharacterRenderHandler {
         }
         try {
             NativePoseAdapter.apply(actor, facing, view);
+            if (illusionDecoy) {
+                // Vanilla IllusionerRenderer already positioned this decoy copy and keeps the real
+                // body hidden; clear invisibility on the detached view ONLY for this decoy draw.
+                view.setInvisible(false);
+            }
             if (isPortrait) {
-                view.setPose(Pose.STANDING);
+                // Keep portraits upright and clean even if the real actor is invisible/sleeping/crouching/swimming/mounted.
+                view.setInvisible(false);
+                if (view.getPose() != Pose.STANDING) {
+                    view.setPose(Pose.STANDING);
+                }
                 view.setShiftKeyDown(false);
                 view.setSwimming(false);
+                if (view.isPassenger()) {
+                    view.stopRiding();
+                }
             }
             EntityRenderer<? super Villager> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(view);
-            if (renderer instanceof LivingEntityRenderer<?, ?> living) {
+            if (!Hooks.armed(Hooks.MCA_MODEL_ANIMATION) && renderer instanceof LivingEntityRenderer<?, ?> living) {
                 EntityModel<?> base = living.getModel();
                 if (base instanceof HumanoidModel<?> humanoid) {
                     model = humanoid;
@@ -564,11 +582,13 @@ public final class CharacterRenderHandler {
             suppressedView = previousView;
             suppressedNameTagReached = previousReached;
             suppressedViewPostReached = previousPostReached;
+            portraitSuppressedEntity = previousPortraitSuppressed;
             currentWorldActor = previousWorldActor;
             currentPartialTick = previousPartialTick;
             if (lease != null) {
                 lease.restore();
             }
+            AnimationBridge.endArmPose(previousArmPose);
             if (model != null) {
                 NativePoseAdapter.restoreArms(model, arms);
             }
@@ -580,7 +600,7 @@ public final class CharacterRenderHandler {
         }
         if (drawn && inWorld && facing == actor && !illusionDecoy) {
             postActorWorldHooks(view, actor, nativeRenderer, poseStack, bufferSource, packedLight,
-                    partialTick, reachedNameTag, pair, scale.y(), dispatcher != null, renderX, renderY, renderZ);
+                    partialTick, reachedNameTag, pair, scaled, scale.y(), dispatcher != null, renderX, renderY, renderZ);
         }
         return drawn;
     }
@@ -589,25 +609,29 @@ public final class CharacterRenderHandler {
     private static void postActorWorldHooks(Villager view, LivingEntity actor, EntityRenderer<?> renderer,
                                             PoseStack poseStack, MultiBufferSource bufferSource,
                                             int packedLight, float partialTick, boolean reachedNameTag,
-                                            ProxyPairs.Pair pair, float scaleY,
+                                            ProxyPairs.Pair pair, boolean scaledView, float scaleY,
                                             boolean translateToEntity, double renderX, double renderY, double renderZ) {
         if (reachedNameTag) {
+            boolean socialEnabled = pair == null || pair.enabled();
             Component name = NativeNameplates.resolveCanonicalName(
                     actor.hasCustomName(),
                     actor.hasCustomName() ? actor.getCustomName() : null,
-                    pair != null && pair.enabled(),
-                    GuardProxy.personName(view));
+                    socialEnabled,
+                    view.getCustomName() == null ? "" : view.getCustomName().getString());
             if (name != null) {
+                Component formatted = net.minecraft.world.scores.PlayerTeam.formatNameForTeam(actor.getTeam(), name);
                 if (translateToEntity) {
                     poseStack.pushPose();
                     poseStack.translate(renderX, renderY, renderZ);
                 }
                 try {
-                    RenderNameTagEvent nameEvent = new RenderNameTagEvent(actor, name, renderer,
+                    RenderNameTagEvent nameEvent = new RenderNameTagEvent(actor, formatted, renderer,
                             poseStack, bufferSource, packedLight, partialTick);
                     NeoForge.EVENT_BUS.post(nameEvent);
                     if (!nameEvent.canRender().isFalse() && nameEvent.getContent() != null) {
-                        float tagY = Math.max(actor.getBbHeight(), view.getBbHeight() * scaleY) + 0.45F;
+                        float tagY = scaledView
+                                ? Math.max(actor.getBbHeight(), view.getBbHeight() * scaleY) + 0.45F
+                                : NativeNameplates.labelHeight(actor.getBbHeight());
                         NativeNameplates.drawBillboardNameTag(actor, nameEvent.getContent(), tagY,
                                 poseStack, bufferSource, packedLight);
                     }
@@ -772,6 +796,7 @@ public final class CharacterRenderHandler {
         Pose savedPose = guard.getPose();
         boolean savedShift = guard.isShiftKeyDown();
         boolean savedSwim = guard.isSwimming();
+        boolean savedNameVisible = guard.isCustomNameVisible();
         LivingEntity previousPortraitEntity = portraitSuppressedEntity;
         PortraitFraming.Transform adj = PortraitFraming.forNativeActor(proxy, guard);
 
@@ -795,6 +820,9 @@ public final class CharacterRenderHandler {
             }
             if (savedSwim) {
                 guard.setSwimming(false);
+            }
+            if (savedNameVisible) {
+                guard.setCustomNameVisible(false);
             }
             if (!adj.isIdentity()) {
                 event.getPoseStack().translate(0.0F, adj.translateY(), 0.0F);
@@ -828,6 +856,9 @@ public final class CharacterRenderHandler {
             }
             if (guard.isSwimming() != savedSwim) {
                 guard.setSwimming(savedSwim);
+            }
+            if (guard.isCustomNameVisible() != savedNameVisible) {
+                guard.setCustomNameVisible(savedNameVisible);
             }
         }
     }

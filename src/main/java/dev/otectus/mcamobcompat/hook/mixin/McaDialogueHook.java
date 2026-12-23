@@ -48,6 +48,9 @@ import java.util.Set;
  * {@code hook.HookPlugin} counts: the dialogue hook is armed only with both requests covered, the answers
  * hook with the question. This class holds MCA's dotted package names and is the exact allowlist entry for
  * them; it names no MCA type.
+ * <p>Priority {@code 1200} (security-gate band) ensures this mixin applies after lower-priority
+ * presentation/routing add-ons (e.g. {@code 950}) and therefore executes first at {@code @At("HEAD")}
+ * before sibling dialogue packet handlers can run.
  */
 @Pseudo
 @Mixin(targets = {
@@ -66,7 +69,7 @@ import java.util.Set;
         "forge.net.mca.resources.data.dialogue.Answer",
         "forge.net.conczin.mca.resources.data.dialogue.Answer",
         "net.conczin.mca.resources.data.dialogue.Answer"
-}, remap = false)
+}, priority = 1200, remap = false)
 public abstract class McaDialogueHook {
 
     @Inject(method = {"receive(Lnet/minecraft/server/level/ServerPlayer;)V",

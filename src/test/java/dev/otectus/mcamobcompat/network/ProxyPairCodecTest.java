@@ -106,8 +106,53 @@ class ProxyPairCodecTest {
     }
 
     @Test
-    void protocolFourIsRequiredOnBothSides() {
-        assertEquals("4", ProxyPairs.PROTOCOL, "The surrender fields changed the channel: protocol 4.");
+    void protocolFiveIsRequiredOnBothSides() {
+        assertEquals("5", ProxyPairs.PROTOCOL, "Destiny settlement start packets bumped the channel to protocol 5.");
+    }
+
+    @Test
+    void destinyPacketsSurviveRoundTripAndEnforceBounds() {
+        java.util.UUID sid = java.util.UUID.randomUUID();
+        var entry = new dev.otectus.mcamobcompat.destiny.DestinyPackets.Entry(
+                "m_1", "valarian_conquest", "Valarian Conquest",
+                "valarian_conquest:burgundian_castle", "minecraft:overworld",
+                "destiny.mcamobcompat.valarian.burgundian_castle", "Burgundian Castle",
+                "valarian_conquest", "Burgundians", "Burgundians", true,
+                "Free starter citizenship",
+                dev.otectus.mcamobcompat.destiny.DestinyPackets.Eligibility.CONFIRM_CITIZENSHIP,
+                "", "destiny.mcamobcompat.arrival.entrance", false);
+        var offer = new dev.otectus.mcamobcompat.destiny.DestinyPackets.Offer(
+                sid, 3, 12000L, true, false, java.util.List.of(entry));
+        FriendlyByteBuf ob = new FriendlyByteBuf(Unpooled.buffer());
+        offer.encode(ob);
+        assertEquals(offer, dev.otectus.mcamobcompat.destiny.DestinyPackets.Offer.decode(ob));
+        assertFalse(ob.isReadable());
+
+        var select = new dev.otectus.mcamobcompat.destiny.DestinyPackets.Select(
+                sid, 3, "m_1", "Burgundians", true, false);
+        FriendlyByteBuf sb = new FriendlyByteBuf(Unpooled.buffer());
+        select.encode(sb);
+        assertEquals(select, dev.otectus.mcamobcompat.destiny.DestinyPackets.Select.decode(sb));
+        assertFalse(sb.isReadable());
+
+        var status = new dev.otectus.mcamobcompat.destiny.DestinyPackets.Status(
+                sid, dev.otectus.mcamobcompat.destiny.DestinyPackets.StatusKind.CONFIRM_REQUIRED,
+                "m_1", "Burgundians", "Burgundians", "Free starter citizenship",
+                "message.mcamobcompat.starts.confirm_required", java.util.List.of("Burgundians"));
+        FriendlyByteBuf stb = new FriendlyByteBuf(Unpooled.buffer());
+        status.encode(stb);
+        assertEquals(status, dev.otectus.mcamobcompat.destiny.DestinyPackets.Status.decode(stb));
+        assertFalse(stb.isReadable());
+
+        FriendlyByteBuf oversized = new FriendlyByteBuf(Unpooled.buffer());
+        oversized.writeUUID(sid);
+        oversized.writeVarInt(1);
+        oversized.writeVarLong(10L);
+        oversized.writeBoolean(true);
+        oversized.writeBoolean(false);
+        oversized.writeVarInt(dev.otectus.mcamobcompat.destiny.DestinyPackets.MAX_ENTRIES + 1);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> dev.otectus.mcamobcompat.destiny.DestinyPackets.Offer.decode(oversized));
     }
 
     @Test

@@ -17,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class PersonalityBindingTest {
 
     /** MCA 7.6's shape. */
-    public enum OldPersonality { FRIENDLY, ODD }
+    public enum OldPersonality { UNASSIGNED, FRIENDLY, ODD }
 
-    /** MCA 7.7's shape. */
+    /** MCA 7.7/7.8's shape. */
     public static final class Personality {
         private final ResourceLocation id;
 
@@ -35,6 +35,13 @@ class PersonalityBindingTest {
             String text = id.toString();
             return text.equals("custom:reserved") || text.equals("mca:friendly")
                     ? Optional.of(new Personality(text)) : Optional.empty();
+        }
+
+        public static java.util.List<Personality> all() {
+            return java.util.List.of(
+                    new Personality("mca:unassigned"),
+                    new Personality("mca:friendly"),
+                    new Personality("custom:reserved"));
         }
     }
 
@@ -69,5 +76,15 @@ class PersonalityBindingTest {
         assertEquals(OldPersonality.FRIENDLY, McaBinding.resolvePersonality(OldPersonality.class, "mca:friendly"),
                 "A 7.7 id stored before a downgrade still resolves against the 7.6 enum.");
         assertNull(McaBinding.resolvePersonality(OldPersonality.class, "confident"));
+    }
+
+    @Test
+    void extractsRollablePersonalitiesExcludingUnassigned() throws Exception {
+        assertEquals(java.util.List.of("friendly", "odd"),
+                McaBinding.extractRollablePersonalities(OldPersonality.class));
+        assertEquals(java.util.List.of("friendly", "custom:reserved"),
+                McaBinding.extractRollablePersonalities(Personality.class));
+        assertEquals(java.util.List.of(), McaBinding.extractRollablePersonalities(NotAPersonality.class));
+        assertEquals(java.util.List.of(), McaBinding.extractRollablePersonalities(null));
     }
 }

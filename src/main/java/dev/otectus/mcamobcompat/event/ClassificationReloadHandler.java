@@ -5,8 +5,10 @@ import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.RoleDialogue;
 import dev.otectus.mcamobcompat.character.SurrenderDialogue;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
+import dev.otectus.mcamobcompat.destiny.SettlementRuleLoader;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
 /**
@@ -21,6 +23,11 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
 public final class ClassificationReloadHandler {
 
     private ClassificationReloadHandler() {
+    }
+
+    @SubscribeEvent
+    public static void onAddReloadListeners(AddReloadListenerEvent event) {
+        event.addListener(new SettlementRuleLoader());
     }
 
     @SubscribeEvent

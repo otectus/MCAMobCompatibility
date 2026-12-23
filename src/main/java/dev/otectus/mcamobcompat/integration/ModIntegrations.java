@@ -2,6 +2,7 @@ package dev.otectus.mcamobcompat.integration;
 
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.integration.alexsmobs.AlexsMobsModule;
+import dev.otectus.mcamobcompat.integration.ambush.AmbushModule;
 import dev.otectus.mcamobcompat.integration.bountiful.BountifulVillagerModule;
 import dev.otectus.mcamobcompat.integration.dragnlivestock.DragnLivestockModule;
 import dev.otectus.mcamobcompat.integration.dwarfstyranny.DwarfsTyrannyModule;
@@ -19,6 +20,7 @@ import dev.otectus.mcamobcompat.integration.recruits.RecruitsModule;
 import dev.otectus.mcamobcompat.integration.ribbits.RibbitsModule;
 import dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersModule;
 import dev.otectus.mcamobcompat.integration.swem.SwemModule;
+import dev.otectus.mcamobcompat.integration.tensura.TensuraModule;
 import dev.otectus.mcamobcompat.integration.valarian.ValarianConquestModule;
 import dev.otectus.mcamobcompat.integration.vanilla.VanillaCharactersModule;
 import dev.otectus.mcamobcompat.integration.vinery.VineryModule;
@@ -72,12 +74,14 @@ public final class ModIntegrations {
             new dev.otectus.mcamobcompat.integration.bettermobcombatreimagined.BetterMobCombatReimaginedModule();
     private static final dev.otectus.mcamobcompat.integration.townstead.TownsteadModule TOWNSTEAD =
             new dev.otectus.mcamobcompat.integration.townstead.TownsteadModule();
+    private static final AmbushModule AMBUSH = new AmbushModule();
+    private static final TensuraModule TENSURA = new TensuraModule();
 
     private static final List<IntegrationModule> MODULES = List.of(GUARD_VILLAGERS, SWEM, GENETIC_ANIMALS,
             DRAGN_LIVESTOCK, ICYS_BETTER_HORSES, ALEXS_MOBS, RECRUITS, WORKERS, SEA_DWELLERS, VINERY,
             RIBBITS, GUARD_RIBBITS, KOBOLDS, DWARFS_TYRANNY, GOBLINS_TYRANNY, MAGIC_REALMS, HUNTERS_RETURN,
             VALARIAN_CONQUEST, VISITING_VILLAGERS, BOUNTIFUL_VILLAGER, FANTASY_KNIGHTS, MILLAGER, VANILLA, CARRY_ON,
-            MOB_PLAYER_ANIMATOR, BETTER_MOB_COMBAT, BETTER_MOB_COMBAT_REIMAGINED, TOWNSTEAD);
+            MOB_PLAYER_ANIMATOR, BETTER_MOB_COMBAT, BETTER_MOB_COMBAT_REIMAGINED, TOWNSTEAD, AMBUSH, TENSURA);
 
     private static final Map<String, IntegrationModule> BY_NAMESPACE = new HashMap<>();
 
@@ -278,6 +282,14 @@ public final class ModIntegrations {
 
     public static MillagerModule millager() {
         return MILLAGER;
+    }
+
+    public static AmbushModule ambush() {
+        return AMBUSH;
+    }
+
+    public static TensuraModule tensura() {
+        return TENSURA;
     }
 
     /** Pillagers and Wandering Traders as MCA characters: built in, needing no optional mod. */

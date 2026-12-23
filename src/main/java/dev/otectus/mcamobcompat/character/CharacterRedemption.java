@@ -99,6 +99,9 @@ public final class CharacterRedemption {
                 || !actor.isAlive() || actor.isRemoved() || McaEntities.isMcaVillager(actor)) {
             return "message.mcamobcompat.command.actor_unavailable";
         }
+        if (dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksSurrender(actor)) {
+            return "message.mcamobcompat.ambush.encounter_controlled";
+        }
         if (!player.isAlive() || player.isSpectator()) {
             return "message.mcamobcompat.redeem.failed";
         }

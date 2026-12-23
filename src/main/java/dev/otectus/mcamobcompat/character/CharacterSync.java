@@ -85,7 +85,8 @@ public final class CharacterSync {
         for (SynchedEntityData.DataValue<?> value : values) {
             Object raw = value.value();
             if (VillagerDataIds.isAppearanceDataId(value.id())
-                    && (raw instanceof String || raw instanceof Float || raw instanceof Integer)) {
+                    && (raw instanceof String || raw instanceof Float || raw instanceof Integer
+                    || raw instanceof Boolean)) {
                 hash = 31 * hash + value.id();
                 hash = 31 * hash + raw.hashCode();
             }

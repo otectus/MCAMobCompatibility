@@ -3,6 +3,7 @@ package dev.otectus.mcamobcompat.client;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -307,6 +308,42 @@ class AnimationBridgeTest {
                     "left_leg", new ModelPart(List.of(), Map.of())
             ));
             return new StubMcaModel(root);
+        }
+    }
+
+    @Test
+    void playerModelSleevesSyncWithFirearmPoseWhenLegacyWearFieldsAreAbsent() {
+        StubPlayerModel model = StubPlayerModel.create(true);
+        AnimationBridge.activateGunRenderOverrideForTest(
+                ArtificeGunPose.Kind.RIFLE, HumanoidArm.RIGHT, false, false, 0.0F, 12.0F, -10.0F);
+        try {
+            model.body.y = 0.25F;
+            model.rightArm.setRotation(0.2F, 0.0F, 0.0F);
+            model.leftArm.setRotation(-0.2F, 0.0F, 0.0F);
+
+            AnimationBridge.onBeforeCopyProperties(model);
+            assertEquals(model.rightArm.xRot, model.rightSleeve.xRot, 1.0E-5F,
+                    "PlayerModel rightSleeve must follow rightArm on MCA 7.8.1+ VillagerPlayerModel.");
+            assertEquals(model.leftArm.yRot, model.leftSleeve.yRot, 1.0E-5F,
+                    "PlayerModel leftSleeve must follow leftArm on MCA 7.8.1+ VillagerPlayerModel.");
+            assertEquals(model.rightArm.y, model.rightSleeve.y, 1.0E-5F);
+        } finally {
+            AnimationBridge.resetSetupDepth();
+        }
+    }
+
+    private static final class StubPlayerModel extends PlayerModel<LivingEntity> {
+        private StubPlayerModel(ModelPart root, boolean slim) {
+            super(root, slim);
+        }
+
+        static StubPlayerModel create(boolean slim) {
+            Map<String, ModelPart> parts = new java.util.LinkedHashMap<>();
+            for (String key : List.of("head", "hat", "body", "right_arm", "left_arm", "right_leg", "left_leg",
+                    "ear", "cloak", "left_sleeve", "right_sleeve", "left_pants", "right_pants", "jacket")) {
+                parts.put(key, new ModelPart(List.of(), Map.of()));
+            }
+            return new StubPlayerModel(new ModelPart(List.of(), parts), slim);
         }
     }
 

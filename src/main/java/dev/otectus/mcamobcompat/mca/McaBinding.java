@@ -140,8 +140,19 @@ public final class McaBinding {
     private static volatile Method setHearts;
 
     /** 7.7 registry personalities: {@code Personality#getId()} and static {@code #get(ResourceLocation)}. */
+    private static volatile Class<?> personalityClass;
     private static volatile Method personalityId;
     private static volatile Method personalityLookup;
+    private static volatile Method personalityAll;
+
+    /** {@code VillagerLike} interface and appearance/genetics setters shared with {@code ZombieVillagerEntityMCA}. */
+    private static volatile Class<?> villagerLikeClass;
+    private static volatile Method villagerLikeSetClothes;
+    private static volatile Method villagerLikeSetHair;
+    private static volatile Method villagerLikeSetLayeredHair;
+    private static volatile Object layeredHairBaseCategory;
+    private static volatile Method geneticsSetGene;
+    private static volatile Map<String, Object> geneTypes;
 
     /**
      * {@code EntityCommandHandler#entity}: the villager a command handler belongs to. Read by the command
@@ -256,6 +267,7 @@ public final class McaBinding {
     private static volatile Field fractionOfVanillaZombiesField;
     private static volatile Field villagerDimensionBlacklistField;
     private static volatile Field villagerTagBlacklistField;
+    private static volatile Field allowedSpawnReasonsField;
 
     /** Lazy client-only lookup of {@code InteractScreen#villager}; never loaded on dedicated servers. */
     private static volatile Class<?> interactScreenClass;
@@ -374,6 +386,7 @@ public final class McaBinding {
         // Clothes and scale: MCA's own VillagerLike defaults, on the villager class.
         getClothes = typed(villagerClass, "getClothes", String.class);
         setClothes = typed(villagerClass, "setClothes", void.class, String.class);
+        bindVillagerLikeAppearance(loader);
         String scaleMethod = hasPublicMethod(villagerClass, "getRawScaleFactor") ? "getRawScaleFactor"
                 : hasPublicMethod(villagerClass, "getRawVerticalScaleFactor") ? "getRawVerticalScaleFactor"
                 : "getVisualVerticalScaleFactor";
@@ -473,6 +486,7 @@ public final class McaBinding {
         getPersonality = findMethod(brainClass, "getPersonality", 0);
         if (getPersonality != null) {
             Class<?> type = getPersonality.getReturnType();
+            personalityClass = type;
             setPersonality = findMethod(brainClass, "setPersonality", 1);
             if (setPersonality != null && setPersonality.getParameterTypes()[0] != type) {
                 warnMissing("setPersonality", new NoSuchMethodException("setPersonality(" + type.getName() + ")"));
@@ -484,6 +498,14 @@ public final class McaBinding {
                 if (personalityLookup != null && !Modifier.isStatic(personalityLookup.getModifiers())) {
                     warnMissing("Personality.get", new NoSuchMethodException("get is not static"));
                     personalityLookup = null;
+                }
+                try {
+                    Method all = type.getMethod("all");
+                    if (Modifier.isStatic(all.getModifiers()) && java.util.Collection.class.isAssignableFrom(all.getReturnType())) {
+                        personalityAll = all;
+                    }
+                } catch (ReflectiveOperationException | LinkageError ignored) {
+                    personalityAll = null;
                 }
             }
         }
@@ -506,11 +528,13 @@ public final class McaBinding {
         // male_villager, so the type alone is not the person's gender.
         getGenetics = findMethod(villagerClass, "getGenetics", 0);
         if (getGenetics != null) {
-            getGender = findMethod(getGenetics.getReturnType(), "getGender", 0);
+            Class<?> geneticsClass = getGenetics.getReturnType();
+            getGender = findMethod(geneticsClass, "getGender", 0);
             if (getGender != null && !getGender.getReturnType().isEnum()) {
                 warnMissing("getGender", new NoSuchMethodException("getGender is not an enum"));
                 getGender = null;
             }
+            bindGeneticsSetters(geneticsClass);
         }
 
         getTraits = findMethod(villagerClass, "getTraits", 0);
@@ -613,6 +637,7 @@ public final class McaBinding {
             fractionOfVanillaZombiesField = optionalConfigField(configClass, "fractionOfVanillaZombies", float.class);
             villagerDimensionBlacklistField = optionalConfigField(configClass, "villagerDimensionBlacklist", List.class);
             villagerTagBlacklistField = optionalConfigField(configClass, "villagerTagBlacklist", List.class);
+            allowedSpawnReasonsField = optionalConfigField(configClass, "allowedSpawnReasons", List.class);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException t) {
             configInstance = null;
             useMcaVoicesField = null;
@@ -623,7 +648,84 @@ public final class McaBinding {
             fractionOfVanillaZombiesField = null;
             villagerDimensionBlacklistField = null;
             villagerTagBlacklistField = null;
+            allowedSpawnReasonsField = null;
             warnMissing("Config.voices", t);
+        }
+    }
+
+    private static void bindVillagerLikeAppearance(ClassLoader loader) {
+        try {
+            Class<?> like = Class.forName(packageRoot + ".entity.VillagerLike", false, loader);
+            villagerLikeClass = like;
+            villagerLikeSetClothes = findExactMethod(like, "setClothes", void.class, String.class);
+            villagerLikeSetHair = findExactMethod(like, "setHair", void.class, String.class);
+            for (Method method : like.getMethods()) {
+                if ("setLayeredHair".equals(method.getName()) && method.getParameterCount() == 2
+                        && method.getParameterTypes()[0].isEnum()
+                        && method.getParameterTypes()[1] == String.class) {
+                    for (Object constant : method.getParameterTypes()[0].getEnumConstants()) {
+                        if ("BASE".equals(((Enum<?>) constant).name())) {
+                            villagerLikeSetLayeredHair = method;
+                            layeredHairBaseCategory = constant;
+                            break;
+                        }
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            villagerLikeClass = null;
+            villagerLikeSetClothes = null;
+            villagerLikeSetHair = null;
+            villagerLikeSetLayeredHair = null;
+            layeredHairBaseCategory = null;
+        }
+    }
+
+    private static void bindGeneticsSetters(Class<?> geneticsClass) {
+        try {
+            Method setGene = null;
+            Class<?> geneTypeClass = null;
+            for (Method method : geneticsClass.getMethods()) {
+                if ("setGene".equals(method.getName()) && method.getParameterCount() == 2
+                        && method.getParameterTypes()[1] == float.class) {
+                    setGene = method;
+                    geneTypeClass = method.getParameterTypes()[0];
+                    break;
+                }
+            }
+            if (setGene == null || geneTypeClass == null) {
+                return;
+            }
+            Map<String, Object> types = new HashMap<>();
+            for (String fieldName : List.of("SIZE", "WIDTH", "BREAST", "MELANIN", "HEMOGLOBIN",
+                    "EUMELANIN", "PHEOMELANIN", "SKIN", "EYE_BRIGHTNESS")) {
+                try {
+                    Field field = geneticsClass.getField(fieldName);
+                    if (Modifier.isStatic(field.getModifiers()) && geneTypeClass.isAssignableFrom(field.getType())) {
+                        Object value = field.get(null);
+                        if (value != null) {
+                            types.put(fieldName, value);
+                        }
+                    }
+                } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+                }
+            }
+            if (!types.isEmpty()) {
+                geneticsSetGene = setGene;
+                geneTypes = Map.copyOf(types);
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+            geneticsSetGene = null;
+            geneTypes = null;
+        }
+    }
+
+    private static Method findExactMethod(Class<?> owner, String name, Class<?> returnType, Class<?>... params) {
+        try {
+            Method method = owner.getMethod(name, params);
+            return returnType == null || returnType.isAssignableFrom(method.getReturnType()) ? method : null;
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            return null;
         }
     }
 
@@ -803,6 +905,174 @@ public final class McaBinding {
         Object found = lookup.invoke(null, id);
         Object resolved = found instanceof Optional<?> option ? option.orElse(null) : null;
         return type.isInstance(resolved) ? resolved : null;
+    }
+
+    /**
+     * Rollable personality identifiers exposed by the installed MCA runtime, in registration order,
+     * excluding {@code unassigned}. Bare lowercase path for {@code mca:} built-ins (e.g. {@code crabby});
+     * full namespaced id for addon-registered personalities. Empty when MCA is unbound.
+     */
+    public static List<String> rollablePersonalities() {
+        Class<?> type = personalityClass;
+        if (type == null) {
+            return List.of();
+        }
+        try {
+            return extractRollablePersonalities(type);
+        } catch (Throwable ignored) {
+            return List.of();
+        }
+    }
+
+    /** Extracts rollable personality ids from either MCA 7.6's enum or MCA 7.7+/7.8+'s registry class. */
+    static List<String> extractRollablePersonalities(Class<?> type) throws ReflectiveOperationException {
+        if (type == null) {
+            return List.of();
+        }
+        java.util.LinkedHashSet<String> result = new java.util.LinkedHashSet<>();
+        if (type.isEnum()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (field.isEnumConstant()) {
+                    String name = field.getName().toLowerCase(Locale.ROOT);
+                    if (!name.isEmpty() && !"unassigned".equals(name)) {
+                        result.add(name);
+                    }
+                }
+            }
+            return List.copyOf(result);
+        }
+        Iterable<?> entries = null;
+        Method allMethod = personalityAll != null && personalityAll.getDeclaringClass() == type
+                ? personalityAll : findStaticAllMethod(type);
+        if (allMethod != null) {
+            Object raw = allMethod.invoke(null);
+            if (raw instanceof Iterable<?> iterable) {
+                entries = iterable;
+            }
+        }
+        if (entries == null) {
+            try {
+                Field registryField = type.getDeclaredField("REGISTRY");
+                if (Modifier.isStatic(registryField.getModifiers())) {
+                    registryField.setAccessible(true);
+                    Object registry = registryField.get(null);
+                    if (registry != null) {
+                        Method regAll = registry.getClass().getMethod("all");
+                        Object raw = regAll.invoke(registry);
+                        if (raw instanceof Iterable<?> iterable) {
+                            entries = iterable;
+                        }
+                    }
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+            }
+        }
+        if (entries != null) {
+            for (Object entry : entries) {
+                Optional<String> rawId = personalityName(entry);
+                if (rawId.isEmpty()) {
+                    continue;
+                }
+                String id = rawId.get().trim().toLowerCase(Locale.ROOT);
+                if (id.startsWith("mca:")) {
+                    id = id.substring("mca:".length());
+                }
+                if (!id.isEmpty() && !"unassigned".equals(id)) {
+                    result.add(id);
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static Method findStaticAllMethod(Class<?> type) {
+        try {
+            Method method = type.getMethod("all");
+            return Modifier.isStatic(method.getModifiers())
+                    && Iterable.class.isAssignableFrom(method.getReturnType()) ? method : null;
+        } catch (NoSuchMethodException | RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Deterministically seeds genetics, clothing, and hair on a detached client-side
+     * {@code ZombieVillagerEntityMCA} view so visually bridged summoned zombie villagers do not
+     * render naked, bald, and at zero-gene minimum scale. Client-safe: never touches server catalogs.
+     */
+    public static boolean seedDetachedZombieAppearance(Entity entity, UUID seed, boolean female,
+                                                       String clothes, String hair) {
+        Class<?> like = villagerLikeClass;
+        if (entity == null || seed == null || like == null || !like.isInstance(entity)) {
+            return false;
+        }
+        boolean seededAny = false;
+        java.util.Random rng = new java.util.Random(
+                seed.getMostSignificantBits() * 31L ^ seed.getLeastSignificantBits() ^ 0x5A0B1E4CL);
+        Method geneticsGetter = getGenetics;
+        Method setGene = geneticsSetGene;
+        Map<String, Object> types = geneTypes;
+        if (geneticsGetter != null && setGene != null && types != null) {
+            try {
+                Method entityGenetics = entity.getClass().getMethod("getGenetics");
+                Object genetics = entityGenetics.invoke(entity);
+                if (genetics != null) {
+                    applyGene(setGene, genetics, types.get("SIZE"), 0.38F + rng.nextFloat() * 0.24F);
+                    applyGene(setGene, genetics, types.get("WIDTH"), 0.38F + rng.nextFloat() * 0.24F);
+                    applyGene(setGene, genetics, types.get("BREAST"), female ? 0.25F + rng.nextFloat() * 0.50F : 0.0F);
+                    applyGene(setGene, genetics, types.get("MELANIN"), 0.15F + rng.nextFloat() * 0.70F);
+                    applyGene(setGene, genetics, types.get("HEMOGLOBIN"), 0.15F + rng.nextFloat() * 0.70F);
+                    applyGene(setGene, genetics, types.get("EUMELANIN"), rng.nextFloat());
+                    applyGene(setGene, genetics, types.get("PHEOMELANIN"), rng.nextFloat());
+                    applyGene(setGene, genetics, types.get("SKIN"), rng.nextFloat());
+                    applyGene(setGene, genetics, types.get("EYE_BRIGHTNESS"), 0.30F + rng.nextFloat() * 0.50F);
+                    seededAny = true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        Method clothesSetter = villagerLikeSetClothes;
+        if (clothesSetter != null && clothes != null && !clothes.isEmpty()) {
+            try {
+                clothesSetter.invoke(entity, clothes);
+                seededAny = true;
+            } catch (Throwable ignored) {
+            }
+        }
+        if (hair != null && !hair.isEmpty()) {
+            Method layeredSetter = villagerLikeSetLayeredHair;
+            Object baseCategory = layeredHairBaseCategory;
+            if (layeredSetter != null && baseCategory != null) {
+                try {
+                    layeredSetter.invoke(entity, baseCategory, hair);
+                    seededAny = true;
+                } catch (Throwable ignored) {
+                }
+            } else if (villagerLikeSetHair != null) {
+                try {
+                    villagerLikeSetHair.invoke(entity, hair);
+                    seededAny = true;
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        if (seededAny) {
+            try {
+                entity.refreshDimensions();
+            } catch (Throwable ignored) {
+            }
+        }
+        return seededAny;
+    }
+
+    private static void applyGene(Method setGene, Object genetics, Object geneType, float value) {
+        if (geneType == null) {
+            return;
+        }
+        try {
+            setGene.invoke(genetics, geneType, value);
+        } catch (Throwable ignored) {
+        }
     }
 
     /**
@@ -2146,8 +2416,17 @@ public final class McaBinding {
         getHearts = null;
         modHearts = null;
         setHearts = null;
+        personalityClass = null;
         personalityId = null;
         personalityLookup = null;
+        personalityAll = null;
+        villagerLikeClass = null;
+        villagerLikeSetClothes = null;
+        villagerLikeSetHair = null;
+        villagerLikeSetLayeredHair = null;
+        layeredHairBaseCategory = null;
+        geneticsSetGene = null;
+        geneTypes = null;
         familyGet = null;
         familyLookup = null;
         familyRemove = null;
@@ -2191,6 +2470,7 @@ public final class McaBinding {
         fractionOfVanillaZombiesField = null;
         villagerDimensionBlacklistField = null;
         villagerTagBlacklistField = null;
+        allowedSpawnReasonsField = null;
         interactScreenClass = null;
         interactScreenVillagerField = null;
         FAILURES.clear();
@@ -2257,6 +2537,34 @@ public final class McaBinding {
             return raw instanceof List<?> list && list.contains(dimensionId);
         } catch (Throwable t) {
             villagerDimensionBlacklistField = null;
+            return false;
+        }
+    }
+
+    /** Whether MCA's {@code allowedSpawnReasons} config list includes {@code reason} (case-insensitive). */
+    public static boolean mcaAllowsSpawnReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            return false;
+        }
+        Method instance = configInstance;
+        Field field = allowedSpawnReasonsField;
+        if (instance == null || field == null) {
+            return false;
+        }
+        try {
+            Object cfg = instance.invoke(null);
+            Object raw = cfg == null ? null : field.get(cfg);
+            if (!(raw instanceof List<?> list)) {
+                return false;
+            }
+            for (Object entry : list) {
+                if (entry instanceof String s && reason.equalsIgnoreCase(s.trim())) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Throwable t) {
+            allowedSpawnReasonsField = null;
             return false;
         }
     }
@@ -2579,5 +2887,324 @@ public final class McaBinding {
 
     private static String state(boolean ok) {
         return ok ? "ok" : "missing";
+    }
+
+    // ---------------------------------------------------------------- MCA Destiny reflective seam
+
+    private static volatile boolean destinyResolved;
+    private static volatile Method playerSaveDataGet;
+    private static volatile Method playerSaveDataIsSet;
+    private static volatile Method playerSaveDataSet;
+    private static volatile Method serverInteractionInstance;
+    private static volatile Method serverInteractionLaunchDestiny;
+    private static volatile Method serverInteractionCloseDestinyUi;
+    private static volatile Method serverInteractionClearDestinySession;
+    private static volatile Method destinyResolverGetCached;
+    private static volatile Method destinyDestinationLocation;
+    private static volatile Method destinyDestinationDimension;
+    private static volatile Field configAllowDestinyTeleportation;
+    private static volatile Field configDestinySpawnLocations;
+    private static volatile Field configDestinyTranslations;
+
+    /** Parsed representation of an incoming native MCA {@code DestinyMessage} across 7.6–7.8. */
+    public record NativeDestinyRequest(String location, String dimension, boolean isClosing) {
+    }
+
+    /** One destination read from MCA's own config or 7.7.29+/7.8 auto-discovery resolver. */
+    public record NativeDestinyOption(String location, String dimension, String translationKey) {
+    }
+
+    private static void ensureDestinyResolved() {
+        if (destinyResolved) {
+            return;
+        }
+        resolve();
+        synchronized (McaBinding.class) {
+            if (destinyResolved) {
+                return;
+            }
+            String root = packageRoot;
+            if (root != null) {
+                ClassLoader loader = McaBinding.class.getClassLoader();
+                try {
+                    Class<?> psd = Class.forName(root + ".server.world.data.PlayerSaveData", false, loader);
+                    playerSaveDataGet = psd.getMethod("get", ServerPlayer.class);
+                    playerSaveDataIsSet = psd.getMethod("isEntityDataSet");
+                    playerSaveDataSet = psd.getMethod("setEntityDataSet", boolean.class);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Class<?> sim = Class.forName(root + ".server.ServerInteractionManager", false, loader);
+                    serverInteractionInstance = sim.getMethod("getInstance");
+                    serverInteractionLaunchDestiny = sim.getMethod("launchDestiny", ServerPlayer.class);
+                    try {
+                        serverInteractionCloseDestinyUi = sim.getMethod("closeDestinyUi", UUID.class);
+                    } catch (Throwable ignored) {
+                    }
+                    try {
+                        serverInteractionClearDestinySession = sim.getMethod("clearDestinySession", UUID.class);
+                    } catch (Throwable ignored) {
+                    }
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Class<?> resolver = Class.forName(root + ".server.DestinyLocationResolver", false, loader);
+                    destinyResolverGetCached = resolver.getMethod("getCachedDestinations",
+                            net.minecraft.server.MinecraftServer.class);
+                    Class<?> destCls = Class.forName(root + ".destiny.DestinyDestination", false, loader);
+                    destinyDestinationLocation = destCls.getMethod("location");
+                    destinyDestinationDimension = destCls.getMethod("dimension");
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Class<?> cfg = Class.forName(root + ".Config", false, loader);
+                    configAllowDestinyTeleportation = cfg.getField("allowDestinyTeleportation");
+                    Class<?> common = Class.forName(root + ".CommonConfig", false, loader);
+                    configDestinySpawnLocations = common.getField("destinySpawnLocations");
+                    configDestinyTranslations = common.getField("destinyLocationsToTranslationMap");
+                } catch (Throwable ignored) {
+                }
+            }
+            destinyResolved = true;
+        }
+    }
+
+    /** Whether MCA reports {@code player} has already completed initial Destiny setup. */
+    public static Optional<Boolean> isPlayerDestinyCompleted(ServerPlayer player) {
+        if (player == null) {
+            return Optional.empty();
+        }
+        ensureDestinyResolved();
+        Method get = playerSaveDataGet;
+        Method isSet = playerSaveDataIsSet;
+        if (get == null || isSet == null) {
+            return Optional.empty();
+        }
+        try {
+            Object data = get.invoke(null, player);
+            if (data == null) {
+                return Optional.empty();
+            }
+            Object result = isSet.invoke(data);
+            return result instanceof Boolean b ? Optional.of(b) : Optional.empty();
+        } catch (Throwable ignored) {
+            return Optional.empty();
+        }
+    }
+
+    /** Whether MCA's config currently enables Destiny teleportation. */
+    public static boolean isMcaDestinyTeleportationAllowed() {
+        ensureDestinyResolved();
+        if (configInstance == null || configAllowDestinyTeleportation == null) {
+            return true;
+        }
+        try {
+            Object cfg = configInstance.invoke(null);
+            return cfg == null || configAllowDestinyTeleportation.getBoolean(cfg);
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** Reads MCA's current Destiny destinations (auto-discovery on 7.7.29+/7.8, config list on 7.6–7.7.22). */
+    @SuppressWarnings("unchecked")
+    public static List<NativeDestinyOption> nativeDestinyLocations(net.minecraft.server.MinecraftServer server) {
+        ensureDestinyResolved();
+        Map<String, String> translations = Map.of();
+        if (configInstance != null && configDestinyTranslations != null) {
+            try {
+                Object cfg = configInstance.invoke(null);
+                Object raw = cfg == null ? null : configDestinyTranslations.get(cfg);
+                if (raw instanceof Map<?, ?> map) {
+                    Map<String, String> copy = new HashMap<>();
+                    for (Map.Entry<?, ?> e : map.entrySet()) {
+                        if (e.getKey() != null && e.getValue() != null) {
+                            copy.put(e.getKey().toString(), e.getValue().toString());
+                        }
+                    }
+                    translations = copy;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        List<NativeDestinyOption> out = new ArrayList<>();
+        if (server != null && destinyResolverGetCached != null
+                && destinyDestinationLocation != null && destinyDestinationDimension != null) {
+            try {
+                Object raw = destinyResolverGetCached.invoke(null, server);
+                if (raw instanceof List<?> list && !list.isEmpty()) {
+                    for (Object item : list) {
+                        Object locObj = destinyDestinationLocation.invoke(item);
+                        Object dimObj = destinyDestinationDimension.invoke(item);
+                        String loc = locObj == null ? "" : locObj.toString();
+                        String dim = "minecraft:overworld";
+                        if (dimObj instanceof Optional<?> opt && opt.isPresent()) {
+                            Object inner = opt.get();
+                            if (inner instanceof net.minecraft.resources.ResourceKey<?> rk) {
+                                dim = rk.location().toString();
+                            } else {
+                                dim = inner.toString();
+                            }
+                        }
+                        if (!loc.isBlank()) {
+                            out.add(new NativeDestinyOption(loc, dim, translations.getOrDefault(loc, "")));
+                        }
+                    }
+                    return out;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (configInstance != null && configDestinySpawnLocations != null) {
+            try {
+                Object cfg = configInstance.invoke(null);
+                Object raw = cfg == null ? null : configDestinySpawnLocations.get(cfg);
+                if (raw instanceof List<?> list) {
+                    for (Object item : list) {
+                        if (item != null && !item.toString().isBlank()) {
+                            String loc = item.toString().trim();
+                            out.add(new NativeDestinyOption(loc, "minecraft:overworld",
+                                    translations.getOrDefault(loc, "")));
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return out;
+    }
+
+    /** Re-invokes MCA's own {@code ServerInteractionManager.launchDestiny(player)} after first-join deferral. */
+    public static boolean launchMcaDestiny(ServerPlayer player) {
+        if (player == null) {
+            return false;
+        }
+        ensureDestinyResolved();
+        if (serverInteractionLaunchDestiny == null) {
+            return false;
+        }
+        try {
+            serverInteractionLaunchDestiny.invoke(null, player);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Finalizes MCA's Destiny onboarding state once (clears effects, closes UI session, marks data set). */
+    public static void finalizeMcaDestinyOnboarding(ServerPlayer player) {
+        if (player == null) {
+            return;
+        }
+        ensureDestinyResolved();
+        // Match MCA DestinyMessage: clear Invisibility & Health Boost temporary Destiny effects.
+        dev.otectus.mcamobcompat.destiny.DestinyPlatform.clearDestinyEffects(player);
+        try {
+            if (serverInteractionInstance != null) {
+                Object sim = serverInteractionInstance.invoke(null);
+                if (sim != null) {
+                    if (serverInteractionCloseDestinyUi != null) {
+                        serverInteractionCloseDestinyUi.invoke(sim, player.getUUID());
+                    }
+                    if (serverInteractionClearDestinySession != null) {
+                        serverInteractionClearDestinySession.invoke(sim, player.getUUID());
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (playerSaveDataGet != null && playerSaveDataSet != null) {
+                Object psd = playerSaveDataGet.invoke(null, player);
+                if (psd != null) {
+                    playerSaveDataSet.invoke(psd, true);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Extracts target location/dimension/closing flag from any MCA 7.6–7.8 {@code DestinyMessage}. */
+    public static Optional<NativeDestinyRequest> extractDestinyMessage(Object message) {
+        if (message == null) {
+            return Optional.empty();
+        }
+        ensureDestinyResolved();
+        Class<?> cls = message.getClass();
+        // MCA 7.8+ record: Optional<DestinyDestination> destination()
+        try {
+            Field destField = cls.getDeclaredField("destination");
+            destField.setAccessible(true);
+            Object val = destField.get(message);
+            if (val instanceof Optional<?> opt) {
+                if (opt.isEmpty()) {
+                    return Optional.of(new NativeDestinyRequest("", "", true));
+                }
+                Object dest = opt.get();
+                String loc = destinyDestinationLocation != null
+                        ? String.valueOf(destinyDestinationLocation.invoke(dest)) : "";
+                String dim = "minecraft:overworld";
+                if (destinyDestinationDimension != null) {
+                    Object d = destinyDestinationDimension.invoke(dest);
+                    if (d instanceof Optional<?> dopt && dopt.isPresent()) {
+                        Object inner = dopt.get();
+                        dim = inner instanceof net.minecraft.resources.ResourceKey<?> rk
+                                ? rk.location().toString() : inner.toString();
+                    }
+                }
+                return Optional.of(new NativeDestinyRequest(loc, dim, false));
+            }
+        } catch (NoSuchFieldException ignored) {
+        } catch (Throwable ignored) {
+            return Optional.empty();
+        }
+        // MCA 7.6–7.7.33: String location + boolean isClosing
+        try {
+            Field locField = cls.getDeclaredField("location");
+            Field closeField = cls.getDeclaredField("isClosing");
+            locField.setAccessible(true);
+            closeField.setAccessible(true);
+            Object locObj = locField.get(message);
+            boolean closing = closeField.getBoolean(message);
+            String loc = locObj == null ? "" : locObj.toString();
+            return Optional.of(new NativeDestinyRequest(loc, "minecraft:overworld", closing));
+        } catch (Throwable ignored) {
+            return Optional.empty();
+        }
+    }
+
+    /** Eagerly loads MCA's Destiny server classes during startup so {@code Hooks.armed(MCA_DESTINY_SERVER)} is accurate. */
+    public static boolean loadDestinyClasses() {
+        boolean loaded = false;
+        String[] prefixes = {"forge.net.mca.", "forge.net.conczin.mca.", "net.conczin.mca."};
+        ClassLoader cl = McaBinding.class.getClassLoader();
+        for (String prefix : prefixes) {
+            for (String suffix : new String[]{"server.ServerInteractionManager", "network.c2s.DestinyMessage"}) {
+                try {
+                    Class.forName(prefix + suffix, false, cl);
+                    loaded = true;
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return loaded;
+    }
+
+    /** Client-only safe call to {@code MCAClient.getDestinyManager().allowClosing()} via reflection. */
+    public static void clientAllowDestinyClosing() {
+        resolve();
+        String root = packageRoot;
+        if (root == null) {
+            return;
+        }
+        try {
+            Class<?> clientCls = Class.forName(root + ".MCAClient", false, McaBinding.class.getClassLoader());
+            Method getDm = clientCls.getMethod("getDestinyManager");
+            Object dm = getDm.invoke(null);
+            if (dm != null) {
+                dm.getClass().getMethod("allowClosing").invoke(dm);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 }

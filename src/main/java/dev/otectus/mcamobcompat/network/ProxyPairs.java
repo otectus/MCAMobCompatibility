@@ -11,6 +11,8 @@ import dev.otectus.mcamobcompat.character.CharacterBridge;
 import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.destiny.DestinyPackets;
+import dev.otectus.mcamobcompat.destiny.SettlementStartCoordinator;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.WitchAdapter;
@@ -83,7 +85,7 @@ import java.util.WeakHashMap;
 public final class ProxyPairs {
 
     /** Bumped whenever the message shape changes; mismatched sides refuse to connect. */
-    public static final String PROTOCOL = "4";
+    public static final String PROTOCOL = "5";
 
     /** Upper bound on the adapters one policy message may carry, whatever a server sends. */
     static final int POLICY_LIMIT = 64;
@@ -250,11 +252,47 @@ public final class ProxyPairs {
         }
     }
 
+    public record DestinyOfferPayload(DestinyPackets.Offer offer) implements CustomPacketPayload {
+        public static final Type<DestinyOfferPayload> TYPE = new Type<>(McaMobCompat.id("destiny_offer"));
+        public static final StreamCodec<FriendlyByteBuf, DestinyOfferPayload> CODEC =
+                StreamCodec.of((buf, p) -> p.offer().encode(buf), buf -> new DestinyOfferPayload(DestinyPackets.Offer.decode(buf)));
+
+        @Override
+        public Type<DestinyOfferPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record DestinySelectPayload(DestinyPackets.Select select) implements CustomPacketPayload {
+        public static final Type<DestinySelectPayload> TYPE = new Type<>(McaMobCompat.id("destiny_select"));
+        public static final StreamCodec<FriendlyByteBuf, DestinySelectPayload> CODEC =
+                StreamCodec.of((buf, p) -> p.select().encode(buf), buf -> new DestinySelectPayload(DestinyPackets.Select.decode(buf)));
+
+        @Override
+        public Type<DestinySelectPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record DestinyStatusPayload(DestinyPackets.Status status) implements CustomPacketPayload {
+        public static final Type<DestinyStatusPayload> TYPE = new Type<>(McaMobCompat.id("destiny_status"));
+        public static final StreamCodec<FriendlyByteBuf, DestinyStatusPayload> CODEC =
+                StreamCodec.of((buf, p) -> p.status().encode(buf), buf -> new DestinyStatusPayload(DestinyPackets.Status.decode(buf)));
+
+        @Override
+        public Type<DestinyStatusPayload> type() {
+            return TYPE;
+        }
+    }
+
     /** Registers the messages, on the mod bus. Handled on the main thread, NeoForge's default. */
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar(PROTOCOL)
                 .playToClient(Pair.TYPE, Pair.CODEC, ProxyPairs::receive)
-                .playToClient(Policy.TYPE, Policy.CODEC, ProxyPairs::receivePolicy);
+                .playToClient(Policy.TYPE, Policy.CODEC, ProxyPairs::receivePolicy)
+                .playToClient(DestinyOfferPayload.TYPE, DestinyOfferPayload.CODEC, ProxyPairs::receiveDestinyOffer)
+                .playToServer(DestinySelectPayload.TYPE, DestinySelectPayload.CODEC, ProxyPairs::receiveDestinySelect)
+                .playToClient(DestinyStatusPayload.TYPE, DestinyStatusPayload.CODEC, ProxyPairs::receiveDestinyStatus);
     }
 
     private static void receive(Pair pair, IPayloadContext context) {
@@ -266,6 +304,45 @@ public final class ProxyPairs {
     private static void receivePolicy(Policy policy, IPayloadContext context) {
         if (FMLEnvironment.dist.isClient()) {
             dev.otectus.mcamobcompat.client.ClientProxyPairs.acceptPolicy(policy);
+        }
+    }
+
+    private static void receiveDestinyOffer(DestinyOfferPayload payload, IPayloadContext context) {
+        if (FMLEnvironment.dist.isClient()) {
+            dev.otectus.mcamobcompat.client.DestinyOfferClient.acceptOffer(payload.offer());
+        }
+    }
+
+    private static void receiveDestinySelect(DestinySelectPayload payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer sender) {
+            SettlementStartCoordinator.handleSelectPacket(sender, payload.select());
+        }
+    }
+
+    private static void receiveDestinyStatus(DestinyStatusPayload payload, IPayloadContext context) {
+        if (FMLEnvironment.dist.isClient()) {
+            dev.otectus.mcamobcompat.client.DestinyOfferClient.acceptStatus(payload.status());
+        }
+    }
+
+    /** Server side: sends a player-scoped settlement start offer. */
+    public static void sendDestinyOffer(ServerPlayer player, DestinyPackets.Offer offer) {
+        if (player != null && offer != null) {
+            PacketDistributor.sendToPlayer(player, new DestinyOfferPayload(offer));
+        }
+    }
+
+    /** Server side: sends settlement start progress/confirmation/completion feedback. */
+    public static void sendDestinyStatus(ServerPlayer player, DestinyPackets.Status status) {
+        if (player != null && status != null) {
+            PacketDistributor.sendToPlayer(player, new DestinyStatusPayload(status));
+        }
+    }
+
+    /** Client side: submits a settlement selection or explicit citizenship confirmation to the server. */
+    public static void sendDestinySelect(DestinyPackets.Select select) {
+        if (select != null) {
+            PacketDistributor.sendToServer(new DestinySelectPayload(select));
         }
     }
 
@@ -605,7 +682,8 @@ public final class ProxyPairs {
         boolean enabled = adapter != null && adapter.opensMcaInteraction();
         Set<Capability> capabilities = adapter == null ? Set.of() : adapter.capabilities(guard);
         boolean appearance = adapter != null && adapter.appearanceMode() == AppearanceMode.MCA
-                && capabilities.contains(Capability.MCA_APPEARANCE);
+                && capabilities.contains(Capability.MCA_APPEARANCE)
+                && !dev.otectus.mcamobcompat.integration.ambush.AmbushContext.keepsNativeAppearance(guard);
         return new Pair(entry == null ? proxy.getUUID() : entry.characterUuid(), proxy.getUUID(), proxy.getId(),
                 guard.getUUID(), guard.getId(), guard.level().dimension().location(),
                 entry == null ? 1 : entry.generation(), entry == null ? 0 : entry.appearanceRevision(),

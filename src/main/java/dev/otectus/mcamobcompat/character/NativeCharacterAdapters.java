@@ -14,6 +14,7 @@ import dev.otectus.mcamobcompat.integration.millager.MillagerAdapter;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsAdapter;
 import dev.otectus.mcamobcompat.integration.ribbits.RibbitsAdapter;
 import dev.otectus.mcamobcompat.integration.seadwellers.SeaDwellersAdapter;
+import dev.otectus.mcamobcompat.integration.tensura.TensuraAdapter;
 import dev.otectus.mcamobcompat.integration.valarian.ValarianConquestAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.IronsWizardAdapter;
@@ -65,6 +66,7 @@ public final class NativeCharacterAdapters {
         order.add(MagicRealmsHostileAdapter.INSTANCE);
         order.add(HuntersReturnAdapter.INSTANCE);
         order.add(ValarianConquestAdapter.INSTANCE);
+        order.add(TensuraAdapter.INSTANCE);
         order.add(VisitingVillagersAdapter.INSTANCE);
         order.add(FantasyKnightsAdapter.INSTANCE);
         order.add(FantasyKnightsHostileAdapter.INSTANCE);

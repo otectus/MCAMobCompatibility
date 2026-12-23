@@ -63,10 +63,17 @@ class GuardNamesTest {
                     "Personality ids are persisted and matched by the sibling addons; they are "
                             + "always MCA's own lowercase path form.");
         }
-        assertTrue(GuardNames.personalities().contains("confident"));
-        assertTrue(GuardNames.personalities().contains("grumpy"));
+        assertTrue(GuardNames.personalities().contains("friendly"));
+        assertTrue(GuardNames.personalities().contains("gloomy"));
+        assertTrue(GuardNames.personalities().contains("odd"));
         assertFalse(GuardNames.personalities().contains("unassigned"),
                 "'unassigned' is MCA's parse-failure sentinel and is never rolled onto anybody.");
+        for (String dead : List.of("confident", "grumpy", "athletic", "witty", "strong", "weak", "peppy")) {
+            assertFalse(GuardNames.FALLBACK_PERSONALITIES.contains(dead),
+                    "Removed legacy MCA personality '" + dead + "' must not appear in fallback baseline.");
+        }
+        assertEquals(14, GuardNames.FALLBACK_PERSONALITIES.size(),
+                "Fallback baseline must match MCA 7.8.5's 14 rollable personalities.");
     }
 
     @Test

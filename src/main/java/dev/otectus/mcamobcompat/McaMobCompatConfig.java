@@ -9,6 +9,13 @@ import dev.otectus.mcamobcompat.character.NativeNameplateMode;
 import dev.otectus.mcamobcompat.character.PortraitFramingMode;
 import dev.otectus.mcamobcompat.character.RecruitsConversionPolicy;
 import dev.otectus.mcamobcompat.character.SummonedZombieVillagerMode;
+import dev.otectus.mcamobcompat.destiny.SettlementFailureAction;
+import dev.otectus.mcamobcompat.destiny.SettlementStartMode;
+import dev.otectus.mcamobcompat.destiny.ValarianStartCost;
+import dev.otectus.mcamobcompat.destiny.ValarianStartMode;
+import dev.otectus.mcamobcompat.integration.ambush.AmbushDutyAppearance;
+import dev.otectus.mcamobcompat.integration.ambush.AmbushReleasedSettlement;
+import dev.otectus.mcamobcompat.integration.ambush.AmbushSocialMode;
 import dev.otectus.mcamobcompat.mount.NpcRidingPolicy;
 import org.apache.commons.lang3.tuple.Pair;
 
@@ -84,6 +91,9 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue carryOnModule;
         public final ModConfigSpec.BooleanValue townsteadModule;
         public final ModConfigSpec.BooleanValue betterMobCombatModule;
+        public final ModConfigSpec.BooleanValue ambushModule;
+        public final ModConfigSpec.BooleanValue tensuraModule;
+        public final ModConfigSpec.BooleanValue settlementStartsModule;
 
         Common(ModConfigSpec.Builder builder) {
             builder.comment("General settings.").push("general");
@@ -215,6 +225,22 @@ public final class McaMobCompatConfig {
                             "alignment onto MCA villagers and characters drawn as MCA persons. Turning this off",
                             "disables all combat animation compatibility for both mods.")
                     .define("betterMobCombat", true);
+            ambushModule = builder
+                    .comment("Create Aeronautics: AMBUSH (mod id 'ambush', NeoForge 1.21.1): encounter safety,",
+                            "crew/captive/merchant duty rules, and proxy exclusion from invasion scans.",
+                            "Dormant on Forge 1.20.1 where no verified build exists. Requires restart.")
+                    .define("ambush", true);
+            tensuraModule = builder
+                    .comment("Tensura: Reincarnated (mod id 'tensura', NeoForge 1.21.1): resident dwarves,",
+                            "merchants, defenders, travelers, semantic animal recognition, and first-join",
+                            "coordination with MCA Destiny. Dormant on Forge 1.20.1. Requires restart.")
+                    .define("tensura", true);
+            settlementStartsModule = builder
+                    .comment("Safe settlement starts integrated into MCA's Destiny flow, including curated",
+                            "settlement providers, datapack rules, safe landing checks, and Valarian Conquest",
+                            "starter citizenship. Switching off restores stock MCA Destiny and removes",
+                            "protection for manually configured unsafe starts. Requires restart.")
+                    .define("settlementStarts", true);
             builder.pop();
         }
     }
@@ -256,7 +282,10 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue visitingVillagersVoices;
         public final ModConfigSpec.BooleanValue fantasyKnightsVoices;
         public final ModConfigSpec.BooleanValue millagerVoices;
+        public final ModConfigSpec.BooleanValue tensuraVoices;
         public final ModConfigSpec.BooleanValue showSurrenderText;
+        public final ModConfigSpec.BooleanValue settlementStartsShowSourceMod;
+        public final ModConfigSpec.BooleanValue ambushShowDutyHints;
 
         Client(ModConfigSpec.Builder builder) {
             builder.comment("Rendering.").push("rendering");
@@ -404,6 +433,9 @@ public final class McaMobCompatConfig {
             millagerVoices = builder
                     .comment("Use MCA villager voices for Millager village defenders when rendered as MCA.")
                     .define("millager", true);
+            tensuraVoices = builder
+                    .comment("Use MCA villager voices for Tensura: Reincarnated characters when rendered as MCA.")
+                    .define("tensura", true);
             builder.pop();
 
             builder.comment("Surrender HUD preferences.").push("surrender");
@@ -413,6 +445,18 @@ public final class McaMobCompatConfig {
                             "notices on this client while keeping raised hands, white flags, state",
                             "sync, intentional right-click interaction help, and redemption feedback.")
                     .define("showSurrenderText", true);
+            builder.pop();
+
+            builder.comment("Settlement starts Destiny UI preferences.").push("settlement_starts");
+            settlementStartsShowSourceMod = builder
+                    .comment("Display the providing mod name alongside each managed settlement in MCA Destiny.")
+                    .define("showSourceMod", true);
+            builder.pop();
+
+            builder.comment("Create Aeronautics: AMBUSH display preferences.").push("ambush");
+            ambushShowDutyHints = builder
+                    .comment("Show localized status hints when interacting with on-duty AMBUSH crew or captives.")
+                    .define("showDutyHints", true);
             builder.pop();
         }
     }
@@ -607,6 +651,47 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue millagerShowNameTag;
         public final ModConfigSpec.ConfigValue<List<? extends String>> millagerIncludeTypes;
         public final ModConfigSpec.ConfigValue<List<? extends String>> millagerExcludeTypes;
+
+        public final ModConfigSpec.BooleanValue ambushCrewCharacters;
+        public final ModConfigSpec.EnumValue<AmbushSocialMode> ambushFriendlySocial;
+        public final ModConfigSpec.EnumValue<AmbushDutyAppearance> ambushDutyAppearance;
+        public final ModConfigSpec.EnumValue<AmbushReleasedSettlement> ambushReleasedSettlement;
+        public final ModConfigSpec.ConfigValue<List<? extends String>> ambushExcludedEncounterIds;
+
+        public final ModConfigSpec.BooleanValue tensuraMcaCharacters;
+        public final ModConfigSpec.BooleanValue tensuraMcaInteraction;
+        public final ModConfigSpec.BooleanValue useTensuraMcaAppearance;
+        public final ModConfigSpec.BooleanValue tensuraCivilianCharacters;
+        public final ModConfigSpec.BooleanValue tensuraMerchantCharacters;
+        public final ModConfigSpec.BooleanValue tensuraDefenderCharacters;
+        public final ModConfigSpec.BooleanValue tensuraVisitorCharacters;
+        public final ModConfigSpec.BooleanValue tensuraOwnedCharacters;
+        public final ModConfigSpec.BooleanValue tensuraAnimalRecognition;
+        public final ModConfigSpec.BooleanValue tensuraRomance;
+        public final ModConfigSpec.BooleanValue tensuraParenting;
+        public final ModConfigSpec.ConfigValue<List<? extends String>> tensuraExcludedEntityTypes;
+
+        public final ModConfigSpec.EnumValue<SettlementStartMode> settlementStartsMode;
+        public final ModConfigSpec.ConfigValue<List<? extends String>> settlementStartsIncludeProviders;
+        public final ModConfigSpec.ConfigValue<List<? extends String>> settlementStartsExcludeProviders;
+        public final ModConfigSpec.ConfigValue<List<? extends String>> settlementStartsIncludeStructures;
+        public final ModConfigSpec.ConfigValue<List<? extends String>> settlementStartsExcludeStructures;
+        public final ModConfigSpec.BooleanValue settlementStartsShowUnavailable;
+        public final ModConfigSpec.BooleanValue settlementStartsAllowUnderwater;
+        public final ModConfigSpec.BooleanValue settlementStartsRandomFactionStarts;
+        public final ModConfigSpec.IntValue settlementStartsSearchRadiusChunks;
+        public final ModConfigSpec.IntValue settlementStartsMaxCandidates;
+        public final ModConfigSpec.IntValue settlementStartsMaxConcurrentSearches;
+        public final ModConfigSpec.IntValue settlementStartsSearchTimeoutTicks;
+        public final ModConfigSpec.IntValue settlementStartsSessionTimeoutTicks;
+        public final ModConfigSpec.BooleanValue settlementStartsAllowNewChunks;
+        public final ModConfigSpec.EnumValue<SettlementFailureAction> settlementStartsOnFailure;
+
+        public final ModConfigSpec.EnumValue<ValarianStartMode> valarianStartMode;
+        public final ModConfigSpec.EnumValue<ValarianStartCost> valarianStartCost;
+        public final ModConfigSpec.ConfigValue<List<? extends String>> valarianStartAllowedFactions;
+        public final ModConfigSpec.ConfigValue<List<? extends String>> valarianStartDeniedFactions;
+        public final ModConfigSpec.IntValue valarianStartArrivalGuardTicks;
 
         Server(ModConfigSpec.Builder builder) {
             builder.comment("Guard Villagers interaction.").push("guard_villagers");
@@ -1612,6 +1697,163 @@ public final class McaMobCompatConfig {
             millagerExcludeTypes = builder
                     .comment("Optional denylist of millager entity paths or ids. Always wins over includeTypes.")
                     .defineList("excludeTypes", List.of(), entry -> entry instanceof String);
+            builder.pop();
+
+            builder.comment("Create Aeronautics: AMBUSH (mod id 'ambush', NeoForge 1.21.1).",
+                            "Preserves active fleet combat, seats, crew vs captive flags, capture/destruction",
+                            "outcomes, and proxy exclusion from village invasion scans. Disabling optional",
+                            "social features never relaxes encounter safety while the module is enabled.")
+                    .push("ambush");
+            ambushCrewCharacters = builder
+                    .comment("Allow compatible newly encountered AMBUSH crew actors to gain persistent",
+                            "MCA identities through their underlying adapter while keeping encounter safety active.")
+                    .define("crewCharacters", true);
+            ambushFriendlySocial = builder
+                    .comment("Social interaction policy for friendly/neutral AMBUSH crew while on duty.",
+                            "IDLE_ONLY: allow safe brief dialogue when idle and permitted by native role.",
+                            "NATIVE_ONLY: keep clicks native while on duty (encounter safety stays active).")
+                    .defineEnum("friendlySocial", AmbushSocialMode.IDLE_ONLY);
+            ambushDutyAppearance = builder
+                    .comment("Visual presentation for AMBUSH crew while on active encounter duty.",
+                            "NATIVE: keep native models, seats, and deck interpolation while on duty.",
+                            "ADAPTER: allow tested adapter MCA appearance.")
+                    .defineEnum("dutyAppearance", AmbushDutyAppearance.NATIVE);
+            ambushReleasedSettlement = builder
+                    .comment("Settlement policy for eligible surviving AMBUSH visitors after confirmed release.",
+                            "EXISTING_RULES: allow existing Mob Compat settlement rules after release.",
+                            "NEVER: never permit released AMBUSH encounter survivors to settle permanently.")
+                    .defineEnum("releasedSettlement", AmbushReleasedSettlement.EXISTING_RULES);
+            ambushExcludedEncounterIds = builder
+                    .comment("Exact resolved AMBUSH encounter/action IDs excluded from new social adoption",
+                            "while preserving encounter safety and objective safeguards.")
+                    .defineList("excludedEncounterIds", List.of(), entry -> entry instanceof String);
+            builder.pop();
+
+            builder.comment("Tensura: Reincarnated (mod id 'tensura', NeoForge 1.21.1).",
+                            "Bridges verified settlement civilians, artisans, merchants, defenders, and travelers",
+                            "while respecting native reputation, work controls, naming, evolution, and exclusions.")
+                    .push("tensura");
+            tensuraMcaCharacters = builder
+                    .comment("Create persistent MCA identities for eligible Tensura settlement NPCs.")
+                    .define("mcaCharacters", true);
+            tensuraMcaInteraction = builder
+                    .comment("Route plain empty-hand clicks on eligible peaceful Tensura NPCs to MCA while",
+                            "preserving native naming, potions, tools, and trading.")
+                    .define("mcaInteraction", true);
+            useTensuraMcaAppearance = builder
+                    .comment("Render eligible Tensura NPCs with themed MCA appearance instead of native",
+                            "models/equipment/animations. Off keeps native Tensura visuals by default.")
+                    .define("useTensuraMcaAppearance", false);
+            tensuraCivilianCharacters = builder
+                    .comment("Allow stable adult Tensura civilians and artisans as MCA characters.")
+                    .define("civilianCharacters", true);
+            tensuraMerchantCharacters = builder
+                    .comment("Allow Tensura shopkeepers and specialists as MCA characters with live trade routing.")
+                    .define("merchantCharacters", true);
+            tensuraDefenderCharacters = builder
+                    .comment("Allow Tensura settlement defenders and guards as MCA characters.")
+                    .define("defenderCharacters", true);
+            tensuraVisitorCharacters = builder
+                    .comment("Allow itinerant Tensura travelers as visitor MCA characters.")
+                    .define("visitorCharacters", true);
+            tensuraOwnedCharacters = builder
+                    .comment("Opt-in: allow permanent named/tamed Tensura subordinates with a verified owner",
+                            "under restricted native social rules. Never transfers ownership via hearts.")
+                    .define("ownedCharacters", false);
+            tensuraAnimalRecognition = builder
+                    .comment("Classify verified Tensura mounts, livestock, and pets for MCA chore and mount safety.")
+                    .define("animalRecognition", true);
+            tensuraRomance = builder
+                    .comment("Permit MCA romance and marriage for eligible permanent adult Tensura residents",
+                            "when age, reputation, and permanence gates pass.")
+                    .define("romance", true);
+            tensuraParenting = builder
+                    .comment("Permit MCA parenting for married Tensura residents. Off by default.")
+                    .define("parenting", false);
+            tensuraExcludedEntityTypes = builder
+                    .comment("Exact Tensura entity type IDs excluded from MCA character adoption.")
+                    .defineList("excludedEntityTypes", List.of(), entry -> entry instanceof String);
+            builder.pop();
+
+            builder.comment("Safe settlement starting locations in MCA Destiny.",
+                            "Curates verified settlement providers, deduplicates native/auto-discovered starts,",
+                            "locates safe landings cooperatively within a 2ms/tick budget, and enforces faction",
+                            "citizenship before arrival.")
+                    .push("settlement_starts");
+            settlementStartsMode = builder
+                    .comment("CURATED: add tested built-in settlements and valid datapack rules, and protect known starts.",
+                            "ALLOWLIST: restrict managed additions strictly to includeProviders / includeStructures.",
+                            "PROTECT_EXISTING: add no new starts, but guard known native/manual/auto-discovered starts.")
+                    .defineEnum("mode", SettlementStartMode.CURATED);
+            settlementStartsIncludeProviders = builder
+                    .comment("Optional provider mod IDs to include. Empty = unrestricted in CURATED mode.")
+                    .defineList("includeProviders", List.of(), entry -> entry instanceof String);
+            settlementStartsExcludeProviders = builder
+                    .comment("Provider mod IDs excluded from managed Destiny starts. Wins over includeProviders.")
+                    .defineList("excludeProviders", List.of(), entry -> entry instanceof String);
+            settlementStartsIncludeStructures = builder
+                    .comment("Optional exact structure IDs to include. Empty = unrestricted in CURATED mode.")
+                    .defineList("includeStructures", List.of(), entry -> entry instanceof String);
+            settlementStartsExcludeStructures = builder
+                    .comment("Exact structure IDs excluded from managed Destiny starts. Wins over includeStructures.")
+                    .defineList("excludeStructures", List.of(), entry -> entry instanceof String);
+            settlementStartsShowUnavailable = builder
+                    .comment("Show disabled or ineligible managed settlements in Destiny with their refusal reason.")
+                    .define("showUnavailable", false);
+            settlementStartsAllowUnderwater = builder
+                    .comment("Opt-in: allow underwater-only settlement arrivals when survivability is verified.")
+                    .define("allowUnderwater", false);
+            settlementStartsRandomFactionStarts = builder
+                    .comment("Opt-in: allow citizenship-granting faction settlements in random selection",
+                            "(still requires explicit player confirmation before joining).")
+                    .define("randomFactionStarts", false);
+            settlementStartsSearchRadiusChunks = builder
+                    .comment("Maximum search radius in chunks around origin (1..512). Default 96.")
+                    .defineInRange("searchRadiusChunks", 96, 1, 512);
+            settlementStartsMaxCandidates = builder
+                    .comment("Maximum candidate structure placements inspected per search (1..32). Default 8.")
+                    .defineInRange("maxCandidates", 8, 1, 32);
+            settlementStartsMaxConcurrentSearches = builder
+                    .comment("Maximum concurrent settlement searches across the server (1..4). Default 2.")
+                    .defineInRange("maxConcurrentSearches", 2, 1, 4);
+            settlementStartsSearchTimeoutTicks = builder
+                    .comment("Timeout in server ticks for one cooperative settlement search (40..2400). Default 400.")
+                    .defineInRange("searchTimeoutTicks", 400, 40, 2400);
+            settlementStartsSessionTimeoutTicks = builder
+                    .comment("Lifetime in server ticks of a Destiny start offer session (600..24000). Default 6000.")
+                    .defineInRange("sessionTimeoutTicks", 6000, 600, 24000);
+            settlementStartsAllowNewChunks = builder
+                    .comment("Allow loading/generating new chunks during bounded settlement lookup.",
+                            "Off restricts lookups strictly to already-generated terrain.")
+                    .define("allowNewChunks", true);
+            settlementStartsOnFailure = builder
+                    .comment("Behavior if no safe landing can be found within bounds.",
+                            "CHOOSE_AGAIN: stay in the Destiny picker to retry or pick another settlement.",
+                            "SAFE_DEFAULT: offer a verified safe, non-granting fallback with explanation.")
+                    .defineEnum("onFailure", SettlementFailureAction.CHOOSE_AGAIN);
+
+            builder.comment("Valarian Conquest faction settlement start rules.").push("valarian");
+            valarianStartMode = builder
+                    .comment("OFFER_CITIZENSHIP: offer ordinary starter citizenship once on confirmed first start.",
+                            "MEMBERS_ONLY: allow starting only if the player is already a verified citizen.",
+                            "DISABLED: exclude managed Valarian faction starts while blocking unsafe entry.")
+                    .defineEnum("mode", ValarianStartMode.OFFER_CITIZENSHIP);
+            valarianStartCost = builder
+                    .comment("FREE_START: waive the audited entry scroll price (25 Gold Ingots) on first start.",
+                            "NATIVE_COST: require and deduct the verified native item cost before joining.")
+                    .defineEnum("cost", ValarianStartCost.FREE_START);
+            valarianStartAllowedFactions = builder
+                    .comment("Approved Valarian faction team names allowed for Destiny starts (empty = all verified).")
+                    .defineList("allowedFactions", List.of(), entry -> entry instanceof String);
+            valarianStartDeniedFactions = builder
+                    .comment("Valarian faction team names disallowed for Destiny starts. Wins over allowedFactions.")
+                    .defineList("deniedFactions", List.of(), entry -> entry instanceof String);
+            valarianStartArrivalGuardTicks = builder
+                    .comment("Optional per-player, same-faction arrival targeting safeguard in ticks (0..100).",
+                            "Default 0 (disabled): Valarian scoreboard membership is committed and verified",
+                            "before teleport so soldiers and archers never target the newcomer on tick 0.")
+                    .defineInRange("arrivalGuardTicks", 0, 0, 100);
+            builder.pop();
             builder.pop();
         }
     }

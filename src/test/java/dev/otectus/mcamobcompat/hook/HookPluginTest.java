@@ -3,12 +3,18 @@ package dev.otectus.mcamobcompat.hook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -100,16 +106,70 @@ class HookPluginTest {
         Hooks.recordInjections("mcamobcompat$postSuperSetupAnim", "a.VillagerEntityBaseModelMCA", 1);
         Hooks.recordInjections("mcamobcompat$postSetupAnim", "a.VillagerEntityBaseModelMCA", 1);
         Hooks.recordInjections("mcamobcompat$copyPropertiesHead", "a.VillagerEntityBaseModelMCA", 1);
-        assertFalse(Hooks.armed(Hooks.MCA_MODEL_ANIMATION), "Missing copyPropertiesTail must keep hook unarmed.");
         Hooks.recordInjections("mcamobcompat$copyPropertiesTail", "a.VillagerEntityBaseModelMCA", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_MODEL_ANIMATION), "Missing postPrepareMobModel must keep hook unarmed.");
+        Hooks.recordInjections("mcamobcompat$postPrepareMobModel", "a.VillagerEntityBaseModelMCA", 1);
         assertTrue(Hooks.armed(Hooks.MCA_MODEL_ANIMATION));
         assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_MODEL_ANIMATION)));
+
+        // MCA 7.8.1+ splits setupAnim/prepareMobModel (VillagerPlayerModel) and copyFrom (VillagerOverlayModel).
+        Hooks.resetForTest();
+        Map<String, Integer> playerCounts = HookPlugin.countHandlers(transformed("a/VillagerPlayerModel",
+                "mcamobcompat$postPrepareMobModel", "mcamobcompat$postSuperSetupAnim", "mcamobcompat$postSetupAnim"));
+        Map<String, Integer> overlayCounts = HookPlugin.countHandlers(transformed("a/VillagerOverlayModel",
+                "mcamobcompat$copyPropertiesHeadOverlay", "mcamobcompat$copyPropertiesTailOverlay"));
+        playerCounts.forEach((h, c) -> Hooks.recordInjections(h, "a.VillagerPlayerModel", c));
+        assertFalse(Hooks.armed(Hooks.MCA_MODEL_ANIMATION), "Overlay copyFrom handlers must also land.");
+        overlayCounts.forEach((h, c) -> Hooks.recordInjections(h, "a.VillagerOverlayModel", c));
+        assertTrue(Hooks.armed(Hooks.MCA_MODEL_ANIMATION));
 
         Hooks.recordInjections("mcamobcompat$bmcWithinRange", "a.ExtendedMeleeAttackTask", 1);
         assertFalse(Hooks.armed(Hooks.MCA_COMBAT_TASK), "Missing bmcStart must keep hook unarmed.");
         Hooks.recordInjections("mcamobcompat$bmcStart", "a.ExtendedMeleeAttackTask", 1);
         assertTrue(Hooks.armed(Hooks.MCA_COMBAT_TASK));
         assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_COMBAT_TASK)));
+    }
+
+    @Test
+    void modelAnimationGatingSkipsLegacyModelsWhenVillagerPlayerModelExists() {
+        assertFalse(HookPlugin.shouldApplyModelAnimationTarget(
+                "pkg.VillagerEntityBaseModelMCA", Boolean.TRUE, Boolean.TRUE));
+        assertFalse(HookPlugin.shouldApplyModelAnimationTarget(
+                "pkg.VillagerEntityModelMCA", Boolean.TRUE, Boolean.TRUE));
+        assertTrue(HookPlugin.shouldApplyModelAnimationTarget(
+                "pkg.VillagerPlayerModel", Boolean.TRUE, Boolean.TRUE));
+        assertTrue(HookPlugin.shouldApplyModelAnimationTarget(
+                "pkg.VillagerOverlayModel", Boolean.TRUE, Boolean.TRUE));
+        assertTrue(HookPlugin.shouldApplyModelAnimationTarget(
+                "pkg.VillagerEntityBaseModelMCA", Boolean.TRUE, Boolean.FALSE));
+        assertFalse(HookPlugin.shouldApplyModelAnimationTarget(
+                "pkg.VillagerPlayerModel", Boolean.FALSE, Boolean.FALSE));
+    }
+
+    @Test
+    void securityGateMixinsDeclarePriority1200() throws Exception {
+        Path classesDir = Paths.get(System.getProperty("mcamobcompat.projectDir", "."),
+                "build", "classes", "java", "main");
+        for (String mixin : List.of("McaDialogueHook.class", "McaCommandHook.class")) {
+            Path classFile = classesDir.resolve("dev/otectus/mcamobcompat/hook/mixin/" + mixin);
+            assertTrue(Files.isRegularFile(classFile), "Expected compiled mixin class at " + classFile);
+            ClassNode node = new ClassNode();
+            new ClassReader(Files.readAllBytes(classFile)).accept(node, ClassReader.SKIP_CODE);
+            Integer priority = null;
+            if (node.invisibleAnnotations != null) {
+                for (AnnotationNode ann : node.invisibleAnnotations) {
+                    if ("Lorg/spongepowered/asm/mixin/Mixin;".equals(ann.desc) && ann.values != null) {
+                        for (int i = 0; i + 1 < ann.values.size(); i += 2) {
+                            if ("priority".equals(ann.values.get(i))) {
+                                priority = (Integer) ann.values.get(i + 1);
+                            }
+                        }
+                    }
+                }
+            }
+            assertEquals(1200, priority, mixin + " must declare @Mixin(priority = 1200) so server security gates "
+                    + "execute first at @At(\"HEAD\") ahead of lower-priority sibling add-on mixins.");
+        }
     }
 
     @Test
@@ -163,6 +223,24 @@ class HookPluginTest {
         assertTrue(Hooks.armed(Hooks.LIVING_PROXY_PICKABLE));
         assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.LIVING_PROXY_PICKABLE)));
         assertTrue(Hooks.describe().stream().anyMatch(line -> line.startsWith(Hooks.LIVING_PROXY_PICKABLE + ": armed")));
+    }
+
+    @Test
+    void destinyAndAmbushHooksArmOnlyWhenAllHandlersLand() {
+        assertFalse(Hooks.armed(Hooks.MCA_DESTINY_SERVER));
+        Hooks.recordInjections("mcamobcompat$destinyLaunchHead", "a.ServerInteractionManager", 1);
+        Hooks.recordInjections("mcamobcompat$destinyLaunchTail", "a.ServerInteractionManager", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_DESTINY_SERVER), "Missing destinyMessage must keep server hook unarmed.");
+        Hooks.recordInjections("mcamobcompat$destinyMessage", "a.DestinyMessage", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_DESTINY_SERVER));
+
+        assertFalse(Hooks.armed(Hooks.MCA_DESTINY_CLIENT));
+        Hooks.recordInjections("mcamobcompat$destinySetPage", "a.DestinyScreen", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_DESTINY_CLIENT));
+
+        assertFalse(Hooks.armed(Hooks.AMBUSH_INVASION_FILTER));
+        Hooks.recordInjections("mcamobcompat$ambushInvasionResident", "com.tiyunsol.ambush.AmbushInvasionState", 1);
+        assertTrue(Hooks.armed(Hooks.AMBUSH_INVASION_FILTER));
     }
 
 }

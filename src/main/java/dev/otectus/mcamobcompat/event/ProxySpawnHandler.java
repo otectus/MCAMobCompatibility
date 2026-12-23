@@ -53,12 +53,14 @@ public final class ProxySpawnHandler {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public static void capture(FinalizeSpawnEvent event) {
-        if (!event.getLevel().isClientSide() && event.getEntity() != null && event.getSpawnType() != null) {
-            dev.otectus.mcamobcompat.character.SpawnProvenance.record(event.getEntity(), event.getSpawnType());
-        }
         Attempt attempt = ACTIVE.get();
         if (attempt != null && attempt.mob == event.getEntity()) {
             attempt.event = event;
+            return;
+        }
+        if (!event.isCanceled() && !event.isSpawnCancelled()
+                && !event.getLevel().isClientSide() && event.getEntity() != null && event.getSpawnType() != null) {
+            dev.otectus.mcamobcompat.character.SpawnProvenance.record(event.getEntity(), event.getSpawnType());
         }
     }
 

@@ -1,11 +1,13 @@
 package dev.otectus.mcamobcompat.mca;
 
+import dev.otectus.mcamobcompat.character.EditorPatchPolicy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -16,11 +18,13 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -105,13 +109,187 @@ class McaBindingProbeTest {
 
                 String nodeReport = familyNodeReport(loader, root.get(), name);
                 String editorReport = editorHookReport(loader, root.get(), name);
+                String editorKeysReport = editorVisualKeysReport(loader, root.get(), name);
                 String answersReport = answersHookReport(loader, root.get(), name);
                 String hurtReport = hurtHookReport(loader, root.get(), name);
                 String traderReport = traderConstraintHookReport(loader, root.get(), name);
+                String destinyReport = destinyHookReport(loader, root.get(), name);
+                String modelReport = modelAnimationHookReport(loader, root.get(), name);
+                String screenButtonReport = screenButtonHookReport(loader, root.get(), name);
+                String commandReport = commandHookReport(loader, root.get(), name);
+                String combatReport = combatTaskHookReport(loader, root.get(), name);
+                String personalitiesReport = rollablePersonalitiesReport(loader, root.get(), name);
                 System.out.println("[probe] " + name + " -> " + root.get() + "; " + nodeReport + "; " + editorReport
-                        + "; " + answersReport + "; " + hurtReport + "; " + traderReport);
+                        + "; " + editorKeysReport + "; " + answersReport + "; " + hurtReport + "; " + traderReport
+                        + "; " + destinyReport + "; " + modelReport + "; " + screenButtonReport + "; "
+                        + commandReport + "; " + combatReport + "; " + personalitiesReport);
             }
         }
+    }
+
+    private static String modelAnimationHookReport(ClassLoader loader, String root, String jar) throws Exception {
+        Class<?> living = Class.forName("net.minecraft.world.entity.LivingEntity", false, loader);
+        Class<?> playerModel = null;
+        try {
+            playerModel = Class.forName(root + ".client.model.VillagerPlayerModel", false, loader);
+        } catch (ClassNotFoundException ignored) {
+            // Pre-7.8.1 legacy model layout.
+        }
+        if (playerModel != null) {
+            Class<?> vanillaPlayerModel = Class.forName("net.minecraft.client.model.PlayerModel", false, loader);
+            assertTrue(vanillaPlayerModel.isAssignableFrom(playerModel),
+                    jar + ": VillagerPlayerModel no longer extends PlayerModel");
+            Method setupAnim = findMethodAny(playerModel, List.of("setupAnim", "m_6973_"),
+                    living, float.class, float.class, float.class, float.class, float.class);
+            Method prepare = findMethodAny(playerModel, List.of("prepareMobModel", "m_6839_"),
+                    living, float.class, float.class, float.class);
+            assertNotNull(setupAnim, jar + ": VillagerPlayerModel missing setupAnim");
+            assertNotNull(prepare, jar + ": VillagerPlayerModel missing prepareMobModel");
+            Class<?> overlayModel = Class.forName(root + ".client.model.VillagerOverlayModel", false, loader);
+            Method copyFrom = overlayModel.getDeclaredMethod("copyFrom", vanillaPlayerModel);
+            assertNotNull(copyFrom, jar + ": VillagerOverlayModel missing copyFrom(PlayerModel)");
+            return "model(VillagerPlayerModel:" + setupAnim.getName() + "+" + prepare.getName() + "+copyFrom)";
+        }
+        Class<?> baseModel = Class.forName(root + ".client.model.VillagerEntityBaseModelMCA", false, loader);
+        Class<?> humanoidModel = Class.forName("net.minecraft.client.model.HumanoidModel", false, loader);
+        Method setupAnim = findMethodAny(baseModel, List.of("setupAnim", "m_6973_"),
+                living, float.class, float.class, float.class, float.class, float.class);
+        Method prepare = findMethodAny(baseModel, List.of("prepareMobModel", "m_6839_"),
+                living, float.class, float.class, float.class);
+        Method copyProps = findMethodAny(baseModel, List.of("copyPropertiesTo", "m_102872_"), humanoidModel);
+        assertNotNull(setupAnim, jar + ": VillagerEntityBaseModelMCA missing setupAnim");
+        assertNotNull(prepare, jar + ": VillagerEntityBaseModelMCA missing prepareMobModel");
+        assertNotNull(copyProps, jar + ": VillagerEntityBaseModelMCA missing copyPropertiesTo");
+        Class<?> fullModel = Class.forName(root + ".client.model.VillagerEntityModelMCA", false, loader);
+        assertTrue(baseModel.isAssignableFrom(fullModel),
+                jar + ": VillagerEntityModelMCA no longer extends VillagerEntityBaseModelMCA");
+        return "model(legacy:" + setupAnim.getName() + "+" + prepare.getName() + "+" + copyProps.getName() + ")";
+    }
+
+    private static String screenButtonHookReport(ClassLoader loader, String root, String jar) throws Exception {
+        Class<?> screens = Class.forName(root + ".client.gui.MCAScreens", false, loader);
+        Method getScreen = screens.getDeclaredMethod("getScreen", String.class);
+        assertEquals(Optional.class, getScreen.getReturnType(), jar + ": MCAScreens#getScreen changed shape");
+        return "otherButton(MCAScreens#getScreen)";
+    }
+
+    private static String commandHookReport(ClassLoader loader, String root, String jar) throws Exception {
+        Class<?> handler = Class.forName(root + ".entity.interaction.VillagerCommandHandler", false, loader);
+        Class<?> serverPlayer = Class.forName("net.minecraft.server.level.ServerPlayer", false, loader);
+        Method handle = handler.getDeclaredMethod("handle", serverPlayer, String.class);
+        assertEquals(boolean.class, handle.getReturnType(), jar + ": VillagerCommandHandler#handle changed shape");
+        return "command(VillagerCommandHandler#handle)";
+    }
+
+    private static String combatTaskHookReport(ClassLoader loader, String root, String jar) throws Exception {
+        if (!root.endsWith("conczin.mca")) {
+            return "combat(7.6-native)";
+        }
+        Class<?> task = Class.forName(root + ".entity.ai.brain.tasks.ExtendedMeleeAttackTask", false, loader);
+        Class<?> living = Class.forName("net.minecraft.world.entity.LivingEntity", false, loader);
+        Class<?> serverLevel = Class.forName("net.minecraft.server.level.ServerLevel", false, loader);
+        Class<?> mob = Class.forName("net.minecraft.world.entity.Mob", false, loader);
+        Method withinRange = task.getDeclaredMethod("withinRange", living, living);
+        assertEquals(boolean.class, withinRange.getReturnType(), jar + ": ExtendedMeleeAttackTask#withinRange changed shape");
+        Method start = findMethodAny(task, List.of("start", "m_6735_"), serverLevel, mob, long.class);
+        assertNotNull(start, jar + ": ExtendedMeleeAttackTask missing start(ServerLevel, Mob, long)");
+        return "combat(" + withinRange.getName() + "+" + start.getName() + ")";
+    }
+
+    private static String editorVisualKeysReport(ClassLoader loader, String root, String jar) throws Exception {
+        Class<?> request = Class.forName(root + ".network.c2s.VillagerEditorSyncRequest", false, loader);
+        Field visualField;
+        try {
+            visualField = request.getDeclaredField("MCA_VISUAL_KEYS");
+        } catch (NoSuchFieldException absent) {
+            return "editorKeys(legacy)";
+        }
+        visualField.setAccessible(true);
+        Object raw = visualField.get(null);
+        List<String> keys = new ArrayList<>();
+        if (raw instanceof Collection<?> col) {
+            for (Object item : col) {
+                if (item != null) {
+                    keys.add(item.toString());
+                }
+            }
+        } else if (raw instanceof String[] arr) {
+            keys.addAll(Arrays.asList(arr));
+        }
+        assertFalse(keys.isEmpty(), jar + ": MCA_VISUAL_KEYS was empty");
+        List<String> missingCosmetic = new ArrayList<>();
+        List<String> missingAdmin = new ArrayList<>();
+        for (String key : keys) {
+            if (!EditorPatchPolicy.permitted(key, true)) {
+                missingAdmin.add(key);
+            }
+            if (!"AgeState".equalsIgnoreCase(key) && !EditorPatchPolicy.permitted(key, false)) {
+                missingCosmetic.add(key);
+            }
+        }
+        assertEquals(List.of(), missingAdmin, jar + ": EditorPatchPolicy rejects MCA_VISUAL_KEYS even for admins");
+        assertEquals(List.of(), missingCosmetic, jar + ": EditorPatchPolicy rejects cosmetic MCA_VISUAL_KEYS");
+        return "editorKeys(" + keys.size() + " covered)";
+    }
+
+    private static String rollablePersonalitiesReport(ClassLoader loader, String root, String jar) throws Exception {
+        List<String> rollable = McaBinding.rollablePersonalities();
+        if (!rollable.isEmpty()) {
+            assertFalse(rollable.contains("unassigned"), jar + ": rollablePersonalities must exclude unassigned");
+            assertTrue(rollable.contains("friendly"), jar + ": rollablePersonalities missing friendly");
+            return "personalities(" + rollable.size() + ")";
+        }
+        // Raw Forge 1.20.1 7.7+ jars are SRG-obfuscated, so Personality.<clinit> (RandomSource.m_216327_)
+        // cannot initialize inside a dev-Mojmap unit-test JVM; verify its registry contract structurally.
+        Class<?> personality = Class.forName(root + ".entity.ai.relationship.Personality", false, loader);
+        assertFalse(personality.isEnum(), jar + ": enum Personality should have reported constants without clinit");
+        Method all = personality.getMethod("all");
+        assertTrue(java.lang.reflect.Modifier.isStatic(all.getModifiers())
+                && Collection.class.isAssignableFrom(all.getReturnType()),
+                jar + ": Personality#all() must be static returning Collection");
+        long declared = Arrays.stream(personality.getDeclaredFields())
+                .filter(f -> java.lang.reflect.Modifier.isStatic(f.getModifiers()) && f.getType() == personality)
+                .count();
+        assertTrue(declared >= 10, jar + ": Personality declares too few built-in constants: " + declared);
+        assertNotNull(personality.getDeclaredField("FRIENDLY"), jar + ": Personality.FRIENDLY missing");
+        assertNotNull(personality.getDeclaredField("UNASSIGNED"), jar + ": Personality.UNASSIGNED missing");
+        return "personalities(registry-shape:" + (declared - 1) + ")";
+    }
+
+    private static Method findMethodAny(Class<?> owner, List<String> names, Class<?>... params) {
+        for (String candidate : names) {
+            try {
+                return owner.getDeclaredMethod(candidate, params);
+            } catch (NoSuchMethodException ignored) {
+                // try next mapping
+            }
+        }
+        return null;
+    }
+
+    private static String destinyHookReport(ClassLoader loader, String root, String jar) throws Exception {
+        Class<?> sim = Class.forName(root + ".server.ServerInteractionManager", false, loader);
+        Class<?> serverPlayer = Class.forName("net.minecraft.server.level.ServerPlayer", false, loader);
+        Class<?> player = Class.forName("net.minecraft.world.entity.player.Player", false, loader);
+        assertNotNull(sim.getDeclaredMethod("launchDestiny", serverPlayer),
+                jar + ": ServerInteractionManager#launchDestiny(ServerPlayer)");
+
+        Class<?> msg = Class.forName(root + ".network.c2s.DestinyMessage", false, loader);
+        Method handler;
+        try {
+            handler = msg.getDeclaredMethod("receive", serverPlayer);
+        } catch (NoSuchMethodException forgeAbsent) {
+            handler = msg.getDeclaredMethod("handle", player);
+        }
+        assertNotNull(handler, jar + ": DestinyMessage handler");
+
+        Class<?> screen = Class.forName(root + ".client.gui.DestinyScreen", false, loader);
+        assertNotNull(screen.getDeclaredMethod("setPage", String.class),
+                jar + ": DestinyScreen#setPage(String)");
+
+        Class<?> psd = Class.forName(root + ".server.world.data.PlayerSaveData", false, loader);
+        assertNotNull(psd.getMethod("isEntityDataSet"), jar + ": PlayerSaveData#isEntityDataSet");
+        return "destiny(" + handler.getName() + ")";
     }
 
     /**

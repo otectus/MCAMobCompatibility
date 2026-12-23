@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.otectus.mcamobcompat.client.AnimationBridge;
 import dev.otectus.mcamobcompat.hook.Hooks;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,14 +16,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Client-only optional hook for MCA's villager models ({@code VillagerEntityBaseModelMCA} and
- * {@code VillagerEntityModelMCA} across MCA's three package roots).
+ * Client-only optional hook for MCA's villager models: {@code VillagerEntityBaseModelMCA} and
+ * {@code VillagerEntityModelMCA} (MCA 7.6-7.8.0 across all three roots), plus
+ * {@code VillagerPlayerModel} and {@code VillagerOverlayModel} (MCA 7.8.1+).
  *
  * <p>Registered strictly under {@code "client"} in {@code mcamobcompat.mixins.json} so dedicated
- * servers never load it. Preserves active combat animations against MCA's panic arm override,
- * keeps mounted riders seated and child heads anchored, aligns female breast geometry with torso
- * rotation, resynchronizes {@code *wear} clothing overlays before MCA layers copy them, and
- * propagates PlayerAnimator bends.
+ * servers never load it. Re-applies bridged actor arm poses after MCA's {@code prepareMobModel}
+ * reset on the active model instance (including slim/wide swaps), preserves active combat
+ * animations against MCA's panic arm override, keeps mounted riders seated and child heads
+ * anchored, aligns female breast geometry with torso rotation, resynchronizes wear/sleeve
+ * overlays before MCA layers copy them, and propagates PlayerAnimator bends.
  */
 @Pseudo
 @Mixin(targets = {
@@ -31,7 +34,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
         "net.conczin.mca.client.model.VillagerEntityBaseModelMCA",
         "forge.net.mca.client.model.VillagerEntityModelMCA",
         "forge.net.conczin.mca.client.model.VillagerEntityModelMCA",
-        "net.conczin.mca.client.model.VillagerEntityModelMCA"
+        "net.conczin.mca.client.model.VillagerEntityModelMCA",
+        "net.conczin.mca.client.model.VillagerPlayerModel",
+        "net.conczin.mca.client.model.VillagerOverlayModel"
 }, priority = 2000, remap = false)
 public abstract class McaModelAnimationHook {
 
@@ -41,6 +46,23 @@ public abstract class McaModelAnimationHook {
         AnimationBridge.initMcaModelBends(this);
     }
 
+    @Inject(method = "<init>(Lnet/minecraft/client/model/geom/ModelPart;ZZ)V", at = @At("RETURN"),
+            remap = false, require = 0)
+    private void mcamobcompat$initPlayerModelBends(ModelPart root, boolean slim, boolean overlay,
+                                                   CallbackInfo callback) {
+        AnimationBridge.initMcaModelBends(this);
+    }
+
+    @Inject(method = {
+            "prepareMobModel(Lnet/minecraft/world/entity/LivingEntity;FFF)V",
+            "m_6839_(Lnet/minecraft/world/entity/LivingEntity;FFF)V"
+    }, at = @At("RETURN"), remap = false, require = 0)
+    private void mcamobcompat$postPrepareMobModel(LivingEntity entity, float limbSwing,
+                                                  float limbSwingAmount, float partialTick,
+                                                  CallbackInfo callback) {
+        AnimationBridge.onPostPrepareMobModel((HumanoidModel<?>) (Object) this, entity);
+    }
+
     @Inject(method = {
             "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",
             "m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
@@ -48,7 +70,7 @@ public abstract class McaModelAnimationHook {
     private void mcamobcompat$enterSetupAnim(LivingEntity entity, float limbSwing, float limbSwingAmount,
                                               float ageInTicks, float netHeadYaw, float headPitch,
                                               CallbackInfo callback) {
-        AnimationBridge.onEnterMcaSetupAnim();
+        AnimationBridge.onEnterMcaSetupAnim((HumanoidModel<?>) (Object) this, entity);
     }
 
     @Inject(method = {
@@ -60,6 +82,12 @@ public abstract class McaModelAnimationHook {
                     shift = At.Shift.AFTER),
             @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/model/HumanoidModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",
+                    shift = At.Shift.AFTER),
+            @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/model/PlayerModel;setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",
+                    shift = At.Shift.AFTER),
+            @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",
                     shift = At.Shift.AFTER)
     }, remap = false, require = 0)
     private void mcamobcompat$postSuperSetupAnim(LivingEntity entity, float limbSwing, float limbSwingAmount,
@@ -71,7 +99,7 @@ public abstract class McaModelAnimationHook {
     @Inject(method = {
             "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",
             "m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
-    }, at = @At("TAIL"), remap = false, require = 0)
+    }, at = @At("RETURN"), remap = false, require = 0)
     private void mcamobcompat$postSetupAnim(LivingEntity entity, float limbSwing, float limbSwingAmount,
                                             float ageInTicks, float netHeadYaw, float headPitch,
                                             CallbackInfo callback) {
@@ -93,6 +121,18 @@ public abstract class McaModelAnimationHook {
     }, at = @At("TAIL"), remap = false, require = 0)
     private void mcamobcompat$copyPropertiesTail(HumanoidModel<?> target, CallbackInfo callback) {
         AnimationBridge.syncLayerBends((HumanoidModel<?>) (Object) this, target);
+    }
+
+    @Inject(method = "copyFrom(Lnet/minecraft/client/model/PlayerModel;)V", at = @At("HEAD"),
+            remap = false, require = 0)
+    private void mcamobcompat$copyPropertiesHeadOverlay(PlayerModel<?> parent, CallbackInfo callback) {
+        AnimationBridge.onBeforeCopyProperties(parent);
+    }
+
+    @Inject(method = "copyFrom(Lnet/minecraft/client/model/PlayerModel;)V", at = @At("RETURN"),
+            remap = false, require = 0)
+    private void mcamobcompat$copyPropertiesTailOverlay(PlayerModel<?> parent, CallbackInfo callback) {
+        AnimationBridge.syncLayerBends(parent, (HumanoidModel<?>) (Object) this);
     }
 
     @Inject(method = "getCommonBodyParts()Ljava/lang/Iterable;", at = @At("HEAD"),

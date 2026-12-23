@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "enabled": true,
+  "requires": ["ribbits"],
+  "dimension": "minecraft:overworld",
+  "structure": "ribbits:ribbit_village",
+  "label": "destiny.mcamobcompat.ribbits.ribbit_village",
+  "group": "ribbits",
+  "arrival": {
+    "strategy": "PUBLIC_PATH",
+    "require_dry_floor": true,
+    "max_offset_blocks": 24
+  },
+  "membership": {
+    "provider": "none"
+  },
+  "allow_random": true
+}

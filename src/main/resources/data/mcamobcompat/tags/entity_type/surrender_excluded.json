@@ -24,6 +24,38 @@
     {
       "id": "magic_realms:chimera",
       "required": false
+    },
+    {
+      "id": "tensura:gazel_dwargo",
+      "required": false
+    },
+    {
+      "id": "tensura:hinata_sakaguchi",
+      "required": false
+    },
+    {
+      "id": "tensura:orc_lord",
+      "required": false
+    },
+    {
+      "id": "tensura:orc_disaster",
+      "required": false
+    },
+    {
+      "id": "tensura:charybdis",
+      "required": false
+    },
+    {
+      "id": "tensura:ifrit",
+      "required": false
+    },
+    {
+      "id": "tensura:elemental_colossus",
+      "required": false
+    },
+    {
+      "id": "tensura:akash",
+      "required": false
     }
   ]
 }

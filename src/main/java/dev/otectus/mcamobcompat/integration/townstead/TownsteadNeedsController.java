@@ -45,8 +45,12 @@ public final class TownsteadNeedsController {
         if (actorTick % CHECK_INTERVAL != 0) {
             return;
         }
-        if (!TownsteadModule.needsEnabled() || !TownsteadServerBridge.isAvailable()) {
+        if (!TownsteadModule.needsEnabled() || !TownsteadServerBridge.isAvailable()
+                || dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksTownsteadNeeds(actor)) {
             clearSpeedModifier(actor);
+            if (TownsteadServerBridge.isAvailable()) {
+                TownsteadServerBridge.keepNeutral(proxy);
+            }
             return;
         }
         TownsteadNeedsProfile profile = TownsteadNeedsProfile.forActor(actor, adapter, socialActive, suspended);

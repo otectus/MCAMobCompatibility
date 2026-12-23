@@ -123,6 +123,8 @@ def gameTestNamespaces() {
     if (project.hasProperty('withSmallShips')) namespaces << 'mcamobcompat_smallships'
     if (project.hasProperty('withFantasyKnights')) namespaces << 'mcamobcompat_fantasyknights'
     if (project.hasProperty('withMillager')) namespaces << 'mcamobcompat_millager'
+    if (project.hasProperty('withAmbush') || project.hasProperty('withAmbushAircraft')) namespaces << 'mcamobcompat_ambush'
+    if (project.hasProperty('withTensura')) namespaces << 'mcamobcompat_tensura'
     return namespaces.join(',')
 }
 
@@ -165,8 +167,10 @@ configurations {
     nativeModProbe { canBeConsumed = false; transitive = false }
 }
 dependencies {
-    localRuntime("net.conczin.mca:mca-neoforge:${mca_version}") { transitive = false }
-    testRuntimeOnly("net.conczin.mca:mca-neoforge:${mca_version}") { transitive = false }
+    def mcaDep = mca_version.contains('.') ? "net.conczin.mca:mca-neoforge:${mca_version}"
+            : "maven.modrinth:minecraft-comes-alive-reborn:${mca_version}"
+    localRuntime(mcaDep) { transitive = false }
+    testRuntimeOnly(mcaDep) { transitive = false }
     // Guard Villagers is on every dev run and GameTest, as on Forge: every safety-critical behaviour
     // is about it. (-PwithGuards is accepted and changes nothing, for older command lines.) -PmcaOnly
     // leaves it off, so the vanilla characters' suite proves they need nothing but MCA.
@@ -277,6 +281,25 @@ dependencies {
     }
     if (project.hasProperty('withValarianConquest') || project.hasProperty('withAll041')) {
         localRuntime files("${auditModsDir}/valarian_conquest-4.2.2-neoforge-1.21.1.jar")
+    }
+    def audit044Dir = project.findProperty('audit044Dir') ?: '/home/otectus/Projects/Testing/mcamobcompat-044-artifacts'
+    if (project.hasProperty('withAmbush') || project.hasProperty('withAmbushAircraft')) {
+        localRuntime files("${audit044Dir}/ambush-1.2.0.jar")
+    }
+    if (project.hasProperty('withAmbushAircraft')) {
+        localRuntime files("${audit044Dir}/create-1.21.1-6.0.10.jar")
+        localRuntime files("${audit044Dir}/sable-neoforge-1.21.1-2.0.7.jar")
+        localRuntime files("${audit044Dir}/create-aeronautics-bundled-1.21.1-1.3.3.jar")
+        localRuntime files("${audit044Dir}/ritchiesprojectilelib-2.1.2+mc.1.21.1-neoforge.jar")
+        localRuntime files("${audit044Dir}/createbigcannons-5.11.7+mc.1.21.1.jar")
+    }
+    if (project.hasProperty('withTensura')) {
+        localRuntime "software.bernie.geckolib:geckolib-neoforge-1.21.1:${dev_geckolib_version}"
+        localRuntime("maven.modrinth:architectury-api:${dev_architectury_version}") { transitive = false }
+        localRuntime files("${audit044Dir}/SmartBrainLib-neoforge-1.21.1-1.16.11.jar")
+        localRuntime files("${audit044Dir}/TerraBlender-neoforge-1.21.1-4.1.0.8.jar")
+        localRuntime files("${audit044Dir}/manascore-neoforge-4.0.0.2.jar")
+        localRuntime files("${audit044Dir}/tensura-neoforge-2.0.1.5.jar")
     }
     if (project.hasProperty('withVisitingVillagers') || project.hasProperty('withAll041')) {
         localRuntime files("${auditModsDir}/visitingvillagers-1.0.4-neoforge-1.21.1.jar")
@@ -406,6 +429,8 @@ tasks.register('checkJarContents') {
                               'com/javic/villagerpatrols', 'org/lzyzl/millager',
                               'net/mcreator/borninchaosv', 'com/talhanation/smallships',
                               'io/redspace/simpleblood', 'com/simpleblood',
+                              'com/tiyunsol/ambush', 'dev/tiyunsol/ambush',
+                              'io/github/manasmods/tensura', 'io/github/manasmods/manascore',
                               // Optional mods' dotted names that no class may hold at all.
                               'tallestegg.guardvillagers', 'com.alaharranhonor.swem',
                               'mokiyoki.enhancedanimals', 'com.dragn0007', 'icy.betterhorses',
@@ -432,6 +457,8 @@ tasks.register('checkJarContents') {
                 'forge.net.mca'                   : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaDestinyClientHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaDestinyServerHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
@@ -441,6 +468,8 @@ tasks.register('checkJarContents') {
                 'net.conczin.mca'                 : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaDestinyClientHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaDestinyServerHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
@@ -450,6 +479,8 @@ tasks.register('checkJarContents') {
                 'net.mca.'                        : ['dev/otectus/mcamobcompat/mca/McaBinding.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaDestinyClientHook.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/McaDestinyServerHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
                                                      'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',
@@ -473,6 +504,10 @@ tasks.register('checkJarContents') {
                 'com.p1nero.dialog_lib'           : ['dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class'],
                 'io.ejekta.bountiful'             : ['dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class'],
                 'io.ejekta.kambrik'               : ['dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class'],
+                'com.tiyunsol.ambush'             : ['dev/otectus/mcamobcompat/integration/ambush/AmbushBinding.class',
+                                                     'dev/otectus/mcamobcompat/hook/mixin/AmbushInvasionHook.class'],
+                'io.github.manasmods.tensura'     : ['dev/otectus/mcamobcompat/integration/tensura/TensuraBinding.class'],
+                'io.github.manasmods.manascore'   : ['dev/otectus/mcamobcompat/integration/tensura/TensuraBinding.class'],
         ]
         def allowlisted = dottedAllowlist.values().flatten() as Set
 
@@ -540,11 +575,14 @@ tasks.register('verifyProductionJar') {
                     throw new GradleException("Missing entity tag ${it}")
             }
             ['assets/mcamobcompat/lang/en_us.json', 'pack.mcmeta', 'mcamobcompat.mixins.json',
+             'dev/otectus/mcamobcompat/hook/mixin/AmbushInvasionHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/EntityRenderHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/EntitySoundHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/LivingEntityPickableHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class',
+             'dev/otectus/mcamobcompat/hook/mixin/McaDestinyClientHook.class',
+             'dev/otectus/mcamobcompat/hook/mixin/McaDestinyServerHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class',
              'dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class',

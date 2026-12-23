@@ -13,6 +13,7 @@ import dev.otectus.mcamobcompat.integration.vanilla.IllagerAdapter;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import dev.otectus.mcamobcompat.util.ModIds;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -103,6 +104,7 @@ public final class AnimationBridge {
             ThreadLocal.withInitial(SetupSnapshot::new);
     private static final ThreadLocal<RenderOverride> RENDER_OVERRIDE =
             ThreadLocal.withInitial(RenderOverride::new);
+    private static final ThreadLocal<ArmPoseContext> ARM_POSE_CONTEXT = new ThreadLocal<>();
     private static final Map<Class<?>, McaModelLayout> MODEL_LAYOUTS = new ConcurrentHashMap<>();
 
     private static volatile boolean bound;
@@ -280,9 +282,76 @@ public final class AnimationBridge {
     }
 
     /**
-     * Captures the combat-animated or custom-posed arm rotations immediately after {@code HumanoidModel#setupAnim}
-     * finishes, before MCA's {@code isPanicking()} block runs.
+     * Registers {@code (view, actor)} for the duration of one MCA renderer pass so
+     * {@link #onPostPrepareMobModel} re-applies {@link NativePoseAdapter#poseArms} after MCA's own
+     * {@code prepareMobModel#updateArmPoses} reset on the exact active model instance (including
+     * MCA 7.8.1+ slim/wide swaps) and {@link #endArmPose} restores that exact instance afterwards.
      */
+    static ArmPoseContext beginArmPose(LivingEntity view, LivingEntity actor) {
+        ArmPoseContext previous = ARM_POSE_CONTEXT.get();
+        if (view != null && actor != null) {
+            ARM_POSE_CONTEXT.set(new ArmPoseContext(view, actor));
+        } else {
+            ARM_POSE_CONTEXT.remove();
+        }
+        return previous;
+    }
+
+    /** Restores the model posed during {@link #beginArmPose} and reinstates any outer context. */
+    static void endArmPose(ArmPoseContext previous) {
+        ArmPoseContext current = ARM_POSE_CONTEXT.get();
+        if (current != null && current.posedModel != null) {
+            NativePoseAdapter.restoreArms(current.posedModel, current.savedArms);
+            current.posedModel = null;
+            current.savedArms = null;
+        }
+        if (previous == null) {
+            ARM_POSE_CONTEXT.remove();
+        } else {
+            ARM_POSE_CONTEXT.set(previous);
+        }
+    }
+
+    /**
+     * Re-applies {@link NativePoseAdapter#poseArms} on the active MCA model immediately after MCA's
+     * {@code prepareMobModel} (whose {@code updateArmPoses} unconditionally resets arm poses to
+     * {@code EMPTY}). Only affects detached views leased through {@link #beginArmPose}; ordinary MCA
+     * villagers are untouched.
+     */
+    public static void onPostPrepareMobModel(HumanoidModel<?> model, LivingEntity entity) {
+        if (model == null || entity == null) {
+            return;
+        }
+        ArmPoseContext ctx = ARM_POSE_CONTEXT.get();
+        if (ctx == null || ctx.view != entity || ctx.actor == null) {
+            return;
+        }
+        if (ctx.posedModel != null && ctx.posedModel != model) {
+            NativePoseAdapter.restoreArms(ctx.posedModel, ctx.savedArms);
+            ctx.posedModel = null;
+            ctx.savedArms = null;
+        }
+        NativePoseAdapter.ArmState previous = NativePoseAdapter.poseArms(model, ctx.actor);
+        if (ctx.posedModel == null) {
+            ctx.posedModel = model;
+            ctx.savedArms = previous;
+        }
+        ctx.posed = true;
+    }
+
+    /**
+     * Tracks nested {@code setupAnim} entry on MCA villager models so overrides fire once at outermost
+     * exit, and applies {@link #onPostPrepareMobModel} as a fallback if {@code prepareMobModel} did
+     * not run on {@code model} prior to {@code setupAnim}.
+     */
+    public static void onEnterMcaSetupAnim(HumanoidModel<?> model, LivingEntity entity) {
+        SETUP_SNAPSHOT.get().setupDepth++;
+        ArmPoseContext ctx = ARM_POSE_CONTEXT.get();
+        if (ctx != null && !ctx.posed && ctx.view == entity) {
+            onPostPrepareMobModel(model, entity);
+        }
+    }
+
     /** Tracks nested {@code setupAnim} entry on MCA villager models so overrides fire once at outermost exit. */
     public static void onEnterMcaSetupAnim() {
         SETUP_SNAPSHOT.get().setupDepth++;
@@ -1327,6 +1396,7 @@ public final class AnimationBridge {
         MODEL_LAYOUTS.clear();
         SETUP_SNAPSHOT.remove();
         RENDER_OVERRIDE.remove();
+        ARM_POSE_CONTEXT.remove();
     }
 
     private static void clearBindings() {
@@ -1503,23 +1573,28 @@ public final class AnimationBridge {
         }
 
         ModelPart bodyWear(Object model) {
-            return part(bodyWearField, model);
+            ModelPart part = part(bodyWearField, model);
+            return part != null ? part : (model instanceof PlayerModel<?> pm ? pm.jacket : null);
         }
 
         ModelPart leftArmwear(Object model) {
-            return part(leftArmwearField, model);
+            ModelPart part = part(leftArmwearField, model);
+            return part != null ? part : (model instanceof PlayerModel<?> pm ? pm.leftSleeve : null);
         }
 
         ModelPart rightArmwear(Object model) {
-            return part(rightArmwearField, model);
+            ModelPart part = part(rightArmwearField, model);
+            return part != null ? part : (model instanceof PlayerModel<?> pm ? pm.rightSleeve : null);
         }
 
         ModelPart leftLegwear(Object model) {
-            return part(leftLegwearField, model);
+            ModelPart part = part(leftLegwearField, model);
+            return part != null ? part : (model instanceof PlayerModel<?> pm ? pm.leftPants : null);
         }
 
         ModelPart rightLegwear(Object model) {
-            return part(rightLegwearField, model);
+            ModelPart part = part(rightLegwearField, model);
+            return part != null ? part : (model instanceof PlayerModel<?> pm ? pm.rightPants : null);
         }
 
         private static ModelPart part(Field field, Object model) {
@@ -1531,6 +1606,20 @@ public final class AnimationBridge {
             } catch (IllegalAccessException | RuntimeException ignored) {
                 return null;
             }
+        }
+    }
+
+    /** Active arm-pose binding for one MCA render pass, tied to the exact model MCA selected. */
+    static final class ArmPoseContext {
+        final LivingEntity view;
+        final LivingEntity actor;
+        HumanoidModel<?> posedModel;
+        NativePoseAdapter.ArmState savedArms;
+        boolean posed;
+
+        ArmPoseContext(LivingEntity view, LivingEntity actor) {
+            this.view = view;
+            this.actor = actor;
         }
     }
 

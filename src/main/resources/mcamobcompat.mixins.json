@@ -5,10 +5,12 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "dev.otectus.mcamobcompat.hook.HookPlugin",
   "mixins": [
+    "AmbushInvasionHook",
     "EntitySoundHook",
     "LivingEntityPickableHook",
     "McaCombatTaskHook",
     "McaCommandHook",
+    "McaDestinyServerHook",
     "McaDialogueHook",
     "McaEditorSaveHook",
     "McaProxyHurtHook",
@@ -17,6 +19,7 @@
   ],
   "client": [
     "EntityRenderHook",
+    "McaDestinyClientHook",
     "McaModelAnimationHook",
     "McaScreenButtonHook"
   ],

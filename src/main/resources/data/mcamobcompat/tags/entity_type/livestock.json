@@ -47,6 +47,30 @@
     {
       "id": "eanimod:enhanced_rabbit",
       "required": false
+    },
+    {
+      "id": "tensura:cattledeer",
+      "required": false
+    },
+    {
+      "id": "tensura:horned_rabbit",
+      "required": false
+    },
+    {
+      "id": "tensura:landfish",
+      "required": false
+    },
+    {
+      "id": "tensura:giant_cod",
+      "required": false
+    },
+    {
+      "id": "tensura:giant_salmon",
+      "required": false
+    },
+    {
+      "id": "tensura:aqua_frog",
+      "required": false
     }
   ]
 }

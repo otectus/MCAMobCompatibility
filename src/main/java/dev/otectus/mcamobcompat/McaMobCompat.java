@@ -130,6 +130,8 @@ public final class McaMobCompat {
             dev.otectus.mcamobcompat.character.SummonedZombieVillagerPolicy.invalidate();
             dev.otectus.mcamobcompat.integration.fantasyknights.FantasyKnightsRole.invalidate();
             dev.otectus.mcamobcompat.integration.millager.MillagerRole.invalidate();
+            dev.otectus.mcamobcompat.destiny.SettlementCatalog.bumpRevision();
+            dev.otectus.mcamobcompat.destiny.SettlementStartCoordinator.onCatalogReloaded();
             // A module switched on while a world runs is activated for real -- its bindings resolved and its
             // listeners registered -- on the server thread, never on the config watcher's; clients learn the
             // server's new routing policy. Nothing is discarded for a module switched off.
@@ -187,6 +189,7 @@ public final class McaMobCompat {
             McaBinding.loadEditorRequestClass();
             McaBinding.loadDialogueRequestClasses();
             McaBinding.loadCombatTaskClass();
+            McaBinding.loadDestinyClasses();
             LOGGER.info("Hooks: {}", Hooks.describe());
             if (ModIntegrations.recruits().isActive()) {
                 for (String hook : new String[]{Hooks.RECRUITS_CREATE_RECRUIT, Hooks.RECRUITS_CREATE_NOBLE}) {
@@ -219,6 +222,7 @@ public final class McaMobCompat {
             // Likewise any animal a player owns is a pet -- a raccoon from Alex's Mobs as much as a
             // vanilla wolf -- which also puts it under the hunting chore's protection.
             MobCompatibilityAPI.registerProvider(OwnedAnimalProvider.INSTANCE);
+            MobCompatibilityAPI.registerProvider(dev.otectus.mcamobcompat.integration.tensura.TensuraAnimalProvider.INSTANCE);
 
             LOGGER.info("MCA: Mob Compatibility ready. MCA villagers recognised as {}.",
                     dev.otectus.mcamobcompat.mca.McaEntities.villagerIds());

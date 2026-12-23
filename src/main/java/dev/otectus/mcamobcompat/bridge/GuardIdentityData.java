@@ -8,6 +8,7 @@ import dev.otectus.mcamobcompat.character.DepartureCause;
 import dev.otectus.mcamobcompat.character.OperationKind;
 import dev.otectus.mcamobcompat.character.TransitionKind;
 import dev.otectus.mcamobcompat.character.TransitionStage;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -951,15 +952,22 @@ public class GuardIdentityData extends SavedData {
         return entry.appearanceRevision;
     }
 
-    /** Records where the actor was last seen, for diagnostics. Cheap: only dirties on a change. */
+    /**
+     * Records where the actor was last seen, for diagnostics. Always updates the in-memory block
+     * position, but only dirties the {@link SavedData} when the actor changes dimension or crosses
+     * a chunk boundary so routine 1-block patrols do not trigger continuous disk flushes.
+     */
     public void noteLocation(Entry entry, String dimension, long blockPos) {
         if (isReadOnly() || entry == null) {
             return;
         }
         String dim = dimension == null ? "" : dimension;
-        if (!dim.equals(entry.lastDimension) || blockPos != entry.lastPos) {
-            entry.lastDimension = dim;
-            entry.lastPos = blockPos;
+        boolean dimChanged = !dim.equals(entry.lastDimension);
+        boolean chunkChanged = (BlockPos.getX(blockPos) >> 4) != (BlockPos.getX(entry.lastPos) >> 4)
+                || (BlockPos.getZ(blockPos) >> 4) != (BlockPos.getZ(entry.lastPos) >> 4);
+        entry.lastDimension = dim;
+        entry.lastPos = blockPos;
+        if (dimChanged || chunkChanged) {
             setDirty();
         }
     }

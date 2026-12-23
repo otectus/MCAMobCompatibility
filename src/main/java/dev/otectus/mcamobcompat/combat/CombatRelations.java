@@ -125,6 +125,9 @@ public final class CombatRelations {
     }
 
     static CombatPolicy.Relation relation(LivingEntity a, CombatPolicy.Kind aKind, LivingEntity b, CombatPolicy.Kind bKind) {
+        if (dev.otectus.mcamobcompat.integration.ambush.AmbushContext.allowEncounterHostileCombat(a, b)) {
+            return CombatPolicy.Relation.ENEMY;
+        }
         UUID ownerA = owner(a).orElse(null);
         UUID ownerB = owner(b).orElse(null);
         if (ownerA != null && ownerA.equals(ownerB)) {

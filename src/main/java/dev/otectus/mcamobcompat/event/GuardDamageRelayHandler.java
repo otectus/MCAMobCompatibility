@@ -90,8 +90,8 @@ public final class GuardDamageRelayHandler {
     private record Death(Mob guard, DamageSource source, LivingDeathEvent event) {
     }
 
-    /** Refused direct melee hit against a proxy on this server tick, used to suppress follow-up AoE bounces (e.g. Goety chain lightning). */
-    private record RefusedMelee(UUID attacker, long gameTime) {
+    /** Refused direct melee hit against a proxy on this server tick, scoped to that proxy and its paired actor. */
+    record RefusedMelee(UUID attacker, UUID proxyUuid, UUID actorUuid, long gameTime) {
     }
 
     private static final ThreadLocal<Relay> ACTIVE = new ThreadLocal<>();
@@ -162,7 +162,8 @@ public final class GuardDamageRelayHandler {
         }
         for (Death death : List.copyOf(DEATHS.values())) {
             Mob guard = death.guard();
-            if (death.event().isCanceled() || guard.isAlive()) {
+            if (death.event().isCanceled() || guard.isAlive()
+                    || (guard.isRemoved() && guard.getRemovalReason() != Entity.RemovalReason.KILLED)) {
                 DEATHS.remove(guard.getUUID());
             } else if (guard.isDeadOrDying() || guard.getRemovalReason() == Entity.RemovalReason.KILLED) {
                 finishDeath(guard, death.source());
@@ -399,13 +400,16 @@ public final class GuardDamageRelayHandler {
         if (!McaEntities.isMcaVillager(victim) || !GuardProxy.isProxy(victim)) {
             RefusedMelee refused = LAST_REFUSED_MELEE.get();
             if (refused != null) {
-                if (refused.gameTime() != victim.level().getGameTime()) {
+                long now = victim.level().getGameTime();
+                if (refused.gameTime() != now) {
                     LAST_REFUSED_MELEE.remove();
                 } else if (source.getEntity() != null && refused.attacker().equals(source.getEntity().getUUID())) {
-                    if (isVanillaDirectMelee(source)) {
+                    boolean directMelee = isVanillaDirectMelee(source);
+                    if (directMelee) {
                         LAST_REFUSED_MELEE.remove();
-                    } else {
-                        // Secondary follow-up spawned immediately after a refused proxy melee hit (e.g. chain lightning).
+                    } else if (shouldCancelFollowUp(refused, victim.getUUID(), source.getEntity().getUUID(), now, false)) {
+                        // Secondary follow-up spawned immediately after a refused proxy melee hit (e.g. Goety chain lightning)
+                        // targeting that same proxy or its paired actor -- never unrelated mobs.
                         event.setCanceled(true);
                     }
                 }
@@ -419,9 +423,21 @@ public final class GuardDamageRelayHandler {
         event.setCanceled(true);
     }
 
+    static boolean shouldCancelFollowUp(RefusedMelee refused, UUID victimUuid, UUID attackerUuid,
+                                        long gameTime, boolean directMelee) {
+        if (refused == null || victimUuid == null || attackerUuid == null || directMelee
+                || refused.gameTime() != gameTime || !refused.attacker().equals(attackerUuid)) {
+            return false;
+        }
+        return victimUuid.equals(refused.proxyUuid())
+                || (refused.actorUuid() != null && victimUuid.equals(refused.actorUuid()));
+    }
+
     private static void recordRefusedMelee(Entity proxy, DamageSource source) {
         if (isVanillaDirectMelee(source) && source.getEntity() != null) {
-            LAST_REFUSED_MELEE.set(new RefusedMelee(source.getEntity().getUUID(), proxy.level().getGameTime()));
+            UUID actorUuid = proxy instanceof Villager villager ? GuardProxy.linkedGuardUuid(villager) : null;
+            LAST_REFUSED_MELEE.set(new RefusedMelee(
+                    source.getEntity().getUUID(), proxy.getUUID(), actorUuid, proxy.level().getGameTime()));
         }
     }
 
