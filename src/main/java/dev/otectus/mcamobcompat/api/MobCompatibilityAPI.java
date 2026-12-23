@@ -497,4 +497,53 @@ public final class MobCompatibilityAPI {
     public static void registerProvider(ClassificationProvider provider) {
         ProviderRegistry.register(provider);
     }
+
+    /**
+     * Reads MCA hearts for {@code playerId} on any bridged character (actor or hidden proxy) or MCA
+     * villager. Server side, read-only, null-safe.
+     */
+    public static java.util.OptionalInt characterHearts(Entity actorOrIdentity, UUID playerId) {
+        try {
+            return GuardIdentityStore.hearts(actorOrIdentity, playerId);
+        } catch (RuntimeException failure) {
+            return java.util.OptionalInt.empty();
+        }
+    }
+
+    /**
+     * Adjusts MCA hearts for {@code player} on any bridged character (actor or hidden proxy) or MCA
+     * villager on the server thread, queueing pending deltas when offline and flushing the store.
+     */
+    public static boolean modCharacterHearts(Entity actorOrIdentity, ServerPlayer player, int delta) {
+        try {
+            return GuardIdentityStore.modHearts(actorOrIdentity, player, delta);
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
+    /**
+     * Flushes live MCA state (hearts, custom name, personality) from a bridged character's hidden
+     * identity into the persistent character store immediately after an external MCA mutation
+     * (such as a companion mod delivering a gift). Server thread only; null-safe no-op otherwise.
+     */
+    public static boolean synchronizeCharacter(Entity actorOrIdentity) {
+        try {
+            return GuardIdentityStore.synchronizeEntity(actorOrIdentity);
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
+    /**
+     * Reads the MCA personality identifier of any bridged character (actor or hidden proxy) or MCA
+     * villager. Server side, read-only, null-safe.
+     */
+    public static Optional<String> characterPersonality(Entity actorOrIdentity) {
+        try {
+            return GuardIdentityStore.personality(actorOrIdentity);
+        } catch (RuntimeException failure) {
+            return Optional.empty();
+        }
+    }
 }

@@ -39,7 +39,8 @@ public final class TownsteadNeedsController {
         if (level == null || actor == null || proxy == null) {
             return;
         }
-        if (proxy.tickCount % CHECK_INTERVAL != 0) {
+        int actorTick = actor.tickCount;
+        if (actorTick % CHECK_INTERVAL != 0) {
             return;
         }
         if (!TownsteadModule.needsEnabled() || !TownsteadServerBridge.isAvailable()) {
@@ -76,7 +77,7 @@ public final class TownsteadNeedsController {
         applySpeedModifier(actor, penalty);
 
         // Well-fed, hydrated, rested characters gently recover health outside combat.
-        if (proxy.tickCount % 80 == 0
+        if (actorTick % 80 == 0
                 && actor.getHealth() < actor.getMaxHealth()
                 && actor.getTarget() == null
                 && (!hungerActive || snap.hunger() >= 80)
@@ -87,7 +88,7 @@ public final class TownsteadNeedsController {
         }
 
         // Physiological deprivation/thermal harm on a slow cadence.
-        if (TownsteadModule.needsHarmEnabled() && proxy.tickCount % 160 == 0) {
+        if (TownsteadModule.needsHarmEnabled() && actorTick % 160 == 0) {
             boolean canKill = TownsteadServerBridge.needsCanKill();
             if (canKill || actor.getHealth() > 2.0F) {
                 if (thirstActive && snap.thirst() <= 0) {

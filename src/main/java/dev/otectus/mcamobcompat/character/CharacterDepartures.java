@@ -202,9 +202,21 @@ public final class CharacterDepartures {
     }
 
     /**
+     * Whether {@code cause} was positively observed on the actor itself at removal time, authorizing
+     * {@link #onStaleActor(Mob)} to remove a rollback-stale duplicate. Proxy-side or unexplained
+     * records must never delete a still-living actor.
+     */
+    public static boolean isActorProvenDeparture(DepartureCause cause) {
+        return cause == DepartureCause.DESPAWN
+                || cause == DepartureCause.PEACEFUL
+                || cause == DepartureCause.DEPARTURE;
+    }
+
+    /**
      * An actor ticking although its record is terminal: a stale copy saved before the store recorded its end.
-     * A departed actor is removed again as a role change -- no death, no loot -- and its person, if that copy
-     * came back too, is taken out with it; nothing is adopted as somebody new. Answers whether it was removed.
+     * A departed actor is removed again as a role change -- no death, no loot -- ONLY when its departure was
+     * positively observed on the actor itself ({@link #isActorProvenDeparture}). An unexplained departure
+     * record never deletes a living actor; instead the record is rehabilitated so the pair can re-associate.
      */
     public static boolean onStaleActor(Mob actor) {
         MinecraftServer server = actor.getServer();
@@ -221,6 +233,12 @@ public final class CharacterDepartures {
                     || CharacterRedemption.resolveStaleActor(actor, entry);
         }
         if (entry.state() != CharacterState.DEPARTED) {
+            return false;
+        }
+        if (!isActorProvenDeparture(entry.departure())) {
+            data.rehabilitateUnexplainedDeparture(entry);
+            McaMobCompat.LOGGER.info("{} {} loaded alive after an unexplained departure record; preserving live "
+                    + "actor and allowing re-association.", EntityType.getKey(actor.getType()), actor.getUUID());
             return false;
         }
         Villager person = stalePerson(actor, entry);
@@ -269,9 +287,10 @@ public final class CharacterDepartures {
     }
 
     /**
-     * Retires a positively-confirmed orphan helper villager (either a phantom helper left in an older
-     * save for a denied spawn, or a helper positively disowned by the store). Caller must verify positive
-     * Mob Compat ownership evidence and confirm absence of the actor in loaded world chunks first.
+     * Retires a positively-confirmed orphan helper villager (either a disposable phantom helper left in an
+     * older save for a denied spawn, or a helper positively disowned by the store). Never marks a live
+     * non-disposable record {@link CharacterState#DEPARTED} from proxy-side evidence alone, so a still-living
+     * actor loading later can never be deleted as stale.
      */
     public static void retireConfirmedOrphan(ServerLevel level, Villager person, GuardIdentityData data,
                                              GuardIdentityData.Entry entry) {
@@ -281,9 +300,9 @@ public final class CharacterDepartures {
         MinecraftServer server = level.getServer();
         long now = level.getGameTime();
         if (entry != null && person.getUUID().equals(entry.proxyUuid())) {
-            ProxyPairs.broadcastRemoval(person, entry);
             if (entry.state() == CharacterState.DECEASED) {
                 // Deceased records are preserved for sibling queries; only unlink and discard the stale helper.
+                ProxyPairs.broadcastRemoval(person, entry);
                 if (McaBinding.hasHomeVillage(person)) {
                     McaBinding.leaveHome(person);
                 }
@@ -293,8 +312,26 @@ public final class CharacterDepartures {
                 return;
             }
             if (!entry.state().isTerminal()) {
-                data.markDeparted(entry, DepartureCause.UNEXPLAINED, now);
+                if (!disposable(entry, person)) {
+                    McaMobCompat.LOGGER.warn("Refusing automatic orphan retirement for non-disposable helper {} "
+                                    + "(actor {}, {}); keeping hidden for re-association or /mcamobcompat characters repair.",
+                            person.getUUID(), entry.uuid(), disposability(entry, person));
+                    return;
+                }
+                ProxyPairs.broadcastRemoval(person, entry);
+                if (McaBinding.hasHomeVillage(person)) {
+                    McaBinding.leaveHome(person);
+                }
+                GuardIdentityStore.unlink(server, entry.uuid());
+                CharacterTransitions.unlinkPerson(person);
+                McaBinding.rollbackSpawn(person);
+                person.discard();
+                data.remove(entry);
+                McaMobCompat.debug("Retired disposable confirmed phantom helper {} and removed its record.",
+                        person.getUUID());
+                return;
             }
+            ProxyPairs.broadcastRemoval(person, entry);
             finish(server, data, entry, person, now);
             return;
         }

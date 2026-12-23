@@ -1071,6 +1071,148 @@ public final class ProxyGameTests {
         h.succeed();
     }
 
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "orphan_safety", timeoutTicks = 80)
+    public static void orphanRepairNeverRetiresNonDisposableOrDiscardsLiveActor(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var server = level.getServer();
+        var player = FakePlayerFactory.getMinecraft(level);
+        GuardIdentityData data = GuardIdentityStore.get(server);
+
+        Mob nonDispActor = EntityType.VINDICATOR.create(level);
+        nonDispActor.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(4, 1, 5))));
+        nonDispActor.setNoAi(true);
+        nonDispActor.setPersistenceRequired();
+        nonDispActor.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+        level.addFreshEntity(nonDispActor);
+        Villager nonDispProxy = GuardProxy.create(level, nonDispActor);
+        h.assertTrue(nonDispProxy != null, "Expected proxy for non-disposable vindicator");
+        McaBinding.modHearts(nonDispProxy, player, 10);
+        GuardIdentityData.Entry nonDispEntry = data.find(nonDispActor.getUUID());
+        data.noteLocation(nonDispEntry, level.dimension().location().toString(), nonDispProxy.blockPosition().asLong());
+        nonDispActor.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        dev.otectus.mcamobcompat.event.GuardProxyHandler.forgetUnloadedActor(nonDispActor.getUUID());
+
+        // Legacy empty-lastDimension disposable proxy must also fail closed (F-08).
+        Mob legacyActor = EntityType.PILLAGER.create(level);
+        legacyActor.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(7, 1, 5))));
+        legacyActor.setNoAi(true);
+        legacyActor.setPersistenceRequired();
+        legacyActor.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+        level.addFreshEntity(legacyActor);
+        Villager legacyProxy = GuardProxy.create(level, legacyActor);
+        h.assertTrue(legacyProxy != null, "Expected proxy for legacy lastDimension test");
+        GuardIdentityData.Entry legacyEntry = data.find(legacyActor.getUUID());
+        data.noteLocation(legacyEntry, "", 0L);
+        legacyActor.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        dev.otectus.mcamobcompat.event.GuardProxyHandler.forgetUnloadedActor(legacyActor.getUUID());
+
+        // Pre-fix 0.4.3 poisoned save: live actor with UNEXPLAINED departure must rehabilitate, NOT discard!
+        Mob poisonedLive = EntityType.VINDICATOR.create(level);
+        poisonedLive.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 1, 5))));
+        poisonedLive.setNoAi(true);
+        poisonedLive.setPersistenceRequired();
+        poisonedLive.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+        level.addFreshEntity(poisonedLive);
+        Villager poisonedProxy = GuardProxy.create(level, poisonedLive);
+        h.assertTrue(poisonedProxy != null, "Expected proxy for poisoned live actor");
+        GuardIdentityData.Entry poisonedEntry = data.find(poisonedLive.getUUID());
+        data.markDeparted(poisonedEntry, dev.otectus.mcamobcompat.character.DepartureCause.UNEXPLAINED,
+                level.getGameTime());
+
+        // Positive control: proven DESPAWN record still discards rollback-stale actor.
+        Mob provenStale = EntityType.PILLAGER.create(level);
+        provenStale.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(11, 1, 5))));
+        provenStale.setNoAi(true);
+        provenStale.setPersistenceRequired();
+        provenStale.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+        level.addFreshEntity(provenStale);
+        Villager provenProxy = GuardProxy.create(level, provenStale);
+        h.assertTrue(provenProxy != null, "Expected proxy for proven stale despawn control");
+        GuardIdentityData.Entry provenEntry = data.find(provenStale.getUUID());
+        data.markDeparted(provenEntry, dev.otectus.mcamobcompat.character.DepartureCause.DESPAWN,
+                level.getGameTime());
+
+        var c = nonDispProxy.chunkPosition();
+        List<net.minecraft.world.level.ChunkPos> newlyForced = new ArrayList<>();
+        var existingForced = level.getForcedChunks();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                var cp = new net.minecraft.world.level.ChunkPos(c.x + dx, c.z + dz);
+                if (!existingForced.contains(cp.toLong())) {
+                    level.setChunkForced(cp.x, cp.z, true);
+                    newlyForced.add(cp);
+                }
+                level.getChunk(cp.x, cp.z);
+            }
+        }
+        try {
+            h.assertFalse(dev.otectus.mcamobcompat.event.GuardProxyHandler.tryRepairConfirmedOrphan(level, nonDispProxy),
+                    "Non-disposable helper must NEVER be retired automatically as phantom");
+            h.assertTrue(nonDispProxy.isAlive() && nonDispEntry.state() == dev.otectus.mcamobcompat.character.CharacterState.ACTIVE,
+                    "Non-disposable helper or record was mutated");
+
+            h.assertFalse(dev.otectus.mcamobcompat.event.GuardProxyHandler.tryRepairConfirmedOrphan(level, legacyProxy),
+                    "Empty lastDimension helper must fail closed (F-08)");
+            h.assertTrue(legacyProxy.isAlive(), "Empty lastDimension helper was removed");
+
+            h.assertFalse(dev.otectus.mcamobcompat.character.CharacterDepartures.onStaleActor(poisonedLive),
+                    "UNEXPLAINED departure must never discard a living actor");
+            h.assertTrue(poisonedLive.isAlive() && !poisonedLive.isRemoved(),
+                    "Live actor with UNEXPLAINED departure was discarded");
+            h.assertTrue(poisonedEntry.state() != dev.otectus.mcamobcompat.character.CharacterState.DEPARTED,
+                    "UNEXPLAINED departure record was not rehabilitated");
+
+            h.assertTrue(dev.otectus.mcamobcompat.character.CharacterDepartures.onStaleActor(provenStale),
+                    "Proven DESPAWN stale actor must still be removed");
+            h.assertTrue(provenStale.isRemoved(), "Proven DESPAWN stale actor remained alive");
+        } finally {
+            for (var cp : newlyForced) {
+                level.setChunkForced(cp.x, cp.z, false);
+            }
+            if (!nonDispProxy.isRemoved()) nonDispProxy.discard();
+            if (!legacyProxy.isRemoved()) legacyProxy.discard();
+            if (!poisonedLive.isRemoved()) poisonedLive.discard();
+            if (!poisonedProxy.isRemoved()) poisonedProxy.discard();
+            if (!provenStale.isRemoved()) provenStale.discard();
+            if (!provenProxy.isRemoved()) provenProxy.discard();
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "orphan_safety", timeoutTicks = 80)
+    public static void stalledProxyTickCountStillUpdatesLastPosAndPinsAcrossChunkBorder(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        GuardIdentityData data = GuardIdentityStore.get(level.getServer());
+        Mob actor = EntityType.PILLAGER.create(level);
+        BlockPos start = h.absolutePos(new BlockPos(2, 1, 2));
+        actor.moveTo(Vec3.atBottomCenterOf(start));
+        actor.setNoAi(true);
+        actor.setPersistenceRequired();
+        actor.tickCount = GuardProxy.CREATE_GRACE_TICKS + 20;
+        level.addFreshEntity(actor);
+        Villager proxy = GuardProxy.create(level, actor);
+        h.assertTrue(proxy != null, "Expected proxy for stalled tick cadence test");
+        try {
+            // Simulate ServerCore stalling proxy.tickCount on a non-multiple of 20 while actor moves across a chunk edge.
+            proxy.tickCount = 1;
+            actor.tickCount = 20;
+            GuardProxySync.tick(level, actor, proxy);
+            BlockPos nextChunkPos = start.offset(20, 0, 0);
+            actor.moveTo(Vec3.atBottomCenterOf(nextChunkPos));
+            GuardProxySync.endOfLevelTick(level);
+
+            h.assertTrue(proxy.chunkPosition().equals(actor.chunkPosition()),
+                    "End-of-level-tick failed to re-pin proxy across chunk boundary when proxy tick was skipped");
+            GuardIdentityData.Entry entry = data.find(actor.getUUID());
+            h.assertTrue(entry != null && BlockPos.of(entry.lastPos()).distManhattan(nextChunkPos) <= 2,
+                    "entry.lastPos stalled while proxy.tickCount was frozen: " + (entry == null ? "null" : BlockPos.of(entry.lastPos())));
+        } finally {
+            if (!actor.isRemoved()) actor.discard();
+            if (!proxy.isRemoved()) proxy.discard();
+        }
+        h.succeed();
+    }
+
     /** MCA's whole family tree, serialised, so a test can prove a rejected spawn left no trace. */
     private static CompoundTag familySnapshot(GameTestHelper h) {
         String root = McaBinding.packageRoot().orElseThrow();

@@ -24,7 +24,9 @@ import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.npc.Villager;
 
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -100,6 +102,16 @@ public final class GuardProxySync {
      */
     private static final Map<Villager, Integer> EFFECTS_CHANGED = new WeakHashMap<>();
 
+    /**
+     * Pairs ticked during the current level tick so any actor that crossed a chunk boundary during
+     * post-event movement ({@code Mob#aiStep}) re-pins its proxy and updates {@code lastPos} at
+     * end-of-level-tick, even when activation-range mods skip the proxy's own tick. Server thread only.
+     */
+    private record TickedPair(Mob guard, Villager proxy) {
+    }
+
+    private static final Map<ServerLevel, List<TickedPair>> TICKED_PAIRS = new WeakHashMap<>();
+
     private GuardProxySync() {
     }
 
@@ -145,8 +157,22 @@ public final class GuardProxySync {
         }
     }
 
-    /** At the end of a level's tick: every person of that level whose effects changed is hidden again. */
+    /** At the end of a level's tick: re-pin chunk-crossing actors and hide persons whose effects changed. */
     public static void endOfLevelTick(ServerLevel level) {
+        List<TickedPair> ticked = TICKED_PAIRS.remove(level);
+        if (ticked != null && !ticked.isEmpty()) {
+            for (int i = 0, n = ticked.size(); i < n; i++) {
+                TickedPair pair = ticked.get(i);
+                Mob guard = pair.guard();
+                Villager proxy = pair.proxy();
+                if (guard.isAlive() && !guard.isRemoved() && proxy.isAlive() && !proxy.isRemoved()
+                        && guard.level() == level && proxy.level() == level
+                        && !guard.chunkPosition().equals(proxy.chunkPosition())) {
+                    pin(guard, proxy);
+                    CharacterSync.noteLocationImmediate(level, guard);
+                }
+            }
+        }
         if (EFFECTS_CHANGED.isEmpty()) {
             return;
         }
@@ -168,8 +194,16 @@ public final class GuardProxySync {
         }
     }
 
+    /** Drops transient per-level tick tracking when a level unloads. */
+    public static void clearLevel(ServerLevel level) {
+        if (level != null) {
+            TICKED_PAIRS.remove(level);
+        }
+    }
+
     /** Drops all transient state. Called when the server stops. */
     public static void clear() {
+        TICKED_PAIRS.clear();
         EFFECTS_CHANGED.clear();
         ProxyEffects.clear();
         TownsteadNeedsController.clear();
@@ -198,10 +232,16 @@ public final class GuardProxySync {
             proxy.stopRiding();
         }
         pin(guard, proxy);
+        TICKED_PAIRS.computeIfAbsent(level, ignored -> new ArrayList<>()).add(new TickedPair(guard, proxy));
         ProxyLookGuard.tick(guard);
         if (proxy.getAirSupply() < proxy.getMaxAirSupply() - 20) {
             proxy.setAirSupply(proxy.getMaxAirSupply());
         }
+
+        // Key all periodic cadences on the actor's tick count rather than proxy.tickCount: activation-range
+        // mods (such as ServerCore) can throttle villager ticks while raiders remain active, which would
+        // otherwise freeze lastPos/sync updates or fire slow-interval work 20x per second on a frozen modulo.
+        int actorTick = guard.tickCount;
 
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(guard);
         NativeCharacterAdapter owner = adapter != null ? adapter : NativeCharacterAdapters.claimant(guard);
@@ -228,28 +268,28 @@ public final class GuardProxySync {
             proxy.getNavigation().stop();
         }
         if (!suspended) {
-            ProxyEffects.tick(guard, proxy, proxy.tickCount % SLOW_INTERVAL == 0);
+            ProxyEffects.tick(guard, proxy, actorTick % SLOW_INTERVAL == 0);
         }
         TownsteadNeedsController.tick(level, guard, proxy, owner, socialActive, suspended);
         CharacterCommandRouter.tickPause(guard);
         if (mirroring && !suspended) {
             adapter.tickOrders(guard);
         }
-        if (owner != null && owner.closesOvertakenSessions() && proxy.tickCount % 4 == 0) {
+        if (owner != null && owner.closesOvertakenSessions() && actorTick % 4 == 0) {
             CharacterActions.closeOvertakenSession(guard, proxy, owner);
         }
 
         Residency residency = !socialActive ? Residency.VISITOR
                 : (owner == null ? Residency.RESIDENT : owner.residency(guard));
         if (residency.seeksHome()) {
-            if (proxy.tickCount % HOMING_INTERVAL == 0 && !McaBinding.hasHomeVillage(proxy)) {
+            if (actorTick % HOMING_INTERVAL == 0 && !McaBinding.hasHomeVillage(proxy)) {
                 // A visitor who became a resident -- a patrol's soldier, hired -- loses this mod's mark first, so
                 // MCA's residency takes a village for them again.
                 McaBinding.clearVisitorMark(proxy);
                 // The actor may have been made outside any village and walked into one since.
                 McaBinding.seekHome(proxy);
             }
-        } else if (proxy.tickCount % SLOW_INTERVAL == 0) {
+        } else if (actorTick % SLOW_INTERVAL == 0) {
             // A raider or a visitor stays temporary to MCA, whose residency would otherwise home it; and a home
             // it somehow has (a world from before this mark) is given back the way MCA itself leaves one.
             McaBinding.markVisitor(proxy, true);
@@ -258,7 +298,7 @@ public final class GuardProxySync {
             }
         }
 
-        if (proxy.tickCount % SLOW_INTERVAL == 0) {
+        if (actorTick % SLOW_INTERVAL == 0) {
             boolean visualOnly = adapter != null && adapter.appearanceMode() == dev.otectus.mcamobcompat.character.AppearanceMode.MCA;
             if (!readOnly && (!suspended || visualOnly)) {
                 reassertProfession(guard, proxy);
@@ -334,7 +374,7 @@ public final class GuardProxySync {
                 int wanted = targetId(guardTarget);
                 Integer refused = DOWN_REFUSED.get(key);
                 // Only on change, or once a second after a refusal: every setTarget posts an event.
-                if (refused == null || refused != wanted || proxy.tickCount % SLOW_INTERVAL == 0) {
+                if (refused == null || refused != wanted || guard.tickCount % SLOW_INTERVAL == 0) {
                     proxy.setTarget(guardTarget);
                     if (proxy.getTarget() == guardTarget) {
                         DOWN_REFUSED.remove(key);

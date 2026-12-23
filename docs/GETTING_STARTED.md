@@ -50,6 +50,10 @@ Install **MCA: Mob Compatibility** on **both the server and every connecting cli
 | **Iron's Spells 'n Spellbooks (`irons_spellbooks`)** | Any version (via GeckoLib) | Any version (via GeckoLib) | Both | Optional |
 | **Iron's Arms 'n Artifice (`irons_artifice`)** | Any version | Any version | Both | Optional |
 | **Goety - The Dark Arts (`goety`)** | Tested `2.5.61.1` | Tested `3.2.3` | Both | Optional |
+| **Fantasy Knights & Factions (`villagerpatrols`)** | Tested `1.0.3` | Tested `1.0.3b` | Both | Optional |
+| **Millager: Village Defenders (`millager`)** | Tested `0.7.7` | Tested `0.7.7` | Both | Optional |
+| **Born in Chaos (`born_in_chaos_v1`)** | Tested `1.7.5` *(summoned zombie villagers)* | Tested `1.7.6` *(summoned zombie villagers)* | Both | Optional |
+| **Small Ships (`smallships`)** | Verified `2.0.2` *(dedicated-server safety)* | Verified `2.0.2` *(dedicated-server safety)* | Both | Optional |
 | **Illager Expansions** | Illager Invasion, Savage & Ravage, It Takes a Pillage, Friends & Foes, Enchant with Mob, Illage & Spillage, Illager Revolution, Dungeons Mobs, Illager Additions | Same (when ported) | Both | Optional |
 | **MCA Addon Suite** | MCA: Conversations, Quests, Crime, Reputation | Same | Both | Optional |
 | **Golems Kill Creepers (`golemskillcreepers`)** | Any version | Any version | Server | Optional |

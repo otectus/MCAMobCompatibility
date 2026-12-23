@@ -52,6 +52,12 @@ public final class McaMobCompatTests {
     public static final String VISITING_VILLAGERS = "mcamobcompat_visitingvillagers";
     /** Bountiful Villager integration tests: enabled with -PwithBountiful. */
     public static final String BOUNTIFUL = "mcamobcompat_bountiful";
+    /** Small Ships S1 dedicated-server join regression tests: enabled with -PwithSmallShips. */
+    public static final String SMALL_SHIPS = "mcamobcompat_smallships";
+    /** Fantasy Knights & Factions F1 integration tests: enabled with -PwithFantasyKnights. */
+    public static final String FANTASY_KNIGHTS = "mcamobcompat_fantasyknights";
+    /** Millager M1 integration tests: enabled with -PwithMillager. */
+    public static final String MILLAGER = "mcamobcompat_millager";
 
     /** The one template: a 16x8x16 air box; each test lays its own floor. */
     public static final String EMPTY = "empty";

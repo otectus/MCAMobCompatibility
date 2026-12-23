@@ -43,7 +43,8 @@ public final class CharacterVoices {
         DWARF,
         GOBLIN,
         VALARIAN,
-        VISITOR
+        VISITOR,
+        FANTASY_KNIGHTS
     }
 
     public enum VoiceCategory {
@@ -64,7 +65,9 @@ public final class CharacterVoices {
         MAGIC_REALMS,
         HUNTERS_RETURN,
         VALARIAN_CONQUEST,
-        VISITING_VILLAGERS
+        VISITING_VILLAGERS,
+        FANTASY_KNIGHTS,
+        MILLAGER
     }
 
     public record Classification(SoundKind kind, SoundFamily family, String namespace, String entityHint) {
@@ -229,6 +232,26 @@ public final class CharacterVoices {
         if (!path.startsWith("entity.")) {
             return null;
         }
+        // Fantasy Knights & Factions uses entity.<kind>.(male|female).(ambient|hurt|death|interact|positive|negative)
+        if (ModIds.FANTASY_KNIGHTS.equals(namespace)) {
+            String[] parts = path.split("\\.");
+            if (parts.length == 4 && ("male".equals(parts[2]) || "female".equals(parts[2]))) {
+                SoundKind fkKind = switch (parts[3]) {
+                    case "ambient", "interact" -> SoundKind.AMBIENT;
+                    case "hurt" -> SoundKind.HURT;
+                    case "death" -> SoundKind.DEATH;
+                    case "positive" -> SoundKind.YES;
+                    case "negative" -> SoundKind.NO;
+                    default -> null;
+                };
+                return fkKind == null ? null : new Classification(fkKind, SoundFamily.FANTASY_KNIGHTS, namespace, parts[1]);
+            }
+            return null;
+        }
+        // Millager custom sounds (horns, shield bash, bee_golem, arrow crafting) are mechanical/construct SFX, not vocals.
+        if (ModIds.MILLAGER.equals(namespace)) {
+            return null;
+        }
         int firstDot = 6; // index of '.' after "entity"
         int lastDot = path.lastIndexOf('.');
         if (lastDot <= firstDot + 1 || path.indexOf('.', firstDot + 1) != lastDot) {
@@ -287,6 +310,8 @@ public final class CharacterVoices {
             case "hunters_return" -> VoiceCategory.HUNTERS_RETURN;
             case "valarian_conquest" -> VoiceCategory.VALARIAN_CONQUEST;
             case "visitingvillagers" -> VoiceCategory.VISITING_VILLAGERS;
+            case "fantasy_knights", "fantasy_knights_hostiles" -> VoiceCategory.FANTASY_KNIGHTS;
+            case "millager" -> VoiceCategory.MILLAGER;
             default -> null;
         };
     }
@@ -307,6 +332,8 @@ public final class CharacterVoices {
                     || actorCategory == VoiceCategory.IRONS_WIZARDS
                     || actorCategory == VoiceCategory.MAGIC_REALMS
                     || actorCategory == VoiceCategory.VISITING_VILLAGERS
+                    || actorCategory == VoiceCategory.FANTASY_KNIGHTS
+                    || actorCategory == VoiceCategory.MILLAGER
                     || (actorCategory == VoiceCategory.ILLAGERS && actorEntityId != null
                     && ModIds.IRONS_SPELLBOOKS.equals(actorEntityId.getNamespace()));
             case GENERIC -> actorCategory == VoiceCategory.RECRUITS
@@ -316,7 +343,9 @@ public final class CharacterVoices {
                     || actorCategory == VoiceCategory.GOBLINS_TYRANNY
                     || actorCategory == VoiceCategory.MAGIC_REALMS
                     || actorCategory == VoiceCategory.VALARIAN_CONQUEST
-                    || actorCategory == VoiceCategory.HUNTERS_RETURN;
+                    || actorCategory == VoiceCategory.HUNTERS_RETURN
+                    || actorCategory == VoiceCategory.FANTASY_KNIGHTS
+                    || actorCategory == VoiceCategory.MILLAGER;
             case WANDERING_TRADER -> actorCategory == VoiceCategory.WANDERING_TRADERS
                     || actorCategory == VoiceCategory.IRONS_WIZARDS;
             case PILLAGER -> actorCategory == VoiceCategory.PILLAGERS
@@ -346,6 +375,7 @@ public final class CharacterVoices {
             case GOBLIN -> actorCategory == VoiceCategory.GOBLINS_TYRANNY;
             case VALARIAN -> actorCategory == VoiceCategory.VALARIAN_CONQUEST;
             case VISITOR -> actorCategory == VoiceCategory.VISITING_VILLAGERS;
+            case FANTASY_KNIGHTS -> actorCategory == VoiceCategory.FANTASY_KNIGHTS;
             case PIGLIN -> (actorCategory == VoiceCategory.IRONS_WIZARDS
                     && actorEntityId != null
                     && ModIds.IRONS_SPELLBOOKS.equals(actorEntityId.getNamespace())
@@ -378,6 +408,8 @@ public final class CharacterVoices {
             case HUNTERS_RETURN -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.huntersReturnVoices, true);
             case VALARIAN_CONQUEST -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.valarianConquestVoices, true);
             case VISITING_VILLAGERS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.visitingVillagersVoices, true);
+            case FANTASY_KNIGHTS -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.fantasyKnightsVoices, true);
+            case MILLAGER -> ConfigAccess.bool(McaMobCompatConfig.CLIENT.millagerVoices, true);
         };
     }
 

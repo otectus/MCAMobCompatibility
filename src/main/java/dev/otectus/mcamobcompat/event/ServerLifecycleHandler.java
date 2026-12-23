@@ -57,6 +57,7 @@ public final class ServerLifecycleHandler {
             dev.otectus.mcamobcompat.character.RecoveryOperations.tick(event.getServer());
             dev.otectus.mcamobcompat.integration.vanilla.VanillaDepartures.onServerTickEnd();
             dev.otectus.mcamobcompat.integration.valarian.ValarianPromotionHandler.onServerTickEnd(event.getServer());
+            SummonedZombieVillagerHandler.onServerTickEnd(event.getServer());
             SurrenderSystem.onServerTickEnd(event.getServer());
         }
     }
@@ -101,6 +102,14 @@ public final class ServerLifecycleHandler {
         NativeCharacterAdapters.invalidate();
         ChoreSafetyHandler.invalidateConfig();
         SurrenderConfig.invalidate();
+        dev.otectus.mcamobcompat.character.TraitPolicy.invalidate();
+        dev.otectus.mcamobcompat.character.SummonedZombieVillagerPolicy.invalidate();
+        dev.otectus.mcamobcompat.integration.fantasyknights.FantasyKnightsRole.invalidate();
+        dev.otectus.mcamobcompat.integration.fantasyknights.FantasyKnightsReflection.clear();
+        dev.otectus.mcamobcompat.integration.millager.MillagerRole.invalidate();
+        dev.otectus.mcamobcompat.integration.millager.MillagerReflection.clear();
+        SummonedZombieVillagerHandler.clear();
+        dev.otectus.mcamobcompat.character.SpawnProvenance.clear();
         SurrenderSystem.clear();
     }
 }

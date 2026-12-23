@@ -195,6 +195,15 @@ public abstract class NativeCharacterAdapter {
     }
 
     /**
+     * Whether actors claimed by this adapter may enter the surrender/redemption lifecycle.
+     * Defaults to {@link #hostileRole()}; adapters whose hostile factions keep surrender opt-in
+     * override this to gate on their server configuration.
+     */
+    public boolean allowsSurrender(Mob actor) {
+        return hostileRole();
+    }
+
+    /**
      * Whether this specific live actor is hostile right now (used for {@code mcamobcompat_hostile} sync).
      * Defaults to {@link #hostileRole()}; neutral-but-provocable adapters override this.
      */

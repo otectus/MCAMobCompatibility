@@ -56,6 +56,10 @@ public final class ProxySpawnHandler {
         Attempt attempt = ACTIVE.get();
         if (attempt != null && attempt.mob == event.getEntity()) {
             attempt.event = event;
+            return;
+        }
+        if (!event.isCanceled() && event.getEntity() != null && !event.getEntity().level().isClientSide) {
+            dev.otectus.mcamobcompat.character.SpawnProvenance.record(event.getEntity(), event.getSpawnType());
         }
     }
 

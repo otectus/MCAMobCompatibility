@@ -205,6 +205,7 @@ public final class ClientProxyPairs {
         if (event.getLevel() instanceof Level level && level.isClientSide()) {
             ProxyPairs.clearClient(level);
             CharacterRenderViews.clear();
+            UndeadVisualBridge.clear();
             CharacterRenderHandler.resetFailures();
         }
     }
@@ -213,7 +214,9 @@ public final class ClientProxyPairs {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ProxyPairs.clearClient();
         CharacterRenderViews.clear();
+        UndeadVisualBridge.clear();
         CharacterRenderHandler.resetFailures();
+        PortraitFraming.invalidate();
         AnimationBridge.reset();
         TownsteadRenderBridge.reset();
     }

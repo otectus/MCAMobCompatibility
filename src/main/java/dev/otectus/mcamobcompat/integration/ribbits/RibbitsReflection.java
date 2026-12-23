@@ -42,7 +42,7 @@ public final class RibbitsReflection {
             Method getId = profession.getClass().getMethod("getId");
             Object id = getId.invoke(profession);
             return id == null ? Optional.empty() : Optional.of(id.toString());
-        } catch (ReflectiveOperationException | RuntimeException failure) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
             return Optional.empty();
         }
     }
@@ -53,7 +53,7 @@ public final class RibbitsReflection {
                 Method m = type.getMethod("getRibbitData");
                 m.setAccessible(true);
                 return new Handles(m);
-            } catch (NoSuchMethodException | RuntimeException absent) {
+            } catch (NoSuchMethodException | LinkageError | RuntimeException absent) {
                 return new Handles(null);
             }
         });

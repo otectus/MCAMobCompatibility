@@ -214,5 +214,18 @@
   "mcamobcompat.configuration.showSurrenderText": "Show Surrender Text",
   "mcamobcompat.configuration.showSurrenderText.tooltip": "Show automatic action-bar surrender notices when an enemy surrenders nearby. Off: hides those unsolicited notices on this client while keeping poses, sync, intentional right-click help, and failed redemption messages.",
   "mcamobcompat.configuration.eliteLowHealthFraction": "Elite Low-Health Surrender Fraction",
-  "mcamobcompat.configuration.eliteLowHealthFraction.tooltip": "Maximum fraction of effective max health at which tagged elite/miniboss enemies can surrender from a surviving direct player melee hit."
+  "mcamobcompat.configuration.eliteLowHealthFraction.tooltip": "Maximum fraction of effective max health at which tagged elite/miniboss enemies can surrender from a surviving direct player melee hit.",
+  "message.mcamobcompat.actor.unavailable": "%s is not available right now.",
+  "activity.mcamobcompat.restrained": "restrained",
+  "message.mcamobcompat.fantasy_knights.restrained": "%s is restrained and needs to be rescued first.",
+  "message.mcamobcompat.fantasy_knights.in_combat": "%s is busy fighting right now.",
+  "message.mcamobcompat.millager.hostile": "%s is provoked and will not talk right now.",
+  "message.mcamobcompat.millager.in_combat": "%s is busy defending the village right now.",
+  "mcamobcompat.configuration.illusionAppearance": "Illusioner Decoy Appearance",
+  "mcamobcompat.configuration.illusionAppearance.tooltip": "Render invisible Illusioner mirror decoys with the Illusioner's chosen MCA appearance (FOLLOW_ACTOR) or vanilla's decoy model (NATIVE).",
+  "mcamobcompat.configuration.nativeNameplates": "Native-Model Nameplates",
+  "mcamobcompat.configuration.nativeNameplates.tooltip": "Show canonical character nameplates above bridged native-model mobs (such as Ribbits and Guard Ribbits) following MCA's nameplate distance and toggle rules without altering despawn.",
+  "mcamobcompat.configuration.portraitFraming": "Portrait Framing",
+  "mcamobcompat.configuration.portraitFraming.tooltip": "Automatically align speaker portraits onto each character's head/face across species, scales, and poses (AUTO) or pass through raw transforms (VANILLA).",
+  "mcamobcompat.configuration.portraitSpeciesAdjustments": "Portrait Species Adjustments"
 }

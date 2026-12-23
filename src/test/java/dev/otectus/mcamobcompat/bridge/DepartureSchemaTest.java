@@ -167,4 +167,47 @@ class DepartureSchemaTest {
         assertEquals(tx, reloaded.lastTransition());
         assertEquals(TransitionKind.SETTLE, reloaded.journal().get(reloaded.journal().size() - 1).kind());
     }
+
+    @Test
+    void rehabilitatesOnlyUnexplainedDeparturesAndPreservesArchive() {
+        assertTrue(dev.otectus.mcamobcompat.character.CharacterDepartures.isActorProvenDeparture(DepartureCause.DESPAWN));
+        assertTrue(dev.otectus.mcamobcompat.character.CharacterDepartures.isActorProvenDeparture(DepartureCause.PEACEFUL));
+        assertTrue(dev.otectus.mcamobcompat.character.CharacterDepartures.isActorProvenDeparture(DepartureCause.DEPARTURE));
+        assertFalse(dev.otectus.mcamobcompat.character.CharacterDepartures.isActorProvenDeparture(DepartureCause.UNEXPLAINED));
+        assertFalse(dev.otectus.mcamobcompat.character.CharacterDepartures.isActorProvenDeparture(null));
+
+        GuardIdentityData data = GuardIdentityData.load(versionFourFile());
+        GuardIdentityData.Entry unexplained = data.find(TRADER);
+        data.markDeparted(unexplained, DepartureCause.UNEXPLAINED, 700L);
+        CompoundTag archive = new CompoundTag();
+        archive.putInt("Version", GuardIdentityData.ARCHIVE_VERSION);
+        archive.putUUID("Identity", PERSON);
+        archive.put("Data", new CompoundTag());
+        assertTrue(data.storeArchive(unexplained, archive));
+        data.linkProxy(unexplained, null);
+        assertEquals(CharacterState.DEPARTED, unexplained.state());
+
+        assertTrue(data.rehabilitateUnexplainedDeparture(unexplained),
+                "An unexplained departure must rehabilitate cleanly when its actor proves alive.");
+        GuardIdentityData.Entry reloaded = GuardIdentityData.load(data.save(new CompoundTag())).find(TRADER);
+        assertEquals(CharacterState.AWAITING_IDENTITY, reloaded.state());
+        assertNull(reloaded.departure());
+        assertEquals(0L, reloaded.departedAt());
+        assertTrue(reloaded.hasArchive(), "Rehabilitation must preserve any stored archive.");
+
+        // Proven departures and deceased records must never be rehabilitated.
+        for (DepartureCause proven : new DepartureCause[]{
+                DepartureCause.DESPAWN, DepartureCause.PEACEFUL, DepartureCause.DEPARTURE}) {
+            GuardIdentityData check = new GuardIdentityData();
+            GuardIdentityData.Entry e = check.create(UUID.randomUUID(), "", GuardGender.MALE, "", 1L);
+            check.markDeparted(e, proven, 10L);
+            assertFalse(check.rehabilitateUnexplainedDeparture(e),
+                    "Proven departure " + proven + " must remain terminal.");
+            assertEquals(CharacterState.DEPARTED, e.state());
+        }
+        GuardIdentityData deadData = new GuardIdentityData();
+        GuardIdentityData.Entry dead = deadData.create(UUID.randomUUID(), "", GuardGender.FEMALE, "", 1L);
+        deadData.markDeceased(dead.uuid(), 50L);
+        assertFalse(deadData.rehabilitateUnexplainedDeparture(dead), "Deceased record must never rehabilitate.");
+    }
 }

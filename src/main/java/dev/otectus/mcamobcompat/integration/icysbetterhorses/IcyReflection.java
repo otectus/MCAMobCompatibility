@@ -100,7 +100,7 @@ public final class IcyReflection {
             }
             try {
                 return owner.getMethod(name);
-            } catch (NoSuchMethodException | LinkageError e) {
+            } catch (NoSuchMethodException | LinkageError | RuntimeException e) {
                 if (expected) {
                     warnOnce(name, e);
                 } else {

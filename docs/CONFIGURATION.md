@@ -384,3 +384,75 @@ Configures Townstead physiological needs simulation for eligible bridged MCA cha
 | `needsHarm` | boolean | `true` | Mirrors Townstead starvation, dehydration, and thermal crisis harm onto participating bridged actors (capped non-lethally unless Townstead's own `needsCanKill` setting allows fatality). |
 | `needsRest` | boolean | `true` | Allows fatigued land-based bridged characters (`RESIDENT_STANDARD` and `VISITOR_GUEST`) to seek nearby unoccupied beds and recover energy when off-duty or exhausted. |
 | `needsThermalRelief` | boolean | `true` | Allows thermally stressed bridged characters (Townstead `0.8+`) to seek nearby warmth, cooling, or shelter when safe. |
+
+### `[traits]` *(Added in `0.4.3`, `mcamobcompat-server.toml`)*
+
+Server-authoritative MCA trait generation controls applied **strictly once** when creating a new Mob Compat character identity (existing identities, enlisted villagers, explicit edits, and ordinary MCA villagers outside Mob Compat are never modified):
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `disableAllTraits` | boolean | `false` | Clears all automatically generated MCA traits (including registered add-on traits) on newly created Mob Compat identities while preserving `traitBlacklist` for later use. |
+| `traitBlacklist` | list of strings | `[]` | Trait registry IDs excluded from automatic generation on new identities. Rejected traits are never rerolled to fill a quota; namespaces are preserved (bare IDs default to `mca:`). |
+| `disableTraitsForRoles` | list of strings | `[]` | Optional adapter role IDs (e.g. `"recruits"`, `"ribbits"`) whose newly created identities receive zero automatic traits. |
+| `disableTraitsForTypes` | list of strings | `[]` | Optional entity type IDs (e.g. `"recruits:recruit"`) whose newly created identities receive zero automatic traits. |
+| `roleTraitBlacklist` | list of strings | `[]` | Optional per-role blacklist entries in `"<role>=<trait1>,<trait2>"` format. |
+| `typeTraitBlacklist` | list of strings | `[]` | Optional per-entity-type blacklist entries in `"<namespace:entity>=<trait1>,<trait2>"` format. |
+
+```toml
+# Example (<world>/serverconfig/mcamobcompat-server.toml):
+# Disable dwarfism, infertility, and coeliac disease on newly generated Mob Compat identities
+[traits]
+    disableAllTraits = false
+    traitBlacklist = ["mca:dwarfism", "mca:infertile", "mca:coeliac_disease"]
+```
+
+### `[summoned_zombie_villagers]` *(Added in `0.4.3`, `mcamobcompat-server.toml`)*
+
+Handles mod-summoned zombie villagers (`MobSpawnType.MOB_SUMMONED`, such as Born in Chaos Missionary summons) that MCA's `SpawnQueue` skips by default. Explicit deny lists always win over allowlists; malformed non-empty allowlists fail closed:
+
+| Key | Type / Values | Default | Effect |
+|---|---|---|---|
+| `mode` | `AUTO`, `VISUAL_ONLY`, `OFF` | `AUTO` | `AUTO`: follows MCA's zombie-villager config and converts exact vanilla `minecraft:zombie_villager` summons to MCA undead zombie villagers at tick end, using a deterministic client-side visual bridge for custom subclasses. `VISUAL_ONLY`: never replaces entities; renders eligible summons as MCA undead on clients. `OFF`: delegates fully to upstream MCA/mod handling. |
+| `includeTypes` | list of strings | `[]` | Optional entity type allowlist (empty = verified default `minecraft:zombie_villager`). |
+| `excludeTypes` | list of strings | `[]` | Entity type IDs always skipped. |
+| `includeSummoners` | list of strings | `[]` | Optional explicit summoner entity type allowlist (when non-empty, spawns with unknown summoner provenance are skipped without proximity guessing). |
+| `excludeSummoners` | list of strings | `[]` | Explicit summoner entity type IDs whose summoned zombie villagers are skipped. |
+
+### `[fantasy_knights]` *(Added in `0.4.3`, `mcamobcompat-server.toml`)*
+
+Configures the optional **Fantasy Knights & Factions (`villagerpatrols`)** integration (gated by `[modules] fantasyKnightsAndFactions = true` in common config and `[voices] fantasyKnights = true` in client config):
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `mcaCharacters` | boolean | `true` | Bridges eligible Fantasy Knights & Factions NPCs as MCA characters. |
+| `useMcaAppearance` | boolean | `false` | Renders bridged NPCs with MCA appearance instead of native models/armor. |
+| `showNameTag` | boolean | `false` | Keeps vanilla custom nameplate on the actor itself; leave `false` to use client `[rendering] nativeNameplates = "FOLLOW_MCA"`. |
+| `includeTypes` | list of strings | `[]` | Optional allowlist of `villagerpatrols` paths/IDs (excluded helpers remain ineligible). |
+| `excludeTypes` | list of strings | `[]` | Explicit denylist of `villagerpatrols` paths/IDs (always beats `includeTypes`). |
+| `allowSurrender` | boolean | `false` | Opt-in surrender/redemption for bridged hostile faction NPCs (`evil_knight*`, `bandit`, `orc`, `evil_wizard`, `vampire`, `shadow`, `human_*` raiders). |
+
+### `[millager]` *(Added in `0.4.3`, `mcamobcompat-server.toml`)*
+
+Configures the optional **Millager: Village Defenders (`millager`)** integration (gated by `[modules] millager = true` in common config and `[voices] millager = true` in client config):
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `mcaCharacters` | boolean | `true` | Bridges all 8 eligible Millager soldier types (`archer`, `breacher`, `lancer`, `doctor`, `mauler`, `rioter`, `swordmaster`, `scouter`) as `SERVICE` MCA characters while keeping constructs (`bee_golem`) and projectiles excluded. |
+| `useMcaAppearance` | boolean | `false` | Renders bridged Millager defenders with MCA appearance instead of native models. |
+| `showNameTag` | boolean | `false` | Keeps vanilla custom nameplate on the actor itself; leave `false` to use client `[rendering] nativeNameplates = "FOLLOW_MCA"`. |
+| `includeTypes` | list of strings | `[]` | Optional allowlist of `millager` soldier paths/IDs (constructs/projectiles remain ineligible). |
+| `excludeTypes` | list of strings | `[]` | Explicit denylist of `millager` paths/IDs (always beats `includeTypes`). |
+
+### Additional `0.4.3` Client (`mcamobcompat-client.toml`) & Common (`mcamobcompat-common.toml`) Options
+
+| File / Section | Key | Type / Values | Default | Effect |
+|---|---|---|---|---|
+| Common `[general]` | `debugCompatibility` | boolean | `false` | Logs bounded compatibility reason codes for module selection, exclusions, trait filtering, summon routing, and surrender owner resolution. |
+| Common `[modules]` | `fantasyKnightsAndFactions` | boolean | `true` | Master module toggle for Fantasy Knights & Factions (`villagerpatrols`). |
+| Common `[modules]` | `millager` | boolean | `true` | Master module toggle for Millager: Village Defenders (`millager`). |
+| Client `[rendering]` | `illusionAppearance` | `FOLLOW_ACTOR`, `NATIVE` | `FOLLOW_ACTOR` | Renders invisible Illusioner mirror decoys with the Illusioner's chosen MCA appearance (`FOLLOW_ACTOR`) or vanilla's decoy model (`NATIVE`). |
+| Client `[rendering]` | `nativeNameplates` | `FOLLOW_MCA`, `NATIVE_ONLY`, `OFF` | `FOLLOW_MCA` | Renders canonical MCA nameplates above native-model bridged characters (Ribbits, Guard Ribbits, Kobolds, Dwarves, Goblins, Sea Dwellers, original-model recruits, etc.) honoring MCA's `showNameTags` and distance limits without altering despawn. |
+| Client `[rendering]` | `portraitFraming` | `AUTO`, `VANILLA` | `AUTO` | Aligns speaker portraits onto the character's head/face across species, scales, and poses. |
+| Client `[rendering]` | `portraitSpeciesAdjustments` | list of strings | `[]` | Optional per-entity portrait overrides in `"<namespace:entity>=<scale>,<yOffsetBlocks>"` format (`scale` in `[0.25, 4.0]`, `yOffsetBlocks` in `[-2.0, 2.0]`). |
+| Client `[voices]` | `fantasyKnights` | boolean | `true` | Uses MCA voices for MCA-rendered Fantasy Knights & Factions NPCs (bard lute music stays native). |
+| Client `[voices]` | `millager` | boolean | `true` | Uses MCA voices for MCA-rendered Millager defenders (horns/combat SFX stay native). |

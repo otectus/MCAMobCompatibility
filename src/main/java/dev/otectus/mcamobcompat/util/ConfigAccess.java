@@ -56,8 +56,13 @@ public final class ConfigAccess {
         }
     }
 
+    @SuppressWarnings("unchecked")
     public static List<? extends String> strings(ForgeConfigSpec.ConfigValue<List<? extends String>> value,
                                                  List<? extends String> fallback) {
+        Object forced = forced(value);
+        if (forced instanceof List<?> list) {
+            return (List<? extends String>) list;
+        }
         try {
             List<? extends String> current = value.get();
             return current == null ? fallback : current;

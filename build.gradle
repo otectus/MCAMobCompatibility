@@ -156,6 +156,7 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
  * vanilla characters need nothing but MCA.
  */
 def gameTestNamespaces() {
+    if (project.hasProperty('gameTestNamespaces')) return project.property('gameTestNamespaces').toString()
     if (project.hasProperty('vineryRestartPhase')) return 'mcamobcompat_vinery_restart'
     if (project.hasProperty('ironsRestartPhase')) return 'mcamobcompat_irons_restart'
     if (project.hasProperty('goetyRestartPhase')) return 'mcamobcompat_goety_restart'
@@ -183,6 +184,9 @@ def gameTestNamespaces() {
     if (project.hasProperty('withValarianConquest') || project.hasProperty('withAll041')) namespaces << 'mcamobcompat_valarian'
     if (project.hasProperty('withVisitingVillagers') || project.hasProperty('withAll041')) namespaces << 'mcamobcompat_visitingvillagers'
     if (project.hasProperty('withBountiful') || project.hasProperty('withAll041')) namespaces << 'mcamobcompat_bountiful'
+    if (project.hasProperty('withSmallShips')) namespaces << 'mcamobcompat_smallships'
+    if (project.hasProperty('withFantasyKnights')) namespaces << 'mcamobcompat_fantasyknights'
+    if (project.hasProperty('withMillager')) namespaces << 'mcamobcompat_millager'
     // MCA: Crime's law on a recruit's person: needs both mods.
     if (project.hasProperty('withCrime') && (project.hasProperty('withRecruits') || project.hasProperty('withWorkers'))) {
         namespaces << 'mcamobcompat_crime_recruits'
@@ -394,7 +398,7 @@ dependencies {
 
     // Optional mods and their libraries, for dev runs and GameTests only, one flag per mod. Pinned
     // in gradle.properties; runtime-only so that nothing can ever compile against them.
-    if (project.hasProperty('withSwem') || project.hasProperty('withIcy') || project.hasProperty('withCrime') || project.hasProperty('withSeaDwellers') || project.hasProperty('withIrons') || project.hasProperty('withRibbits') || project.hasProperty('withGuardRibbits') || project.hasProperty('withGoblins') || project.hasProperty('withAll038')) {
+    if (project.hasProperty('withSwem') || project.hasProperty('withIcy') || project.hasProperty('withCrime') || project.hasProperty('withSeaDwellers') || project.hasProperty('withIrons') || project.hasProperty('withRibbits') || project.hasProperty('withGuardRibbits') || project.hasProperty('withGoblins') || project.hasProperty('withBornInChaos') || project.hasProperty('withAll038')) {
         devModSource "maven.modrinth:geckolib:${dev_geckolib_version}"
     }
     if (project.hasProperty('withSwem') || project.hasProperty('withIrons')) {
@@ -477,6 +481,21 @@ dependencies {
     }
     if (project.hasProperty('withP1neroDialog') || project.hasProperty('withAll041')) {
         devModSource files("${auditModsDir}/p1neros-dialogue-lib-2.3.0-mc1.20.1-forge.jar")
+    }
+    if (project.hasProperty('withSmallShips')) {
+        devModSource "maven.modrinth:rGWEHQrP:${dev_smallships_version}"
+    }
+    if (project.hasProperty('withBornInChaos')) {
+        devModSource "maven.modrinth:1kcHy4de:${dev_borninchaos_version}"
+    }
+    if (project.hasProperty('withFantasyKnights')) {
+        devModSource "maven.modrinth:zPjzMzn9:${dev_fantasyknights_version}"
+    }
+    if (project.hasProperty('withMillager')) {
+        devModSource "maven.modrinth:DFGcsxUu:${dev_millager_version}"
+    }
+    if (project.hasProperty('withSimpleBlood')) {
+        devModSource "maven.modrinth:l7Ddlxg5:${dev_simpleblood_version}"
     }
     // MCA: Crime is not on Modrinth in the version the effect mirror targets, so -PwithCrime takes a
     // built jar: -PcrimeJar=<path to mcacrime-<version>.jar> (its Forge 1.20.1 release jar). It runs the
@@ -618,6 +637,9 @@ tasks.register('checkJarContents') {
                          'com/yungnickyoung/minecraft/ribbits/', 'com/yungnickyoung/minecraft/yungsapi/',
                          'sunbatheproductions28/guardribbits/', 'net/salju/kobolds/',
                          'net/nyra/dwarfstyranny/', 'goblinstyranny/',
+                         'com/javic/villagerpatrols/', 'org/lzyzl/millager/',
+                         'net/mcreator/borninchaosv/', 'com/talhanation/smallships/',
+                         'io/redspace/simpleblood/', 'com/simpleblood/',
                          'forge/net/mca/', 'net/mca/', 'forge/net/conczin/mca/',
                          'net/conczin/mca/', 'dev/architectury/',
                          // The GameTest mod is its own source set and must never reach this jar.
@@ -647,6 +669,9 @@ tasks.register('checkJarContents') {
                               'net/mcreator/valarian_conquest', 'net/redstonegames/visitingvillagers',
                               'com/p1nero/bountiful_npc', 'com/p1nero/dialog_lib',
                               'io/ejekta/bountiful', 'io/ejekta/kambrik',
+                              'com/javic/villagerpatrols', 'org/lzyzl/millager',
+                              'net/mcreator/borninchaosv', 'com/talhanation/smallships',
+                              'io/redspace/simpleblood', 'com/simpleblood',
                               // Optional mods' dotted names that no class may hold at all.
                               'tallestegg.guardvillagers', 'com.alaharranhonor.swem',
                               'mokiyoki.enhancedanimals', 'com.dragn0007', 'icy.betterhorses',
@@ -663,7 +688,10 @@ tasks.register('checkJarContents') {
                               'com.yungnickyoung.minecraft.ribbits', 'com.yungnickyoung.minecraft.yungsapi',
                               'sunbatheproductions28.guardribbits', 'net.salju.kobolds',
                               'net.nyra.dwarfstyranny', 'goblinstyranny.',
-                              'net.redstonegames.visitingvillagers', 'baguchan.bagus_lib']
+                              'net.redstonegames.visitingvillagers', 'baguchan.bagus_lib',
+                              'com.javic.villagerpatrols', 'org.lzyzl.millager',
+                              'net.mcreator.borninchaosv', 'com.talhanation.smallships',
+                              'io.redspace.simpleblood', 'com.simpleblood']
         // Dotted form is a Class.forName or Mixin target name. Each root may appear only in the exact
         // class files listed -- the reflective bindings and the optional hooks -- and no prefix matches.
         def dottedAllowlist = [

@@ -4,7 +4,11 @@ import net.minecraftforge.common.ForgeConfigSpec;
 import dev.otectus.mcamobcompat.character.AppearanceMode;
 import dev.otectus.mcamobcompat.character.EditorPermission;
 import dev.otectus.mcamobcompat.character.GuardRecruitmentMode;
+import dev.otectus.mcamobcompat.character.IllusionAppearanceMode;
+import dev.otectus.mcamobcompat.character.NativeNameplateMode;
+import dev.otectus.mcamobcompat.character.PortraitFramingMode;
 import dev.otectus.mcamobcompat.character.RecruitsConversionPolicy;
+import dev.otectus.mcamobcompat.character.SummonedZombieVillagerMode;
 import dev.otectus.mcamobcompat.mount.NpcRidingPolicy;
 import org.apache.commons.lang3.tuple.Pair;
 
@@ -53,6 +57,7 @@ public final class McaMobCompatConfig {
     public static final class Common {
 
         public final ForgeConfigSpec.BooleanValue debugLogging;
+        public final ForgeConfigSpec.BooleanValue debugCompatibility;
 
         public final ForgeConfigSpec.BooleanValue guardVillagersModule;
         public final ForgeConfigSpec.BooleanValue swemModule;
@@ -74,6 +79,8 @@ public final class McaMobCompatConfig {
         public final ForgeConfigSpec.BooleanValue valarianConquestModule;
         public final ForgeConfigSpec.BooleanValue visitingVillagersModule;
         public final ForgeConfigSpec.BooleanValue bountifulVillagerModule;
+        public final ForgeConfigSpec.BooleanValue fantasyKnightsModule;
+        public final ForgeConfigSpec.BooleanValue millagerModule;
         public final ForgeConfigSpec.BooleanValue carryOnModule;
         public final ForgeConfigSpec.BooleanValue townsteadModule;
         public final ForgeConfigSpec.BooleanValue betterMobCombatModule;
@@ -85,6 +92,10 @@ public final class McaMobCompatConfig {
                             "Verbose by design -- for diagnosing why a mob is not being recognised.",
                             "The /mcamobcompat command gives the same information without the log spam.")
                     .define("debugLogging", false);
+            debugCompatibility = builder
+                    .comment("Log bounded reason codes for module selection, exclusions, fallback,",
+                            "pairing, trait filtering, summon routing, and surrender owner resolution.")
+                    .define("debugCompatibility", false);
             builder.pop();
 
             builder.comment("Per-mod integration modules.",
@@ -179,6 +190,16 @@ public final class McaMobCompatConfig {
                     .comment("Bountiful Villager (mod id 'bountiful_npc'): Bounty Board receptionists directly",
                             "on real MCA villagers with board/dialogue access and atomic bounty turn-in.")
                     .define("bountifulVillager", true);
+            fantasyKnightsModule = builder
+                    .comment("Fantasy Knights & Factions (mod id 'villagerpatrols'): civilized knights, guards,",
+                            "travelers, elves, dwarves, and hostile faction patrols as MCA characters while",
+                            "excluding helper seats, projectiles, and spawn markers.")
+                    .define("fantasyKnightsAndFactions", true);
+            millagerModule = builder
+                    .comment("Millager: Village Defenders (mod id 'millager'): all eight village-defending",
+                            "Millager soldier types as MCA characters while keeping Bee Golems, constructs,",
+                            "projectiles, Sand Table orders, and Commander villagers untouched.")
+                    .define("millager", true);
             carryOnModule = builder
                     .comment("Carry On (mod id 'carryon'): carrying a character's actor keeps its MCA person,",
                             "who follows the actor to where it is put down. Off: a character cannot be picked up.")
@@ -209,6 +230,10 @@ public final class McaMobCompatConfig {
         public final ForgeConfigSpec.BooleanValue townsteadLayers;
         public final ForgeConfigSpec.BooleanValue townsteadScale;
         public final ForgeConfigSpec.BooleanValue townsteadLivery;
+        public final ForgeConfigSpec.EnumValue<IllusionAppearanceMode> illusionAppearance;
+        public final ForgeConfigSpec.EnumValue<NativeNameplateMode> nativeNameplates;
+        public final ForgeConfigSpec.EnumValue<PortraitFramingMode> portraitFraming;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> portraitSpeciesAdjustments;
 
         public final ForgeConfigSpec.BooleanValue mcaVoices;
         public final ForgeConfigSpec.BooleanValue guardVillagersVoices;
@@ -229,6 +254,8 @@ public final class McaMobCompatConfig {
         public final ForgeConfigSpec.BooleanValue huntersReturnVoices;
         public final ForgeConfigSpec.BooleanValue valarianConquestVoices;
         public final ForgeConfigSpec.BooleanValue visitingVillagersVoices;
+        public final ForgeConfigSpec.BooleanValue fantasyKnightsVoices;
+        public final ForgeConfigSpec.BooleanValue millagerVoices;
         public final ForgeConfigSpec.BooleanValue showSurrenderText;
 
         Client(ForgeConfigSpec.Builder builder) {
@@ -274,6 +301,29 @@ public final class McaMobCompatConfig {
             townsteadLivery = builder
                     .comment("Mirror Townstead armor livery onto characters drawn as MCA persons on this client.")
                     .define("townsteadLivery", true);
+            illusionAppearance = builder
+                    .comment("How invisible Illusioner mirror decoys are rendered when the real Illusioner uses MCA appearance.",
+                            "FOLLOW_ACTOR: each decoy draws the same MCA character appearance with native offsets and pose.",
+                            "NATIVE: keep vanilla's original Illusioner decoy renderer.")
+                    .defineEnum("illusionAppearance", IllusionAppearanceMode.FOLLOW_ACTOR);
+            nativeNameplates = builder
+                    .comment("How nameplates are shown above bridged characters rendered with their native model",
+                            "(such as Ribbits, Guard Ribbits, Kobolds, Dwarves, Goblins, Sea Dwellers, or original-model recruits).",
+                            "FOLLOW_MCA: show the canonical character name following MCA's showNameTags and distance rules",
+                            "  without forcing permanent vanilla CustomName tags or altering despawn rules.",
+                            "NATIVE_ONLY: leave nameplates solely to the native mob's own renderer.",
+                            "OFF: disable Mob Compat native-model nameplates on this client.")
+                    .defineEnum("nativeNameplates", NativeNameplateMode.FOLLOW_MCA);
+            portraitFraming = builder
+                    .comment("How speaker portraits are framed when dialogue/quest screens draw bridged characters.",
+                            "AUTO: frame the visible speaker's head/face across species, scales, and poses.",
+                            "VANILLA: pass through raw portrait transforms without head-alignment.")
+                    .defineEnum("portraitFraming", PortraitFramingMode.AUTO);
+            portraitSpeciesAdjustments = builder
+                    .comment("Optional per-entity portrait framing overrides in '<namespace:entity>=<scale>,<yOffsetBlocks>' format.",
+                            "Scale must be finite in [0.25, 4.0]; yOffsetBlocks must be finite in [-2.0, 2.0].",
+                            "Invalid entries warn once and are ignored.")
+                    .defineList("portraitSpeciesAdjustments", List.of(), entry -> entry instanceof String);
             builder.pop();
 
             builder.comment("MCA villager voices for paired NPCs presented as MCA characters.",
@@ -348,6 +398,12 @@ public final class McaMobCompatConfig {
             visitingVillagersVoices = builder
                     .comment("Use MCA villager voices for Visiting Villagers when rendered as MCA.")
                     .define("visitingVillagers", true);
+            fantasyKnightsVoices = builder
+                    .comment("Use MCA villager voices for Fantasy Knights & Factions NPCs when rendered as MCA.")
+                    .define("fantasyKnights", true);
+            millagerVoices = builder
+                    .comment("Use MCA villager voices for Millager village defenders when rendered as MCA.")
+                    .define("millager", true);
             builder.pop();
 
             builder.comment("Surrender HUD preferences.").push("surrender");
@@ -525,6 +581,32 @@ public final class McaMobCompatConfig {
         public final ForgeConfigSpec.IntValue surrenderRetaliationTicks;
         public final ForgeConfigSpec.ConfigValue<String> surrenderRedemptionItem;
         public final ForgeConfigSpec.BooleanValue surrenderAllowDialogue;
+
+        public final ForgeConfigSpec.BooleanValue traitsDisableAll;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> traitsBlacklist;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> traitsDisableForRoles;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> traitsDisableForTypes;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> traitsRoleBlacklist;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> traitsTypeBlacklist;
+
+        public final ForgeConfigSpec.EnumValue<SummonedZombieVillagerMode> summonedZombieVillagersMode;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> summonedZombieVillagersIncludeTypes;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> summonedZombieVillagersExcludeTypes;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> summonedZombieVillagersIncludeSummoners;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> summonedZombieVillagersExcludeSummoners;
+
+        public final ForgeConfigSpec.BooleanValue fantasyKnightsMcaCharacters;
+        public final ForgeConfigSpec.BooleanValue fantasyKnightsUseMcaAppearance;
+        public final ForgeConfigSpec.BooleanValue fantasyKnightsShowNameTag;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> fantasyKnightsIncludeTypes;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> fantasyKnightsExcludeTypes;
+        public final ForgeConfigSpec.BooleanValue fantasyKnightsAllowSurrender;
+
+        public final ForgeConfigSpec.BooleanValue millagerMcaCharacters;
+        public final ForgeConfigSpec.BooleanValue millagerUseMcaAppearance;
+        public final ForgeConfigSpec.BooleanValue millagerShowNameTag;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> millagerIncludeTypes;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> millagerExcludeTypes;
 
         Server(ForgeConfigSpec.Builder builder) {
             builder.comment("Guard Villagers interaction.").push("guard_villagers");
@@ -1406,6 +1488,130 @@ public final class McaMobCompatConfig {
                     .comment("Allow players to speak with calmly surrendered hostile characters via MCA",
                             "dialogue when interacting without holding the redemption item.")
                     .define("allowDialogue", true);
+            builder.pop();
+
+            builder.comment("Automatic MCA trait generation policy for newly created Mob Compat character identities.",
+                            "Config location: <world>/serverconfig/mcamobcompat-server.toml (server-authoritative).",
+                            "Takes effect on server start or config reload for newly created identities only;",
+                            "existing identities, enlisted villagers, explicit edits, and ordinary MCA villagers",
+                            "outside Mob Compat are never modified or stripped.",
+                            "",
+                            "Example -- block dwarfism, infertility, and coeliac disease on new identities:",
+                            "  disableAllTraits = false",
+                            "  traitBlacklist = [\"mca:dwarfism\", \"mca:infertile\", \"mca:coeliac_disease\"]")
+                    .push("traits");
+            traitsDisableAll = builder
+                    .comment("Disable all automatic MCA trait generation (including registered add-on traits)",
+                            "for newly created Mob Compat identities. Keeps traitBlacklist intact for later use.")
+                    .define("disableAllTraits", false);
+            traitsBlacklist = builder
+                    .comment("Trait registry ids excluded from automatic generation on new Mob Compat identities.",
+                            "Rejected traits are never rerolled to fill a quota; allowed traits keep their",
+                            "normal MCA probabilities. Namespaces are preserved (bare ids default to 'mca:').",
+                            "Example: [\"mca:dwarfism\", \"mca:infertile\", \"mca:coeliac_disease\"]")
+                    .defineList("traitBlacklist", List.of(), entry -> entry instanceof String);
+            traitsDisableForRoles = builder
+                    .comment("Optional adapter role ids (for example 'recruits', 'guard_villagers', 'ribbits')",
+                            "whose newly created identities receive zero automatic MCA traits.")
+                    .defineList("disableTraitsForRoles", List.of(), entry -> entry instanceof String);
+            traitsDisableForTypes = builder
+                    .comment("Optional entity type ids (for example 'recruits:recruit') whose newly created",
+                            "identities receive zero automatic MCA traits.")
+                    .defineList("disableTraitsForTypes", List.of(), entry -> entry instanceof String);
+            traitsRoleBlacklist = builder
+                    .comment("Optional per-role trait blacklist rules in '<role>=<trait1>,<trait2>' format.",
+                            "Example (block three traits on recruits only):",
+                            "  [\"recruits=mca:dwarfism,mca:infertile,mca:coeliac_disease\"]")
+                    .defineList("roleTraitBlacklist", List.of(), entry -> entry instanceof String);
+            traitsTypeBlacklist = builder
+                    .comment("Optional per-entity-type trait blacklist rules in '<namespace:entity>=<trait1>,<trait2>' format.",
+                            "Example: [\"recruits:recruit=mca:dwarfism,mca:infertile,mca:coeliac_disease\"]")
+                    .defineList("typeTraitBlacklist", List.of(), entry -> entry instanceof String);
+            builder.pop();
+
+            builder.comment("Mod-summoned zombie villager handling (such as Born in Chaos Missionary summons).",
+                            "MCA's own SpawnQueue skips MobSpawnType.MOB_SUMMONED spawns by default.",
+                            "Explicit deny lists always win over include lists; malformed non-empty allowlists",
+                            "fail closed and never widen eligibility.")
+                    .push("summoned_zombie_villagers");
+            summonedZombieVillagersMode = builder
+                    .comment("AUTO: follow MCA's zombie-villager config and convert verified exact vanilla",
+                            "  minecraft:zombie_villager summons to MCA zombie villagers while using a safe",
+                            "  visual-only MCA undead appearance for custom subclasses.",
+                            "VISUAL_ONLY: never replace summoned entities; render eligible summons with a",
+                            "  deterministic client-side MCA undead appearance.",
+                            "OFF: delegate entirely to upstream MCA/mod handling.")
+                    .defineEnum("mode", SummonedZombieVillagerMode.AUTO);
+            summonedZombieVillagersIncludeTypes = builder
+                    .comment("Optional entity type allowlist (empty = verified default 'minecraft:zombie_villager').",
+                            "A non-empty list restricts eligibility strictly to listed types.")
+                    .defineList("includeTypes", List.of(), entry -> entry instanceof String);
+            summonedZombieVillagersExcludeTypes = builder
+                    .comment("Entity type ids excluded from summoned zombie villager handling.")
+                    .defineList("excludeTypes", List.of(), entry -> entry instanceof String);
+            summonedZombieVillagersIncludeSummoners = builder
+                    .comment("Optional summoner entity type allowlist (e.g. [\"born_in_chaos_v1:missionary_raider\"]).",
+                            "When non-empty, spawns with unknown summoner provenance are skipped.")
+                    .defineList("includeSummoners", List.of(), entry -> entry instanceof String);
+            summonedZombieVillagersExcludeSummoners = builder
+                    .comment("Summoner entity type ids whose summoned zombie villagers are skipped.")
+                    .defineList("excludeSummoners", List.of(), entry -> entry instanceof String);
+            builder.pop();
+
+            builder.comment("Fantasy Knights & Factions (mod id 'villagerpatrols').",
+                            "Covers civilized knights, village guards, elves, dwarves, travelers/specialists,",
+                            "and hostile faction humanoids while excluding non-NPC helpers (camping_seat,",
+                            "wizard_magic_projectile, shadow_rider_spawn). Temporary world-event patrols",
+                            "stay visitors so they never distort permanent MCA village population.")
+                    .push("fantasy_knights");
+            fantasyKnightsMcaCharacters = builder
+                    .comment("Bridge eligible Fantasy Knights & Factions NPCs as MCA characters.")
+                    .define("mcaCharacters", true);
+            fantasyKnightsUseMcaAppearance = builder
+                    .comment("Render bridged Fantasy Knights & Factions NPCs with MCA appearance instead",
+                            "of their native models/skins. Off keeps native armor/skins by default.")
+                    .define("useMcaAppearance", false);
+            fantasyKnightsShowNameTag = builder
+                    .comment("Ask the native renderer to keep a custom nameplate on the actor itself.",
+                            "Leave off to rely on client '[rendering] nativeNameplates' (FOLLOW_MCA).")
+                    .define("showNameTag", false);
+            fantasyKnightsIncludeTypes = builder
+                    .comment("Optional allowlist of villagerpatrols entity paths or ids (empty = all verified NPCs).",
+                            "Non-empty restricts eligibility strictly to listed types; malformed non-empty lists fail closed.")
+                    .defineList("includeTypes", List.of(), entry -> entry instanceof String);
+            fantasyKnightsExcludeTypes = builder
+                    .comment("Optional denylist of villagerpatrols entity paths or ids. Always wins over includeTypes.")
+                    .defineList("excludeTypes", List.of(), entry -> entry instanceof String);
+            fantasyKnightsAllowSurrender = builder
+                    .comment("Allow bridged hostile Fantasy Knights & Factions NPCs (evil knights, bandits,",
+                            "orcs, evil wizards, vampires, shadows, human raiders) to surrender and redeem.",
+                            "Off by default to keep faction patrols and skirmishes native.")
+                    .define("allowSurrender", false);
+            builder.pop();
+
+            builder.comment("Millager: Village Defenders (mod id 'millager').",
+                            "Covers all eight village-defending Millager soldier classes (archer, breacher,",
+                            "lancer, doctor, mauler, rioter, swordmaster, scouter) while keeping Bee Golems,",
+                            "constructs, projectiles, Lancer mounts, Sand Table orders, and Commander villagers native.")
+                    .push("millager");
+            millagerMcaCharacters = builder
+                    .comment("Bridge eligible Millager village defenders as MCA characters.")
+                    .define("mcaCharacters", true);
+            millagerUseMcaAppearance = builder
+                    .comment("Render bridged Millager defenders with MCA appearance instead of their native",
+                            "models/equipment layers. Off keeps native Millager models by default.")
+                    .define("useMcaAppearance", false);
+            millagerShowNameTag = builder
+                    .comment("Ask the native renderer to keep a custom nameplate on the actor itself.",
+                            "Leave off to rely on client '[rendering] nativeNameplates' (FOLLOW_MCA).")
+                    .define("showNameTag", false);
+            millagerIncludeTypes = builder
+                    .comment("Optional allowlist of millager entity paths or ids (empty = all 8 soldier classes).",
+                            "Non-empty restricts eligibility strictly to listed soldier types; malformed lists fail closed.")
+                    .defineList("includeTypes", List.of(), entry -> entry instanceof String);
+            millagerExcludeTypes = builder
+                    .comment("Optional denylist of millager entity paths or ids. Always wins over includeTypes.")
+                    .defineList("excludeTypes", List.of(), entry -> entry instanceof String);
             builder.pop();
         }
     }

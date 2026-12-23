@@ -67,8 +67,11 @@ public final class SurrenderEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
-        if (!event.getLevel().isClientSide && !event.loadedFromDisk()
-                && SurrenderSystem.shouldCancelSummonOrProjectile(event.getEntity())) {
+        if (event.isCanceled() || event.getLevel().isClientSide || event.loadedFromDisk()
+                || !SurrenderSystem.hasActiveActors()) {
+            return;
+        }
+        if (SurrenderSystem.shouldCancelSummonOrProjectile(event.getEntity())) {
             event.setCanceled(true);
         }
     }

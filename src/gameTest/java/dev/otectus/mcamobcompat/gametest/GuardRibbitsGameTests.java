@@ -183,7 +183,7 @@ public final class GuardRibbitsGameTests {
                         h.assertTrue(flags != null && (flags & ProxyPairs.Policy.BRIDGES) != 0
                                         && (flags & ProxyPairs.Policy.ROUTES) == 0
                                         && (flags & ProxyPairs.Policy.MCA_APPEARANCE) != 0
-                                        && ProxyPairs.fingerprint(guard, guardPerson).endsWith("/false/true/" + h.getLevel().dimension().location()),
+                                        && ProxyPairs.fingerprint(guard, guardPerson).endsWith("/false/true/0/0/" + h.getLevel().dimension().location()),
                                 "Expected visual-only pair in OFF/ON mode");
                         h.assertTrue(McaBinding.isMarkedVisitor(guardPerson),
                                 "Visual-only guard proxy must be VISITOR");
@@ -227,7 +227,7 @@ public final class GuardRibbitsGameTests {
         Villager person = GuardProxy.create(h.getLevel(), guard);
         h.assertTrue(person != null, "Missing guard proxy before combat");
         GuardProxySync.tick(h.getLevel(), guard, person);
-        String expectedSuffix = "/true/" + expectedMcaAppearance + "/" + h.getLevel().dimension().location();
+        String expectedSuffix = "/true/" + expectedMcaAppearance + "/0/0/" + h.getLevel().dimension().location();
         h.assertTrue(ProxyPairs.fingerprint(guard, person).endsWith(expectedSuffix),
                 "Unexpected appearance mode before combat: " + ProxyPairs.fingerprint(guard, person));
 

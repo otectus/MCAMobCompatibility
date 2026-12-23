@@ -158,7 +158,7 @@ public final class SurrenderDialogue {
         if (!(entity instanceof Villager villager) || player == null || json == null || !json.isJsonPrimitive()) {
             return 0.0F;
         }
-        if (ModList.get().isLoaded(ModIds.MCA_CONVERSATIONS)) {
+        if (conversationsOwnsSurrenderDialogue()) {
             return 0.0F;
         }
         SurrenderContext ctx = classify(villager, player);
@@ -166,13 +166,12 @@ public final class SurrenderDialogue {
     }
 
     /**
-     * When standing alone (without {@code mcaconversations}), deterministically executes the
-     * context-appropriate root greeting and opens {@code main} so MCA never randomly rolls
-     * {@code first} ("Welcome to our village!", remembering {@code seen}) or warm familiarity.
+     * When standing alone (or when MCA: Conversations' MobCompat surrender/root dialogue is disabled
+     * in config), deterministically executes the context-appropriate root greeting and opens {@code main}.
      */
     public static boolean interceptRootIfNeeded(Villager villager, ServerPlayer player, String question) {
         if (villager == null || player == null || !ROOT.equals(question)
-                || ModList.get().isLoaded(ModIds.MCA_CONVERSATIONS)) {
+                || conversationsOwnsSurrenderDialogue()) {
             return false;
         }
         SurrenderContext ctx = classify(villager, player);
@@ -180,6 +179,21 @@ public final class SurrenderDialogue {
             return false;
         }
         return McaBinding.triggerDialogueSayAndMain(villager, player, ctx.phraseKey());
+    }
+
+    private static boolean conversationsOwnsSurrenderDialogue() {
+        if (!ModList.get().isLoaded(ModIds.MCA_CONVERSATIONS)) {
+            return false;
+        }
+        try {
+            Class<?> cfg = Class.forName("dev.otectus.mcaconversations.McaConversationsConfig");
+            boolean root = (boolean) cfg.getMethod("mobCompatRootGreetingsEnabled").invoke(null);
+            boolean surrender = (boolean) cfg.getMethod("mobCompatSurrenderDialogueEnabled").invoke(null);
+            return root && surrender;
+        } catch (Throwable fallback) {
+            // Older MCAConversations build without those helpers: preserve existing yield behavior.
+            return true;
+        }
     }
 
     public static void clear() {

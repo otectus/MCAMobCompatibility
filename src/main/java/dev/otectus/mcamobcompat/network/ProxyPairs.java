@@ -475,6 +475,11 @@ public final class ProxyPairs {
         }
     }
 
+    /** Client side: the association naming this exact identity villager, by UUID and runtime id, or null. */
+    public static Pair clientPairOfIdentity(Entity proxy) {
+        return clientPair(proxy);
+    }
+
     /** Client side: whether the server has paired this exact MCA villager as an identity. */
     public static boolean isClientProxy(Entity entity) {
         return entity != null && entity.level().isClientSide && McaEntities.isMcaVillager(entity)

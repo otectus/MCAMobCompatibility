@@ -22,16 +22,16 @@ Machine-generated map of this mod. Read this first when picking the project up.
 ## Source layout
 
 ```
-dev.otectus.mcamobcompat                             2 files
+dev.otectus.mcamobcompat                             3 files
 dev.otectus.mcamobcompat.api                         9 files
 dev.otectus.mcamobcompat.api.event                   8 files
 dev.otectus.mcamobcompat.bridge                      12 files
-dev.otectus.mcamobcompat.character                   41 files
+dev.otectus.mcamobcompat.character                   48 files
 dev.otectus.mcamobcompat.classification              7 files
-dev.otectus.mcamobcompat.client                      19 files
+dev.otectus.mcamobcompat.client                      22 files
 dev.otectus.mcamobcompat.combat                      3 files
 dev.otectus.mcamobcompat.command                     2 files
-dev.otectus.mcamobcompat.event                       15 files
+dev.otectus.mcamobcompat.event                       16 files
 dev.otectus.mcamobcompat.hook                        2 files
 dev.otectus.mcamobcompat.hook.mixin                  12 files
 dev.otectus.mcamobcompat.integration                 4 files
@@ -42,6 +42,7 @@ dev.otectus.mcamobcompat.integration.bountiful       3 files
 dev.otectus.mcamobcompat.integration.carryon         2 files
 dev.otectus.mcamobcompat.integration.dragnlivestock  1 file
 dev.otectus.mcamobcompat.integration.dwarfstyranny   4 files
+dev.otectus.mcamobcompat.integration.fantasyknights  5 files
 dev.otectus.mcamobcompat.integration.geneticanimals  1 file
 dev.otectus.mcamobcompat.integration.goblins         5 files
 dev.otectus.mcamobcompat.integration.guardribbits    3 files
@@ -50,6 +51,7 @@ dev.otectus.mcamobcompat.integration.huntersreturn   3 files
 dev.otectus.mcamobcompat.integration.icysbetterhorses 2 files
 dev.otectus.mcamobcompat.integration.kobolds         5 files
 dev.otectus.mcamobcompat.integration.magicrealms     4 files
+dev.otectus.mcamobcompat.integration.millager        4 files
 dev.otectus.mcamobcompat.integration.mobplayeranimator 1 file
 dev.otectus.mcamobcompat.integration.recruits        5 files
 dev.otectus.mcamobcompat.integration.ribbits         4 files
@@ -64,7 +66,7 @@ dev.otectus.mcamobcompat.integration.workers         4 files
 dev.otectus.mcamobcompat.mca                         4 files
 dev.otectus.mcamobcompat.mount                       4 files
 dev.otectus.mcamobcompat.network                     1 file
-dev.otectus.mcamobcompat.surrender                   9 files
+dev.otectus.mcamobcompat.surrender                   10 files
 dev.otectus.mcamobcompat.threat                      3 files
 dev.otectus.mcamobcompat.util                        4 files
 ```
@@ -96,6 +98,10 @@ _No datagen providers detected — assets and data JSON are hand-written._
 Run `check_mod.py` for a full consistency check (missing models, lang keys, textures).
 
 <!-- MODMAP:AUTO:END — everything below is hand-maintained and preserved -->
+
+
+
+
 
 
 

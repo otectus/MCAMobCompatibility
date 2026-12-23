@@ -176,7 +176,7 @@ public final class DwarfsTyrannyGameTests {
                         h.assertTrue(flags != null && (flags & ProxyPairs.Policy.BRIDGES) != 0
                                         && (flags & ProxyPairs.Policy.ROUTES) == 0
                                         && (flags & ProxyPairs.Policy.MCA_APPEARANCE) != 0
-                                        && ProxyPairs.fingerprint(blacksmith, smithPerson).endsWith("/false/true/" + h.getLevel().dimension().location()),
+                                        && ProxyPairs.fingerprint(blacksmith, smithPerson).endsWith("/false/true/0/0/" + h.getLevel().dimension().location()),
                                 "Expected visual-only pair in OFF/ON mode");
                         h.assertTrue(McaBinding.isMarkedVisitor(smithPerson),
                                 "Visual-only proxy must be VISITOR");

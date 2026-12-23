@@ -117,6 +117,12 @@ class NoOptionalModStaticLinkTest {
             "com/p1nero/dialog_lib",         // P1nero's Dialog Lib
             "io/ejekta/bountiful",           // Bountiful
             "io/ejekta/kambrik",             // Kambrik
+            "com/javic/villagerpatrols",     // Fantasy Knights & Factions
+            "org/lzyzl/millager",            // Millager: Village Defenders
+            "net/mcreator/borninchaosv",     // Born in Chaos
+            "com/talhanation/smallships",    // Small Ships
+            "io/redspace/simpleblood",       // Iron's Simple Blood
+            "com/simpleblood",               // Simple Blood (Lythroo)
             // Architectury is a runtime dependency of MCA's Forge build, never ours.
             "dev/architectury",
             // Optional mods reached through tags, events and their own member names only: their
@@ -138,6 +144,12 @@ class NoOptionalModStaticLinkTest {
             "net.nyra.dwarfstyranny", "goblinstyranny.",
             "net.redstonegames.visitingvillagers",
             "baguchan.bagus_lib",
+            "com.javic.villagerpatrols",
+            "org.lzyzl.millager",
+            "net.mcreator.borninchaosv",
+            "com.talhanation.smallships",
+            "io.redspace.simpleblood",
+            "com.simpleblood",
     };
 
     /**

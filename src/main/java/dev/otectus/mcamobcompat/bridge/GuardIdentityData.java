@@ -523,6 +523,25 @@ public class GuardIdentityData extends SavedData {
     }
 
     /**
+     * Rehabilitates a record previously marked {@link CharacterState#DEPARTED} with
+     * {@link DepartureCause#UNEXPLAINED} when its real actor proves itself alive in the world.
+     * Never revives deceased records or proven actor-side departures ({@code DESPAWN},
+     * {@code PEACEFUL}, {@code DEPARTURE}), and preserves any stored archive intact.
+     */
+    public boolean rehabilitateUnexplainedDeparture(Entry entry) {
+        requireWritable();
+        if (entry == null || entry.deceased || entry.state != CharacterState.DEPARTED
+                || entry.departure != DepartureCause.UNEXPLAINED) {
+            return false;
+        }
+        entry.departure = null;
+        entry.departedAt = 0L;
+        entry.state = entry.proxyUuid != null ? CharacterState.ACTIVE : CharacterState.AWAITING_IDENTITY;
+        setDirty();
+        return true;
+    }
+
+    /**
      * Keeps a departed person's whole MCA state: the entity data MCA itself saves, with what it is and why
      * it was kept. Written once; a second archive for the same record is refused.
      *

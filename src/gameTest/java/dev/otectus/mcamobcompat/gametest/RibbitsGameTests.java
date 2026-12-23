@@ -225,7 +225,7 @@ public final class RibbitsGameTests {
                 h.assertTrue(flags != null && (flags & ProxyPairs.Policy.BRIDGES) != 0
                                 && (flags & ProxyPairs.Policy.ROUTES) != 0
                                 && (flags & ProxyPairs.Policy.MCA_APPEARANCE) != 0
-                                && ProxyPairs.fingerprint(ribbit, person).endsWith("/true/true/" + h.getLevel().dimension().location()),
+                                && ProxyPairs.fingerprint(ribbit, person).endsWith("/true/true/0/0/" + h.getLevel().dimension().location()),
                         "Expected social + MCA appearance pair in ON/ON mode");
                 h.assertTrue(McaBinding.clothes(person).orElse("").startsWith("mcamobcompat:skins/clothing/ribbit_sorcerer/"),
                         "Expected Sorcerer role outfit, got " + McaBinding.clothes(person).orElse(""));
@@ -239,7 +239,7 @@ public final class RibbitsGameTests {
                         h.assertTrue(flags != null && (flags & ProxyPairs.Policy.BRIDGES) != 0
                                         && (flags & ProxyPairs.Policy.ROUTES) == 0
                                         && (flags & ProxyPairs.Policy.MCA_APPEARANCE) != 0
-                                        && ProxyPairs.fingerprint(ribbit, person).endsWith("/false/true/" + h.getLevel().dimension().location()),
+                                        && ProxyPairs.fingerprint(ribbit, person).endsWith("/false/true/0/0/" + h.getLevel().dimension().location()),
                                 "Expected visual-only pair in OFF/ON mode");
                         h.assertTrue(McaBinding.isMarkedVisitor(person),
                                 "Visual-only proxy must be marked VISITOR");

@@ -122,9 +122,9 @@ public final class CharacterRenderViews {
 
     /**
      * The current view of this identity, created or refreshed as needed; null when no view can be made,
-     * in which case the native renderer is used.
+     * in which case the native renderer is used. Public for client portrait/minimap companions.
      */
-    static Villager viewOf(Villager identity, ProxyPairs.Pair pair, LivingEntity actor) {
+    public static Villager viewOf(Villager identity, ProxyPairs.Pair pair, LivingEntity actor) {
         if (identity == null || !(identity.level() instanceof ClientLevel level) || FAILED.contains(identity.getUUID())) {
             return null;
         }

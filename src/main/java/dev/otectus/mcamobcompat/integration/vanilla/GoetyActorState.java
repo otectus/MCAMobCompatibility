@@ -434,7 +434,7 @@ public final class GoetyActorState {
                     m.setAccessible(true);
                     return m;
                 }
-            } catch (NoSuchMethodException | SecurityException ignored) {
+            } catch (NoSuchMethodException | LinkageError | RuntimeException ignored) {
             }
             return null;
         }
@@ -446,7 +446,7 @@ public final class GoetyActorState {
                     m.setAccessible(true);
                     return m;
                 }
-            } catch (NoSuchMethodException | SecurityException ignored) {
+            } catch (NoSuchMethodException | LinkageError | RuntimeException ignored) {
             }
             return null;
         }
@@ -458,7 +458,7 @@ public final class GoetyActorState {
                     m.setAccessible(true);
                     return m;
                 }
-            } catch (NoSuchMethodException | SecurityException ignored) {
+            } catch (NoSuchMethodException | LinkageError | RuntimeException ignored) {
             }
             return null;
         }
@@ -468,7 +468,7 @@ public final class GoetyActorState {
                 Method m = cls.getMethod(name, int.class);
                 m.setAccessible(true);
                 return m;
-            } catch (NoSuchMethodException | SecurityException ignored) {
+            } catch (NoSuchMethodException | LinkageError | RuntimeException ignored) {
                 return null;
             }
         }
@@ -478,18 +478,21 @@ public final class GoetyActorState {
                 Method m = cls.getMethod(name, boolean.class);
                 m.setAccessible(true);
                 return m;
-            } catch (NoSuchMethodException | SecurityException ignored) {
+            } catch (NoSuchMethodException | LinkageError | RuntimeException ignored) {
                 return null;
             }
         }
 
         private static Method findSingleArgEnumMethod(Class<?> cls, String name) {
-            for (Method m : cls.getMethods()) {
-                if (name.equals(m.getName()) && m.getParameterCount() == 1
-                        && m.getParameterTypes()[0].isEnum()) {
-                    m.setAccessible(true);
-                    return m;
+            try {
+                for (Method m : cls.getMethods()) {
+                    if (name.equals(m.getName()) && m.getParameterCount() == 1
+                            && m.getParameterTypes()[0].isEnum()) {
+                        m.setAccessible(true);
+                        return m;
+                    }
                 }
+            } catch (LinkageError | RuntimeException ignored) {
             }
             return null;
         }
@@ -518,7 +521,7 @@ public final class GoetyActorState {
                         f.setAccessible(true);
                         return f;
                     }
-                } catch (NoSuchFieldException | SecurityException ignored) {
+                } catch (NoSuchFieldException | LinkageError | RuntimeException ignored) {
                 }
             }
             return null;
