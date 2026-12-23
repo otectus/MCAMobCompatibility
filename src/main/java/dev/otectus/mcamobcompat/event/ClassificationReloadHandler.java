@@ -5,6 +5,8 @@ import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.RoleDialogue;
 import dev.otectus.mcamobcompat.character.SurrenderDialogue;
 import dev.otectus.mcamobcompat.classification.ClassificationCache;
+import dev.otectus.mcamobcompat.destiny.SettlementRuleLoader;
+import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -21,6 +23,11 @@ import net.minecraftforge.fml.common.Mod;
 public final class ClassificationReloadHandler {
 
     private ClassificationReloadHandler() {
+    }
+
+    @SubscribeEvent
+    public static void onAddReloadListeners(AddReloadListenerEvent event) {
+        event.addListener(new SettlementRuleLoader());
     }
 
     @SubscribeEvent

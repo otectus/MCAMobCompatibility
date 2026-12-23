@@ -58,6 +58,10 @@ public final class McaMobCompatTests {
     public static final String FANTASY_KNIGHTS = "mcamobcompat_fantasyknights";
     /** Millager M1 integration tests: enabled with -PwithMillager. */
     public static final String MILLAGER = "mcamobcompat_millager";
+    /** Create Aeronautics: AMBUSH integration tests (NeoForge 1.21.1): enabled with -PwithAmbush. */
+    public static final String AMBUSH = "mcamobcompat_ambush";
+    /** Tensura: Reincarnated integration tests (NeoForge 1.21.1): enabled with -PwithTensura. */
+    public static final String TENSURA = "mcamobcompat_tensura";
 
     /** The one template: a 16x8x16 air box; each test lays its own floor. */
     public static final String EMPTY = "empty";

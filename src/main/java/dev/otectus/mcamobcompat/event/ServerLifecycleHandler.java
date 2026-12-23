@@ -59,18 +59,22 @@ public final class ServerLifecycleHandler {
             dev.otectus.mcamobcompat.integration.valarian.ValarianPromotionHandler.onServerTickEnd(event.getServer());
             SummonedZombieVillagerHandler.onServerTickEnd(event.getServer());
             SurrenderSystem.onServerTickEnd(event.getServer());
+            dev.otectus.mcamobcompat.destiny.SettlementStartCoordinator.onServerTickEnd(event.getServer());
         }
     }
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         McaEditorBridge.forget(event.getEntity().getUUID());
+        dev.otectus.mcamobcompat.destiny.SettlementStartCoordinator.onPlayerLogout(
+                event.getEntity().getServer(), event.getEntity().getUUID());
     }
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         // Release temporary force-loaded Carry On chunks BEFORE worlds save chunks.dat.
         CharacterTransport.clear(event.getServer());
+        dev.otectus.mcamobcompat.destiny.SettlementStartCoordinator.clear(event.getServer());
     }
 
     @SubscribeEvent
@@ -111,5 +115,7 @@ public final class ServerLifecycleHandler {
         SummonedZombieVillagerHandler.clear();
         dev.otectus.mcamobcompat.character.SpawnProvenance.clear();
         SurrenderSystem.clear();
+        dev.otectus.mcamobcompat.destiny.SettlementStartCoordinator.clear(event.getServer());
+        dev.otectus.mcamobcompat.integration.ambush.AmbushContext.clear();
     }
 }

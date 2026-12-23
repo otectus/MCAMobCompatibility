@@ -135,14 +135,34 @@ public final class GuardProxySync {
             ProxyEffects.forget(guard);
             TownsteadNeedsController.forget(guard.getUUID());
             CharacterCommandRouter.forget(guard);
-            CharacterSync.forget(guard.getUUID());
-            UUID id = guard.getUUID();
+            forgetTransientOnUnload(guard.getUUID());
+            ADDON_ORDERS.remove(guard.getUUID());
+        }
+    }
+
+    /**
+     * Evicts cheap per-entity synchronization caches when an actor unloads to a chunk so
+     * long-running servers do not retain session-lifetime map entries for every explored NPC.
+     * Everything evicted here recomputes cleanly on reload.
+     */
+    public static void forgetTransientOnUnload(Mob guard) {
+        if (guard != null) {
+            forgetTransientOnUnload(guard.getUUID());
+        }
+    }
+
+    public static void forgetTransientOnUnload(UUID id) {
+        if (id != null) {
+            CharacterSync.forget(id);
             LAST_NAME.remove(id);
             LAST_PAIRING.remove(id);
             LAST_TARGET.remove(id);
-            ADDON_ORDERS.remove(id);
             DOWN_REFUSED.remove(id);
         }
+    }
+
+    static int transientMapSizeForTest() {
+        return LAST_NAME.size() + LAST_PAIRING.size() + LAST_TARGET.size() + DOWN_REFUSED.size();
     }
 
     /** Logs, once per server start, which MCA: Crime effects will be mirrored onto bridged actors. */

@@ -136,4 +136,29 @@ class EditorPatchPolicyTest {
         assertEquals(1, payload.getInt("offset"));
         assertEquals("Ada", payload.getString("villagerName"), "The rebuilt payload lost the identity's own state.");
     }
+
+    @Test
+    void mca78VisualKeysArePermittedAndPreservedAcrossSync() {
+        for (String key : java.util.List.of("Slim", "EyeTexture", "EyeHeight", "EyeExpression", "ClothingLocked",
+                "HairBase", "HairBangs", "HairBack", "HairFront", "HairExtra", "PlayerModel")) {
+            assertTrue(EditorPatchPolicy.permitted(key, false), key + " must be permitted as cosmetic");
+        }
+        assertFalse(EditorPatchPolicy.permitted("AgeState", false), "AgeState remains administrative");
+        assertTrue(EditorPatchPolicy.permitted("AgeState", true));
+
+        CompoundTag current = current();
+        current.putBoolean("Slim", false);
+        current.putString("EyeTexture", "mca:eyes/normal");
+        current.putFloat("EyeHeight", 0.0F);
+        CompoundTag payload = current.copy();
+        payload.putBoolean("Slim", true);
+        payload.putString("EyeTexture", "mca:eyes/bright");
+        payload.putFloat("EyeHeight", 0.25F);
+        EditorPatchPolicy.Decision decision = EditorPatchPolicy.rebuild("sync", payload, current, false);
+        assertTrue(decision.allowed());
+        assertTrue(payload.getBoolean("Slim"), "Slim arms toggle must survive editor policy rebuild.");
+        assertEquals("mca:eyes/bright", payload.getString("EyeTexture"));
+        assertEquals(0.25F, payload.getFloat("EyeHeight"), 1.0E-5F);
+        assertEquals(3, decision.changedCosmetic());
+    }
 }

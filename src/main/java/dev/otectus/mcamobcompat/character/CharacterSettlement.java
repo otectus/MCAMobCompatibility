@@ -97,6 +97,9 @@ public final class CharacterSettlement {
         if (NativeCharacterAdapters.bridging(actor) == null || !adapter.allowsSettlement()) {
             return "message.mcamobcompat.settle.disabled";
         }
+        if (!dev.otectus.mcamobcompat.integration.ambush.AmbushContext.allowsSettlement(actor)) {
+            return "message.mcamobcompat.ambush.encounter_controlled";
+        }
         MinecraftServer server = actor.getServer();
         if (server == null || !actor.isAlive() || actor.isRemoved()) {
             return "message.mcamobcompat.command.actor_unavailable";

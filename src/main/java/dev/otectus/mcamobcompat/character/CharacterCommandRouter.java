@@ -128,10 +128,33 @@ public final class CharacterCommandRouter {
             return null;
         }
         Entity entity = McaBinding.commandHandlerEntity(handler).orElse(null);
-        if (!(entity instanceof Villager identity) || identity.level().isClientSide || !GuardProxy.isProxy(identity)) {
+        if (!(entity instanceof Villager identity) || identity.level().isClientSide) {
+            return null;
+        }
+        if (!GuardProxy.isProxy(identity)) {
+            // Live MCA villager spawned directly by AMBUSH as an encounter substitute: guard duty-sensitive commands!
+            if (dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksOrdersAndMovement(identity)) {
+                String verb = command.trim().toLowerCase(Locale.ROOT);
+                if (movementOrder(verb) != null || GO_HOME.equals(verb) || "set_home".equals(verb)
+                        || "chores".equals(verb) || "work".equals(verb) || "propose".equals(verb)
+                        || "ask_to_marry".equals(verb) || "move_in".equals(verb)) {
+                    Hooks.called(Hooks.MCA_COMMAND);
+                    tell(player, "message.mcamobcompat.ambush.on_duty", identity);
+                    return Boolean.TRUE;
+                }
+            }
             return null;
         }
         Mob owner = GuardProxy.guardOf(identity);
+        if (owner != null && dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksOrdersAndMovement(owner)) {
+            String verb = command.trim().toLowerCase(Locale.ROOT);
+            if (movementOrder(verb) != null || GO_HOME.equals(verb) || "set_home".equals(verb)
+                    || "chores".equals(verb) || "work".equals(verb)) {
+                Hooks.called(Hooks.MCA_COMMAND);
+                tell(player, "message.mcamobcompat.ambush.on_duty", owner);
+                return Boolean.TRUE;
+            }
+        }
         if (OTHER.equals(command.trim().toLowerCase(Locale.ROOT))) {
             Hooks.called(Hooks.MCA_COMMAND);
             return openOther(owner, identity, player);
@@ -265,6 +288,9 @@ public final class CharacterCommandRouter {
                                                     CharacterCommand order) {
         if (actor == null || !actor.isAlive() || actor.isRemoved()) {
             return CharacterCommand.Result.refused("message.mcamobcompat.command.actor_unavailable");
+        }
+        if (dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksOrdersAndMovement(actor)) {
+            return CharacterCommand.Result.refused("message.mcamobcompat.ambush.on_duty");
         }
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
         if (adapter == null || !adapter.opensMcaInteraction()) {
@@ -477,6 +503,9 @@ public final class CharacterCommandRouter {
 
     /** Applies a command from a role action, with the same native rules as MCA's buttons. */
     public static CharacterCommand.Result command(Mob actor, ServerPlayer player, CharacterCommand command) {
+        if (dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksOrdersAndMovement(actor)) {
+            return CharacterCommand.Result.refused("message.mcamobcompat.ambush.on_duty");
+        }
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
         if (adapter == null) {
             return CharacterCommand.Result.unsupported("message.mcamobcompat.character.not_bridged");
@@ -536,7 +565,8 @@ public final class CharacterCommandRouter {
 
     /** Starts a social pause, when the server wants one, for a player who opened this actor's MCA screen. */
     public static void noteInteraction(Mob actor, UUID player) {
-        if (actor == null || player == null) {
+        if (actor == null || player == null
+                || dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksSocialPause(actor)) {
             return;
         }
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
@@ -563,7 +593,8 @@ public final class CharacterCommandRouter {
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
         if (player == null || player.level() != actor.level() || actor.level().getGameTime() > pause.until()
                 || actor.hurtTime > 0 || actor.getTarget() != null || player.distanceToSqr(actor) > PAUSE_RANGE_SQR
-                || adapter == null || adapter.socialPauseInterrupted(actor)) {
+                || adapter == null || adapter.socialPauseInterrupted(actor)
+                || dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksSocialPause(actor)) {
             // Danger and the actor's own business always come first; a switched-off integration holds nobody.
             PAUSES.remove(actor.getUUID());
             return;

@@ -318,6 +318,54 @@ All four combinations of `mcaCharacters` and `use*McaAppearance` are supported a
 | `editorPermission` | `ANYONE`, `OWNER_OR_UNOWNED`, `OPERATORS` | `OWNER_OR_UNOWNED` | — | Who may open MCA's Villager Editor on bridged characters. |
 | `editorAdminPermissionLevel` | integer | `2` | `0`–`4` | Permission level needed to alter age, traits, personality, mood, memories, or family links in the editor. |
 | `editorSessionMinutes` | integer | `10` | `1`–`120` | Duration before an open editor session expires. |
+
+### `[ambush]` *(0.4.5, NeoForge 1.21.1; `[modules] ambush = true`)*
+
+| Key | Type / Values | Default | Effect |
+|---|---|---|---|
+| `crewCharacters` | boolean | `true` | Allows compatible newly encountered AMBUSH crew to receive recognizable MCA identities while keeping encounter safety active. |
+| `friendlySocial` | `IDLE_ONLY`, `NATIVE_ONLY` | `IDLE_ONLY` | `IDLE_ONLY` permits brief safe social access on idle friendly crew/convoy traders; `NATIVE_ONLY` disables optional crew social actions while keeping encounter safety active. |
+| `dutyAppearance` | `NATIVE`, `ADAPTER` | `NATIVE` | Keeps native rendering on duty by default to preserve seats, deck transforms, and cannon poses. |
+| `releasedSettlement` | `EXISTING_RULES`, `NEVER` | `EXISTING_RULES` | Governs whether confirmed released eligible survivors may use existing visitor settlement rules (never forces settlement). |
+| `excludedEncounterIds` | list of strings | `[]` | Exact resolved encounter or action IDs excluded from new social adoption while keeping objective/surrender safety active. |
+
+### `[tensura]` *(0.4.5, NeoForge 1.21.1; `[modules] tensura = true`)*
+
+| Key | Type | Default | Effect |
+|---|---|---|---|
+| `mcaCharacters` | boolean | `true` | Enables persistent MCA identities for eligible adult Tensura settlement residents, merchants, defenders, and visitors. |
+| `mcaInteraction` | boolean | `true` | Routes plain right-clicks on peaceful eligible Tensura NPCs to MCA while preserving native items/naming/commands. |
+| `useTensuraMcaAppearance` | boolean | `false` | Keeps original Tensura models/animations by default; `true` applies themed MCA clothing/traits to eligible forms (hard-excluded bosses/clones stay native). |
+| `civilianCharacters`, `merchantCharacters`, `defenderCharacters`, `visitorCharacters` | boolean | `true` | Per-role social adoption switches (native standing/reputation always wins). |
+| `ownedCharacters` | boolean | `false` | Opt-in social adoption for permanently owned named subordinates (never transfers ownership via MCA hearts). |
+| `animalRecognition` | boolean | `true` | Protects verified Tensura mounts, livestock, and tamed/owned pets from MCA chores and villager mount commandeering. |
+| `romance` | boolean | `true` | Permits MCA romance/marriage for eligible permanent adult residents. |
+| `parenting` | boolean | `false` | Opt-in parenting gate (requires `romance = true` and permanent resident status). |
+| `excludedEntityTypes` | list of strings | `[]` | Exact `tensura:<path>` entity IDs excluded from Tensura social adoption. |
+
+### `[settlement_starts]` & `[settlement_starts.valarian]` *(0.4.5; `[modules] settlementStarts = true`)*
+
+| Key | Type / Values | Default | Range | Effect |
+|---|---|---|---|---|
+| `mode` | `CURATED`, `ALLOWLIST`, `PROTECT_EXISTING` | `CURATED` | — | `CURATED` ships tested built-ins + datapack rules; `ALLOWLIST` limits additions to explicit includes; `PROTECT_EXISTING` guards native/manual entries without adding new ones. |
+| `includeProviders`, `excludeProviders` | list of strings | `[]` | — | Exact mod IDs (`valarian_conquest`, `ribbits`, etc.). Exclusions override inclusions. |
+| `includeStructures`, `excludeStructures` | list of strings | `[]` | — | Exact `namespace:structure` IDs. Exclusions override inclusions. |
+| `showUnavailable` | boolean | `false` | — | Shows unavailable/restricted destinations grayed out with localized reasons. |
+| `allowUnderwater` | boolean | `false` | — | Explicit opt-in for underwater arrivals (still checks player survivability). |
+| `randomFactionStarts` | boolean | `false` | — | Excludes citizenship-granting castles from random/tag picks by default; even when enabled, requires confirmation first. |
+| `searchRadiusChunks` | integer | `96` | `1`–`512` | Maximum cooperative search radius around MCA's search origin. |
+| `maxCandidates` | integer | `8` | `1`–`32` | Maximum candidate structure chunks evaluated per search. |
+| `maxConcurrentSearches` | integer | `2` | `1`–`4` | Server-wide cap on concurrent settlement searches (2 ms/tick cooperative budget). |
+| `searchTimeoutTicks` | integer | `400` | `40`–`2400` | Timeout before returning the player cleanly to the picker. |
+| `sessionTimeoutTicks` | integer | `6000` | `600`–`24000` | Expiry of one Destiny selection session token. |
+| `allowNewChunks` | boolean | `true` | — | When `false`, searches already-generated chunks only. |
+| `onFailure` | `CHOOSE_AGAIN`, `SAFE_DEFAULT` | `CHOOSE_AGAIN` | — | Action when no safe landing is found (never grants citizenship or teleports to origin on failure). |
+| `valarian.mode` | `OFFER_CITIZENSHIP`, `MEMBERS_ONLY`, `DISABLED` | `OFFER_CITIZENSHIP` | — | Controls Valarian starter citizenship in Destiny without affecting later faction gameplay. |
+| `valarian.cost` | `FREE_START`, `NATIVE_COST` | `FREE_START` | — | `FREE_START` waives entry scroll payment once on initial start; `NATIVE_COST` checks and consumes exact native scroll currency (25 Gold Ingots / 5 Emeralds for Nomads). |
+| `valarian.allowedFactions`, `valarian.deniedFactions` | list of strings | `[]` | — | Provider-approved Valarian faction names (`Burgundians`, `Valarians`, etc.); denied overrides allowed. |
+| `valarian.arrivalGuardTicks` | integer | `0` | `0`–`100` | Optional tightly-bounded same-faction arrival guard (`0` = off by default because citizenship is verified before teleport). |
+
+Client display preferences in `mcamobcompat-client.toml`: `[settlement_starts] showSourceMod = true`, `[ambush] showDutyHints = true`, and `[voices] tensura = true`.
 | `playerEnlistment` | boolean | `true` | — | Allows players to run `/mcamobcompat character enlist <role>`. |
 | `playerCivilianReturn` | boolean | `true` | — | Allows enlisters/owners (operators always may) to run `/mcamobcompat character release`. |
 | `forwardMcaCommands` | boolean | `true` | — | Forwards MCA's Follow, Stay, and Move orders to the native NPC's controller. |

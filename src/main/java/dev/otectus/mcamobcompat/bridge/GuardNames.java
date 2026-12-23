@@ -1,6 +1,7 @@
 package dev.otectus.mcamobcompat.bridge;
 
 import dev.otectus.mcamobcompat.api.GuardGender;
+import dev.otectus.mcamobcompat.mca.McaBinding;
 
 import java.util.List;
 import java.util.Optional;
@@ -41,20 +42,17 @@ final class GuardNames {
             "Quenilda", "Rowena", "Sabine", "Thomasin", "Ursel", "Verity", "Winnifred", "Ysolda");
 
     /**
-     * MCA's rollable personalities, lowercase and unnamespaced, in MCA's own registration order.
+     * Fallback rollable personality roster matching MCA 7.8.5's 14 active built-in personalities
+     * (excluding {@code unassigned}) when MCA's own {@code Personality.REGISTRY} / enum cannot be
+     * queried dynamically (e.g. unit tests or unbound runtimes).
      *
-     * <p>Matched against what the sibling addons expect -- this is the set MCAConversations treats
-     * as canonical -- because the rolled value is persisted, so disagreeing here would leave guards
-     * carrying a personality no dialogue pack has lines for. {@code unassigned} is excluded: it is
-     * MCA's parse-failure sentinel, never rolled onto anybody.
-     *
-     * <p>Guards rolled before this roster was corrected keep whatever id they were given: the value
-     * is a free string in {@link GuardIdentityData} and nothing here migrates it. Display falls back
-     * for an unknown id rather than failing, so an old guard still reads correctly.
+     * <p>When MCA is bound, {@link #personalities()} reads MCA's live registry/enum via
+     * {@link McaBinding#rollablePersonalities()} so Forge 7.6 (13), Forge 7.7.6 (16), NeoForge
+     * 7.8.5 (14), and addon-registered personalities are all rolled natively without dead IDs.
      */
-    private static final List<String> PERSONALITIES = List.of(
-            "athletic", "confident", "friendly", "flirty", "witty", "shy", "gloomy", "sensitive",
-            "greedy", "odd", "lazy", "grumpy", "peppy");
+    static final List<String> FALLBACK_PERSONALITIES = List.of(
+            "friendly", "flirty", "playful", "gloomy", "sensitive", "greedy", "odd",
+            "crabby", "extroverted", "introverted", "relaxed", "anxious", "peaceful", "upbeat");
 
     private GuardNames() {
     }
@@ -70,9 +68,10 @@ final class GuardNames {
         return pool.get(rollFor(uuid, NAME_SALT).nextInt(pool.size()));
     }
 
-    /** A personality id for this UUID. */
+    /** A personality id for this UUID, drawn from MCA's live registry or the 7.8.5 fallback baseline. */
     static String personality(UUID uuid) {
-        return PERSONALITIES.get(rollFor(uuid, PERSONALITY_SALT).nextInt(PERSONALITIES.size()));
+        List<String> pool = personalities();
+        return pool.get(rollFor(uuid, PERSONALITY_SALT).nextInt(pool.size()));
     }
 
     /**
@@ -113,9 +112,10 @@ final class GuardNames {
         return Optional.ofNullable(names.get(names.size() - 1));
     }
 
-    /** The personality roster, for tests and command output. */
+    /** The active personality roster (MCA's live registry/enum when bound, else the 7.8.5 baseline). */
     static List<String> personalities() {
-        return PERSONALITIES;
+        List<String> live = McaBinding.rollablePersonalities();
+        return live.isEmpty() ? FALLBACK_PERSONALITIES : live;
     }
 
     private static Random rollFor(UUID uuid, long salt) {

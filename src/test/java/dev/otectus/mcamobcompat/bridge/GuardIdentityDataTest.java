@@ -1,6 +1,7 @@
 package dev.otectus.mcamobcompat.bridge;
 
 import dev.otectus.mcamobcompat.api.GuardGender;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
@@ -119,5 +120,38 @@ class GuardIdentityDataTest {
         assertEquals(1, removed);
         assertNull(data.find(GUARD_A), "Matching deceased guard record should be purged.");
         assertNotNull(data.find(GUARD_B), "Non-matching deceased character record must be preserved.");
+    }
+
+    @Test
+    void noteLocationUpdatesInMemoryWithinChunkAndDirtiesOnlyOnChunkOrDimensionChange() {
+        GuardIdentityData data = new GuardIdentityData();
+        GuardIdentityData.Entry entry = data.create(GUARD_A, "Alden", GuardGender.MALE, "friendly", 0L);
+
+        // Initial dimension assignment must dirty SavedData.
+        data.setDirty(false);
+        long posChunk0A = BlockPos.asLong(4, 64, 4);
+        data.noteLocation(entry, "minecraft:overworld", posChunk0A);
+        assertTrue(data.isDirty(), "First dimension assignment must mark SavedData dirty.");
+        assertEquals("minecraft:overworld", entry.lastDimension());
+        assertEquals(posChunk0A, entry.lastPos());
+
+        // Intra-chunk patrol updates in-memory block coordinates without dirtying SavedData.
+        data.setDirty(false);
+        long posChunk0B = BlockPos.asLong(12, 65, 9);
+        data.noteLocation(entry, "minecraft:overworld", posChunk0B);
+        assertFalse(data.isDirty(), "Intra-chunk patrol movement must NOT dirty SavedData.");
+        assertEquals(posChunk0B, entry.lastPos(), "In-memory blockPos should still refresh.");
+
+        // Crossing into the neighbouring chunk must mark SavedData dirty.
+        long posChunk1 = BlockPos.asLong(16, 65, 9);
+        data.noteLocation(entry, "minecraft:overworld", posChunk1);
+        assertTrue(data.isDirty(), "Crossing a chunk boundary must mark SavedData dirty.");
+        assertEquals(posChunk1, entry.lastPos());
+
+        // Changing dimension at the same coordinates must also mark SavedData dirty.
+        data.setDirty(false);
+        data.noteLocation(entry, "minecraft:the_nether", posChunk1);
+        assertTrue(data.isDirty(), "Changing dimension must mark SavedData dirty.");
+        assertEquals("minecraft:the_nether", entry.lastDimension());
     }
 }

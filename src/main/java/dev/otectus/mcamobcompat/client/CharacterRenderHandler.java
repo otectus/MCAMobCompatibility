@@ -6,6 +6,7 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.character.IllusionAppearanceMode;
+import dev.otectus.mcamobcompat.hook.Hooks;
 import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.network.ProxyPairs;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
@@ -454,6 +455,7 @@ public final class CharacterRenderHandler {
         HumanoidModel<?> model = null;
         NativePoseAdapter.ArmState arms = null;
         AnimationBridge.Lease lease = null;
+        AnimationBridge.ArmPoseContext previousArmPose = AnimationBridge.beginArmPose(view, actor);
         boolean drawn = false;
         Villager previousView = suppressedView;
         boolean previousReached = suppressedNameTagReached;
@@ -465,7 +467,7 @@ public final class CharacterRenderHandler {
         boolean portraitContext = !inWorld && facing != actor;
         SpeciesRenderState.VisualScale scale = SpeciesRenderState.visualScale(actor);
         boolean scaled = scale.isScaled();
-        PortraitFraming.Transform portraitAlign = portraitContext && scaled
+        PortraitFraming.Transform portraitAlign = portraitContext
                 ? PortraitFraming.forScaledMcaView(facing, actor, scale.y())
                 : PortraitFraming.Transform.IDENTITY;
         substituting = true;
@@ -500,7 +502,7 @@ public final class CharacterRenderHandler {
                 }
             }
             EntityRenderer<? super Villager> renderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(view);
-            if (renderer instanceof LivingEntityRenderer<?, ?> living) {
+            if (!Hooks.armed(Hooks.MCA_MODEL_ANIMATION) && renderer instanceof LivingEntityRenderer<?, ?> living) {
                 EntityModel<?> base = living.getModel();
                 if (base instanceof HumanoidModel<?> humanoid) {
                     model = humanoid;
@@ -577,6 +579,7 @@ public final class CharacterRenderHandler {
             if (lease != null) {
                 lease.restore();
             }
+            AnimationBridge.endArmPose(previousArmPose);
             if (model != null) {
                 NativePoseAdapter.restoreArms(model, arms);
             }

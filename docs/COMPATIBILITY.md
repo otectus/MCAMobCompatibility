@@ -7,9 +7,9 @@ MCA: Mob Compatibility is architected to avoid static class links against MCA Re
 ## Mandatory dependency & network protocol
 
 - **MCA Reborn (`mca`):** Mandatory on both sides.
-  - **Forge 1.20.1:** Supports `[7.6,8)` (tested `7.6.20+1.20.1` through `7.7.2+1.20.1`). MCA `7.6.x` requires **Architectury API** (`9.2.14` tested); MCA `7.7+` drops Architectury, so Architectury is not declared mandatory by this mod.
-  - **NeoForge 1.21.1:** Supports `[7.7,8)` (tested `7.7.0+1.21.1` through `7.8.0-beta.1+1.21.1`).
-- **Multiplayer & protocol `4`:** Install the exact same version on both client and server. Server policy and live actor↔identity pairs sync over `mcamobcompat:proxy_pair` (and `mcamobcompat:proxy_policy` on NeoForge) using protocol version `4` (`0.4.0+`, carrying surrender stages, calm dialogue permission, and configured redemption item). Mismatched or unmodded clients are cleanly refused at login.
+  - **Forge 1.20.1:** Supports `[7.6,8)` (tested `7.6.20+1.20.1` through `7.7.6+1.20.1`). MCA `7.6.x` requires **Architectury API** (`9.2.14` tested); MCA `7.7+` drops Architectury, so Architectury is not declared mandatory by this mod.
+  - **NeoForge 1.21.1:** Supports `[7.7,8)` (tested `7.7.0+1.21.1` through `7.8.5+1.21.1`).
+- **Multiplayer & protocol `5`:** Install the exact same version on both client and server. Server policy, live actor↔identity pairs, and Destiny settlement-start offers/confirmations sync over `mcamobcompat:proxy_pair` (and NeoForge payload channels) using protocol version `5` (`0.4.5+`, extending protocol `4` with bounded server-authoritative Destiny settlement packets). Mismatched or unmodded clients are cleanly refused at login.
 
 ---
 
@@ -41,8 +41,9 @@ When multiple mods touch the same entity hierarchy (for instance, Villager Worke
 8. **Goblin's Tyranny** (`mcamobcompat:goblins_tyranny`, Forge 1.20.1 `1.2.5b` & NeoForge 1.21.1 `1.2.5`)
 9. **Magic Realms** (`mcamobcompat:magic_realms` friendly Tavernkeep/mercenaries and `mcamobcompat:magic_realms_hostiles` Bandits — NeoForge 1.21.1 `1.5_HF`; dormant on Forge 1.20.1)
 10. **Hunter's Return** (`mcamobcompat:hunters_return`, Forge 1.20.1 `11.8.0` & NeoForge 1.21.1 `21.0.0`)
-11. **Valarian Conquest** (`mcamobcompat:valarian_conquest`, Forge 1.20.1 & NeoForge 1.21.1 `4.2.2`)
-12. **Visiting Villagers** (`mcamobcompat:visitingvillagers` by `redstone3game`, Forge 1.20.1 & NeoForge 1.21.1 `1.0.4`)
+11. **Valarian Conquest** (`mcamobcompat:valarian_conquest`, Forge 1.20.1 & NeoForge 1.21.1 `4.2.2` — including MCA Destiny starter citizenship for 7 castles and 8 outposts)
+12. **Tensura: Reincarnated** (`mcamobcompat:tensura`, NeoForge 1.21.1 `2.0.1.5` — unavailable on Forge 1.20.1 where upstream targets 1.19.2)
+13. **Visiting Villagers** (`mcamobcompat:visitingvillagers` by `redstone3game`, Forge 1.20.1 & NeoForge 1.21.1 `1.0.4`)
 13. **Fantasy Knights & Factions** (`mcamobcompat:fantasy_knights` civilized/traveler NPCs and `mcamobcompat:fantasy_knights_hostiles` hostile faction patrols — Forge 1.20.1 `1.0.3` & NeoForge 1.21.1 `1.0.3b`)
 14. **Millager: Village Defenders** (`mcamobcompat:millager` — Forge 1.20.1 `0.7.7` & NeoForge 1.21.1 `0.7.7`)
 15. **Pillagers** (`mcamobcompat:pillagers`, built in)
@@ -98,6 +99,14 @@ Bridges combat weapon stances, multi-hit combos, dual-wielding, and bow/crossbow
 | **Iron's Spells 'n Spellbooks (`irons_spellbooks`)** | Supported on 1.20.1 & 1.21.1 | Hostile humanoids (`archevoker`, `cultist`, `magehunter_vindicator`) bridged via `IllagerAdapter`; neutral merchant wizards (`priest`, `apothecarist`, `pyromancer`, `cryomancer`) bridged via `IronsWizardAdapter` (`[irons_spellbooks]`). GeckoLib casters render as MCA via client-only `EntityRenderHook` (`minecraft.entity_render`). In `0.3.7+`, MCA-rendered Apothecarist Piglin/Piglin Brute voice cues and merchant cues route once per cue through MCA villager voices (`mcaVoices`) while preserving native Piglin sounds when native-rendered or disabled. |
 | **Iron's Arms 'n Artifice (`irons_artifice`)** | Supported on 1.20.1 & 1.21.1 | Bridges `illificer` and `gunslinger` (`[illagers] ironsArtifice`), preserving native musket/flintlock reloading, poses, and raid/patrol/In Control! replacement spawns. In `0.3.7+`, Illificers/Gunslingers mirror Artifice aim/reload states, handedness, two-handed support arms, crouch height, and CEM pack re-assertion (`Fresh Animations`); in `0.3.8+`, recruits/guards carrying Artifice guns hold them **lowered** (melee only unless actively using/reloading). |
 | **Goety - The Dark Arts (`goety`)** | Supported on 1.20.1 (`2.5.61.1`) & 1.21.1 (`3.2.3`) | Bridges 9 curated humanoid Illagers via `IllagerAdapter.GOETY` (`[illagers] goety`) while preserving native AI/smash/spell timing, projecting cosmetic weapons & combat poses (`GoetyActorState`), protecting proxies from lightning witch-conversion and post-refusal `goety:direct_shock` chain hits, and excluding bosses, beasts, cultists, and owned servants. |
+| **Create Aeronautics: AMBUSH (`ambush`)** | Supported on NeoForge 1.21.1 (`1.2.0`); **unavailable upstream** on Forge 1.20.1 | Context-level encounter safety (`AmbushContext` + `AmbushInvasionHook`): disables surrender, disarm, redemption, conversion, orders, Carry On, social pauses, and Townstead needs for active crew/captives/objectives; keeps native rendering on duty by default; preserves opposing-fleet combat and native rescue/capture/bounty resolution; excludes hidden MCA proxies from `AmbushInvasionState.resident`. |
+| **Tensura: Reincarnated (`tensura`)** | Supported on NeoForge 1.21.1 (`2.0.1.5` + ManasCore `4.0.0.2`); **unavailable upstream** on Forge 1.20.1 (Forge line targets 1.19.2) | Bridges eligible adult settlement humanoids (`dwarf`, `goblin`, `lizardman`, `orc`, `falmuth_knight`, `otherworlder`), hard-excludes bosses/story actors/clones/summons/juveniles even in visual-only mode, honors `ITensuraPlayer` reputation & `npcWorking` schedules, keeps naming non-intrusive (`namesActor = false`), protects mounts/livestock/pets (`TensuraAnimalProvider`), and defers MCA Destiny until initial race selection completes. |
+
+### Safe settlement starts, upgrade semantics & rollback (`0.4.5`)
+
+- **Initial start & citizenship:** Choosing a Valarian Conquest castle or outpost in MCA Destiny shows an explicit confirmation screen (`Start as a citizen of {faction}`). On confirmation, the server locates a real structure, verifies a safe entrance/courtyard, establishes ordinary citizenship on the controlling faction's native scoreboard team (`FREE_START` default, or opt-in `NATIVE_COST` — 25 Gold Ingots / 5 Emeralds for Nomads), verifies live defender standing, and executes a single atomic teleport. No military rank, Lord's coronet, or soldier ownership is granted, and rival/external teams are never overwritten.
+- **Upgrading existing worlds:** Worlds upgraded from `<= 0.4.3` never grant retroactive starter citizenship on login; Destiny completion and world-scoped `mcamobcompat_settlement_starts` records gate first-start grants.
+- **Disabling & rollback:** Setting `[modules] settlementStarts = false` restores stock MCA Destiny behavior (note: manually configured unsafe faction castles in MCA's own config are no longer guarded when disabled). Disabling `[modules] ambush`, `tensura`, or `valarianConquest` stops new behavior without deleting stored character identities or revoking genuine native citizenship already joined on the scoreboard. Take a world backup before downgrading across schema/protocol versions; genuine native Valarian scoreboard citizenship and Tensura race selections are persistent native world/player state and remain intact if Mob Compat is removed.
 
 ### Friendly species & RPG village integrations (`0.3.8`)
 

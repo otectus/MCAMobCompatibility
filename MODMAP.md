@@ -26,16 +26,18 @@ dev.otectus.mcamobcompat                             3 files
 dev.otectus.mcamobcompat.api                         9 files
 dev.otectus.mcamobcompat.api.event                   8 files
 dev.otectus.mcamobcompat.bridge                      12 files
-dev.otectus.mcamobcompat.character                   48 files
+dev.otectus.mcamobcompat.character                   49 files
 dev.otectus.mcamobcompat.classification              7 files
-dev.otectus.mcamobcompat.client                      22 files
+dev.otectus.mcamobcompat.client                      24 files
 dev.otectus.mcamobcompat.combat                      3 files
-dev.otectus.mcamobcompat.command                     2 files
+dev.otectus.mcamobcompat.command                     3 files
+dev.otectus.mcamobcompat.destiny                     17 files
 dev.otectus.mcamobcompat.event                       16 files
 dev.otectus.mcamobcompat.hook                        2 files
-dev.otectus.mcamobcompat.hook.mixin                  12 files
+dev.otectus.mcamobcompat.hook.mixin                  15 files
 dev.otectus.mcamobcompat.integration                 4 files
 dev.otectus.mcamobcompat.integration.alexsmobs       1 file
+dev.otectus.mcamobcompat.integration.ambush          7 files
 dev.otectus.mcamobcompat.integration.bettermobcombat 2 files
 dev.otectus.mcamobcompat.integration.bettermobcombatreimagined 1 file
 dev.otectus.mcamobcompat.integration.bountiful       3 files
@@ -57,8 +59,9 @@ dev.otectus.mcamobcompat.integration.recruits        5 files
 dev.otectus.mcamobcompat.integration.ribbits         4 files
 dev.otectus.mcamobcompat.integration.seadwellers     5 files
 dev.otectus.mcamobcompat.integration.swem            1 file
+dev.otectus.mcamobcompat.integration.tensura         5 files
 dev.otectus.mcamobcompat.integration.townstead       5 files
-dev.otectus.mcamobcompat.integration.valarian        4 files
+dev.otectus.mcamobcompat.integration.valarian        5 files
 dev.otectus.mcamobcompat.integration.vanilla         11 files
 dev.otectus.mcamobcompat.integration.vinery          1 file
 dev.otectus.mcamobcompat.integration.visitingvillagers 2 files
@@ -115,9 +118,12 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 
 
+
+
+
 ## Current focus
 
-**0.4.2** — Fixed two Recruits / TaCZ regressions with full Forge `1.20.1` + NeoForge `1.21.1` parity: (1) `ProxyLookGuard` + `GuardProxy.isHiddenProxy` now narrow actor-held `TargetingConditions` (`AbstractRecruitEntity#targetingConditions`), `targetSelector`, and `goalSelector` so Raid-stance bridged recruits proactively acquire visible targets identically to native controls without waiting to be hit first; (2) `LivingEntityPickableHook` (`minecraft.living_proxy_pickable` at `LivingEntity#isPickable` / `m_6087_`) keeps hidden MCA identity proxies unpickable so custom raycast projectiles (**TaCZ** `EntityUtil.PROJECTILE_TARGETS` `pierce <= 1` and explosive rounds) pass cleanly through to live actors. Preserves `0.4.1` integrations, surrender/redemption (`0.4.0`), protocol `4`, and `scripts/parity.py` cross-loader parity.
+**0.4.5** — MCA Reborn `7.7.6+1.20.1` & `7.8.5+1.21.1` compatibility audit hardening plus `0.4.3`–`0.4.5` integrations (Fantasy Knights, Millager, Born in Chaos summoned zombie villagers, Small Ships, SimpleBlood, Create Aeronautics: AMBUSH, Tensura: Reincarnated, and safe Destiny settlement starts). Key audit fixes: `@Mixin(priority = 1200)` on `McaDialogueHook`/`McaCommandHook`, MCA `7.8.1+` `VillagerPlayerModel`/`VillagerOverlayModel` animation hooks and post-`prepareMobModel` arm-pose re-application, `EditorPatchPolicy` `Slim`/`EyeTexture`/`EyeHeight` support, non-disposable orphan preservation, dynamic `Personality` registry lookup, NeoForge `CharacterRenderHandler` & Forge `EntityVitalsMirror` parity, scoped `RefusedMelee` follow-up suppression, deterministic `UndeadVisualBridge` seeding, chunk-gated `GuardIdentityData.noteLocation`, bounded unload caches, deferred native Destiny consumption, and full `7.7.6`/`7.8.5` probe coverage.
 Player and operator documentation lives in `docs/README.md`, `docs/COMPATIBILITY.md`, and `docs/PACK_AUTHORS.md`.
 
 ## Roadmap

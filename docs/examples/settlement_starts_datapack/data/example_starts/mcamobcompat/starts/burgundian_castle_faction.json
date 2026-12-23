@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "enabled": true,
+  "requires": ["valarian_conquest"],
+  "dimension": "minecraft:overworld",
+  "structure": "valarian_conquest:burgundian_castle",
+  "label": "destiny.mcamobcompat.valarian.burgundian_castle",
+  "group": "valarian_conquest",
+  "arrival": {
+    "strategy": "ENTRANCE",
+    "require_dry_floor": true,
+    "max_offset_blocks": 28
+  },
+  "membership": {
+    "provider": "valarian_conquest",
+    "expected_faction": "Burgundians"
+  },
+  "allow_random": false
+}

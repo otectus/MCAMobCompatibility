@@ -15,6 +15,34 @@
     {
       "id": "#forge:wolves",
       "required": false
+    },
+    {
+      "id": "tensura:winged_cat",
+      "required": false
+    },
+    {
+      "id": "tensura:hound_dog",
+      "required": false
+    },
+    {
+      "id": "tensura:one_eyed_owl",
+      "required": false
+    },
+    {
+      "id": "tensura:dragon_peacock",
+      "required": false
+    },
+    {
+      "id": "tensura:horned_bear",
+      "required": false
+    },
+    {
+      "id": "tensura:giant_bear",
+      "required": false
+    },
+    {
+      "id": "tensura:giant_bat",
+      "required": false
     }
   ]
 }

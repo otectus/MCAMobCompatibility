@@ -121,6 +121,9 @@ public final class SurrenderSystem {
                 || actor.isNoAi() || McaEntities.isMcaVillager(actor) || isExcludedFromSurrender(actor)) {
             return false;
         }
+        if (dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksSurrender(actor)) {
+            return false;
+        }
         NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
         return adapter != null && adapter.allowsSurrender(actor);
     }

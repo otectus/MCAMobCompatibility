@@ -34,6 +34,45 @@ class RenderHealthNameplateAndPortraitTest {
                 "CharacterRenderHandler must NEVER call setHealth() during rendering (triggers Simple Blood false bursts)");
         assertFalse(code.contains("suppressedSavedHealth"),
                 "Legacy health-zeroing suppression state must remain completely removed");
+        // Cross-loader parity invariants (MM-005): decoy visibility, portrait dismount/visibility,
+        // team nameplate formatting, scaledView guard, and portrait nameplate suppression.
+        assertTrue(code.contains("if (illusionDecoy)"), "Illusioner decoy visibility guard must be present");
+        assertTrue(code.contains("view.stopRiding()"), "Portrait dismount isolation must be present");
+        assertTrue(code.contains("PlayerTeam.formatNameForTeam("), "Team formatting on world nameplates must be present");
+        assertTrue(code.contains("portraitSuppressedEntity = view"), "Portrait nameplate suppression on view must be present");
+        assertTrue(code.contains("guard.setCustomNameVisible(false)"), "Portrait nameplate suppression on actor must be present");
+    }
+
+    @Test
+    void entityVitalsMirrorNonHealthCopiesMaxHealthAndAbsorptionWithoutSetHealth() throws Exception {
+        Path source = Paths.get(System.getProperty("mcamobcompat.projectDir", "."),
+                "src", "main", "java", "dev", "otectus", "mcamobcompat", "bridge", "EntityVitalsMirror.java");
+        String code = Files.readString(source, StandardCharsets.UTF_8);
+        int idx = code.indexOf("public static void mirrorNonHealthVitals(");
+        assertTrue(idx > 0, "EntityVitalsMirror#mirrorNonHealthVitals must exist");
+        String body = code.substring(idx);
+        assertTrue(body.contains("Attributes.MAX_HEALTH"), "mirrorNonHealthVitals must sync MAX_HEALTH on both loaders");
+        assertTrue(body.contains("setAbsorptionAmount("), "mirrorNonHealthVitals must sync absorption on both loaders");
+        assertFalse(body.contains("setHealth("), "mirrorNonHealthVitals must NEVER mutate DATA_HEALTH_ID");
+    }
+
+    @Test
+    void undeadVisualBridgeDeterministicAppearanceSeedsClothesAndHairStably() {
+        java.util.UUID id = java.util.UUID.fromString("22222222-3333-4444-8555-666666666666");
+        String clothesA = UndeadVisualBridge.deterministicClothes(id, true, "farmer", r -> true);
+        String clothesB = UndeadVisualBridge.deterministicClothes(id, true, "farmer", r -> true);
+        assertEquals(clothesA, clothesB, "Clothes selection must be deterministic per UUID");
+        assertTrue(clothesA.startsWith("mca:skins/clothing/normal/female/farmer/"), "Unexpected clothes id: " + clothesA);
+
+        // Falls back cleanly to none/0.png when specific variants do not exist in the resource pack.
+        String fallbackClothes = UndeadVisualBridge.deterministicClothes(id, false, "unknown_mod_job", r -> false);
+        assertEquals("mca:skins/clothing/normal/male/none/0.png", fallbackClothes);
+
+        String hairA = UndeadVisualBridge.deterministicHair(id, true, r -> true);
+        String hairB = UndeadVisualBridge.deterministicHair(id, true, r -> true);
+        assertEquals(hairA, hairB, "Hair selection must be deterministic per UUID");
+        assertTrue(hairA.startsWith("mca:skins/hair/female/"), "Unexpected hair id: " + hairA);
+        assertEquals("mca:skins/hair/male/0.png", UndeadVisualBridge.deterministicHair(id, false, r -> false));
     }
 
     @Test

@@ -123,6 +123,10 @@ class NoOptionalModStaticLinkTest {
             "com/talhanation/smallships",    // Small Ships
             "io/redspace/simpleblood",       // Iron's Simple Blood
             "com/simpleblood",               // Simple Blood (Lythroo)
+            "com/tiyunsol/ambush",           // Create Aeronautics: AMBUSH
+            "dev/tiyunsol/ambush",           // Create Aeronautics: AMBUSH
+            "io/github/manasmods/tensura",   // Tensura: Reincarnated
+            "io/github/manasmods/manascore", // ManasCore (Tensura dependency)
             // Architectury is a runtime dependency of MCA's Forge build, never ours.
             "dev/architectury",
             // Optional mods reached through tags, events and their own member names only: their
@@ -162,6 +166,8 @@ class NoOptionalModStaticLinkTest {
         Set<String> mca = Set.of("dev/otectus/mcamobcompat/mca/McaBinding.class",
                 "dev/otectus/mcamobcompat/hook/mixin/McaCombatTaskHook.class",
                 "dev/otectus/mcamobcompat/hook/mixin/McaCommandHook.class",
+                "dev/otectus/mcamobcompat/hook/mixin/McaDestinyClientHook.class",
+                "dev/otectus/mcamobcompat/hook/mixin/McaDestinyServerHook.class",
                 "dev/otectus/mcamobcompat/hook/mixin/McaDialogueHook.class",
                 "dev/otectus/mcamobcompat/hook/mixin/McaEditorSaveHook.class",
                 "dev/otectus/mcamobcompat/hook/mixin/McaModelAnimationHook.class",
@@ -204,6 +210,13 @@ class NoOptionalModStaticLinkTest {
                 "dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class"));
         map.put("io.ejekta.kambrik", Set.of(
                 "dev/otectus/mcamobcompat/integration/bountiful/BountifulVillagerBridge.class"));
+        map.put("com.tiyunsol.ambush", Set.of(
+                "dev/otectus/mcamobcompat/integration/ambush/AmbushBinding.class",
+                "dev/otectus/mcamobcompat/hook/mixin/AmbushInvasionHook.class"));
+        map.put("io.github.manasmods.tensura", Set.of(
+                "dev/otectus/mcamobcompat/integration/tensura/TensuraBinding.class"));
+        map.put("io.github.manasmods.manascore", Set.of(
+                "dev/otectus/mcamobcompat/integration/tensura/TensuraBinding.class"));
         return map;
     }
 

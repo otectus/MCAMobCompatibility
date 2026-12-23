@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "enabled": false,
+  "requires": ["kobolds"],
+  "dimension": "minecraft:overworld",
+  "structure": "kobolds:kobold_den_pirate",
+  "label": "destiny.mcamobcompat.kobolds.kobold_den_pirate",
+  "group": "kobolds",
+  "arrival": {
+    "strategy": "ENTRANCE",
+    "require_dry_floor": true,
+    "max_offset_blocks": 24
+  },
+  "membership": {
+    "provider": "none"
+  },
+  "allow_random": false
+}

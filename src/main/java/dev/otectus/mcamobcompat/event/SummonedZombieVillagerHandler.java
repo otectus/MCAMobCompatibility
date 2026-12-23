@@ -29,6 +29,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Handles mod-summoned zombie villagers (Z1, e.g. Born in Chaos Missionary summons) after
@@ -50,6 +51,7 @@ public final class SummonedZombieVillagerHandler {
     }
 
     private static final Deque<PendingConversion> PENDING = new ArrayDeque<>();
+    private static final AtomicBoolean WARNED_SPAWN_QUEUE_CONFLICT = new AtomicBoolean();
 
     private SummonedZombieVillagerHandler() {
     }
@@ -99,6 +101,7 @@ public final class SummonedZombieVillagerHandler {
         if (summonerTypeId != null) {
             zv.getPersistentData().putString(SummonedZombieVillagerPolicy.KEY_SUMMONER, summonerTypeId);
         }
+        warnIfMcaSpawnQueueConflicts(decision.route());
         switch (decision.route()) {
             case SKIP -> zv.getPersistentData().putString(
                     SummonedZombieVillagerPolicy.KEY_DECISION, "skipped:" + decision.reason());
@@ -136,7 +139,8 @@ public final class SummonedZombieVillagerHandler {
         while ((item = PENDING.pollFirst()) != null) {
             ServerLevel level = item.levelRef().get();
             ZombieVillager original = item.entityRef().get();
-            if (level == null || original == null || !GuardProxy.isPresentInLevel(level, original)) {
+            if (level == null || original == null || original.isRemoved() || !original.isAlive()
+                    || !GuardProxy.isPresentInLevel(level, original)) {
                 continue;
             }
             convertSafely(level, original);
@@ -279,7 +283,23 @@ public final class SummonedZombieVillagerHandler {
         return key == null ? null : key.toString();
     }
 
+    private static void warnIfMcaSpawnQueueConflicts(SummonedZombieVillagerPolicy.Route route) {
+        if (route == SummonedZombieVillagerPolicy.Route.SKIP) {
+            return;
+        }
+        if (McaBinding.mcaAllowsSpawnReason("mob_summoned")
+                && WARNED_SPAWN_QUEUE_CONFLICT.compareAndSet(false, true)) {
+            McaMobCompat.LOGGER.warn(
+                    "MCA's allowedSpawnReasons includes \"mob_summoned\", which can race with or bypass "
+                            + "MCA: Mob Compatibility's summonedZombieVillagers ({}) handling via MCA's SpawnQueue. "
+                            + "Remove \"mob_summoned\" from MCA's allowedSpawnReasons so summoned zombie villagers "
+                            + "preserve summoner ownership, VISUAL_ONLY mode, and full state transfer.",
+                    route);
+        }
+    }
+
     public static void clear() {
         PENDING.clear();
+        WARNED_SPAWN_QUEUE_CONFLICT.set(false);
     }
 }

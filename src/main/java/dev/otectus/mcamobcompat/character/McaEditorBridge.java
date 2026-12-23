@@ -64,8 +64,8 @@ public final class McaEditorBridge {
     private record Session(UUID identity, UUID actor, int generation, int appearanceRevision, int saves, long expires) {
     }
 
-    /** One accepted save between the hook's head and its return, so the revision moves exactly once. */
-    private record Pending(UUID actor, UUID identity) {
+    /** One accepted save between the hook's head and its return, so the revision moves only when MCA applied a change. */
+    private record Pending(UUID actor, UUID identity, CompoundTag beforeSnapshot, boolean familyEdit) {
     }
 
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
@@ -104,6 +104,9 @@ public final class McaEditorBridge {
 
     /** Whether this player may open MCA's editor on this actor's person at all. */
     public static boolean mayOpen(ServerPlayer player, Mob actor, NativeCharacterAdapter adapter) {
+        if (dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksOrdersAndMovement(actor)) {
+            return false;
+        }
         if (player.hasPermissions(2) || player.hasPermissions(adminLevel())) {
             return true;
         }
@@ -227,7 +230,7 @@ public final class McaEditorBridge {
             return false;
         }
         CompoundTag current = new CompoundTag();
-        identity.addAdditionalSaveData(current);
+        identity.saveWithoutId(current);
         boolean administrator = player.hasPermissions(adminLevel());
         EditorPatchPolicy.Decision decision = EditorPatchPolicy.rebuild(editor.command(), editor.data(), current,
                 administrator);
@@ -235,12 +238,27 @@ public final class McaEditorBridge {
             refuse(player, decision.reasonKey(), actor);
             return false;
         }
+        boolean familyEdit = hasFamilyTreeEdit(editor.data(), current);
         McaBinding.narrowEditorPatch(editor.data());
-        PENDING.set(new Pending(actor.getUUID(), identity.getUUID()));
+        PENDING.set(new Pending(actor.getUUID(), identity.getUUID(), current, familyEdit));
         return true;
     }
 
-    /** The editor hook's return: the save went through, so the character's revision moves once. */
+    private static boolean hasFamilyTreeEdit(CompoundTag payload, CompoundTag current) {
+        if (payload == null) {
+            return false;
+        }
+        for (String key : payload.getAllKeys()) {
+            String lower = key.toLowerCase(java.util.Locale.ROOT);
+            if ((lower.startsWith("familytreenew") || (lower.startsWith("tree_") && lower.endsWith("_new")))
+                    && !java.util.Objects.equals(payload.get(key), current.get(key))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The editor hook's return: moves the revision only if MCA actually applied a change. */
     public static void afterSave(Object request, ServerPlayer player) {
         Pending pending = PENDING.get();
         PENDING.remove();
@@ -252,6 +270,11 @@ public final class McaEditorBridge {
         if (identity instanceof Villager villager) {
             // MCA reads the saved flags back in; a hidden person must not be visible for even one tick.
             GuardProxy.hide(villager);
+            CompoundTag afterSnapshot = new CompoundTag();
+            villager.saveWithoutId(afterSnapshot);
+            if (!pending.familyEdit() && afterSnapshot.equals(pending.beforeSnapshot())) {
+                return;
+            }
             CharacterSync.appearanceChanged(actor, villager);
         } else {
             CharacterSync.appearanceChanged(actor, null);

@@ -236,4 +236,94 @@ public final class ValarianConquestGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(template = McaMobCompatTests.EMPTY, batch = "valarian_conquest", timeoutTicks = 120)
+    public static void valarianCastleStartEstablishesCitizenshipBeforeArrivalAndPreventsGuardAttack(GameTestHelper h) {
+        floor(h);
+        ServerLevel level = h.getLevel();
+        Scoreboard sb = level.getScoreboard();
+        PlayerTeam burgTeam = sb.getPlayerTeam("Burgundians") != null
+                ? sb.getPlayerTeam("Burgundians") : sb.addPlayerTeam("Burgundians");
+        PlayerTeam valTeam = sb.getPlayerTeam("Valarians") != null
+                ? sb.getPlayerTeam("Valarians") : sb.addPlayerTeam("Valarians");
+        PlayerTeam neutralTeam = sb.getPlayerTeam("Neutral") != null
+                ? sb.getPlayerTeam("Neutral") : sb.addPlayerTeam("Neutral");
+        PlayerTeam externalTeam = sb.getPlayerTeam("external_guild_test") != null
+                ? sb.getPlayerTeam("external_guild_test") : sb.addPlayerTeam("external_guild_test");
+
+        // Spawn live AI Burgundian defenders in the courtyard!
+        Mob soldier = (Mob) requireType(h, "soldier").create(level);
+        Mob archer = (Mob) requireType(h, "archer").create(level);
+        h.assertTrue(soldier != null && archer != null, "Could not spawn Valarian defenders");
+        BlockPos courtyard = h.absolutePos(new BlockPos(7, 1, 7));
+        soldier.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(5, 1, 7))));
+        archer.moveTo(Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(9, 1, 7))));
+        level.addFreshEntity(soldier);
+        level.addFreshEntity(archer);
+        sb.addPlayerToTeam(soldier.getStringUUID(), burgTeam);
+        sb.addPlayerToTeam(archer.getStringUUID(), burgTeam);
+
+        // Newcomer starts on Valarian's default Neutral team, rival is Valarians, external is another mod's team.
+        ServerPlayer newcomer = TestPlayers.join(level, "CastleNewcomer",
+                Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(2, 1, 2))), false);
+        ServerPlayer rival = TestPlayers.join(level, "CastleRival",
+                Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(12, 1, 2))), false);
+        ServerPlayer external = TestPlayers.join(level, "CastleExternal",
+                Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(2, 1, 12))), false);
+
+        sb.addPlayerToTeam(newcomer.getScoreboardName(), neutralTeam);
+        sb.addPlayerToTeam(rival.getScoreboardName(), valTeam);
+        sb.addPlayerToTeam(external.getScoreboardName(), externalTeam);
+
+        var provider = dev.otectus.mcamobcompat.integration.valarian.ValarianMembershipProvider.INSTANCE;
+        h.assertTrue(provider.isAvailable(), "ValarianMembershipProvider must be available when Valarian is active");
+
+        // Control assertion: before joining, Burgundian defenders do NOT treat Neutral newcomer as allied.
+        h.assertFalse(soldier.isAlliedTo(newcomer), "Control: Neutral newcomer must not be allied before joining");
+
+        // Rival & external mod team players must be blocked without mutating their teams!
+        var rivalPreview = provider.preview(rival, "Burgundians", true);
+        h.assertFalse(rivalPreview.playable(), "Rival faction member must be blocked from free switch");
+        var extPreview = provider.preview(external, "Burgundians", true);
+        h.assertFalse(extPreview.playable(), "External mod team member must be blocked and preserved");
+
+        // Newcomer previews, joins BEFORE arrival, verifies defenders, and enters the courtyard!
+        var newPreview = provider.preview(newcomer, "Burgundians", true);
+        h.assertTrue(newPreview.playable() && newPreview.grantsCitizenship(),
+                "Unaligned Neutral newcomer must be offered starter citizenship: " + newPreview.outcome());
+        var receipt = provider.joinStarter(newcomer, "Burgundians",
+                dev.otectus.mcamobcompat.destiny.ValarianStartCost.FREE_START);
+        h.assertTrue(receipt.success() && receipt.mutated(), "Starter citizenship join must succeed");
+        var verify = provider.verify(newcomer, "Burgundians", level, courtyard);
+        h.assertTrue(verify.safe() && verify.membershipConfirmed(),
+                "Pre-arrival verification must confirm Burgundian standing: " + verify.detail());
+
+        // Single atomic arrival into the courtyard beside live AI soldiers & archers.
+        boolean moved = dev.otectus.mcamobcompat.destiny.DestinyPlatform.teleportPlayerOnce(newcomer, level, courtyard);
+        h.assertTrue(moved, "Single atomic teleport into courtyard must succeed");
+
+        h.runAtTickTime(50, () -> {
+            try {
+                h.assertTrue(soldier.isAlliedTo(newcomer) && archer.isAlliedTo(newcomer),
+                        "Soldier and archer must treat arrived Burgundian citizen as allied");
+                h.assertTrue(soldier.getTarget() != newcomer && archer.getTarget() != newcomer,
+                        "No Burgundian guard or archer may target the newly arrived citizen");
+                h.assertFalse(newcomer.getUUID().equals(ValarianConquestReflection.ownerUuid(soldier)),
+                        "Ordinary starter citizenship must NOT grant soldier ownership");
+                h.assertTrue(newcomer.getInventory().isEmpty(),
+                        "Free starter citizenship must NOT mint items, scrolls, or a Lord's coronet");
+                h.assertTrue("external_guild_test".equals(external.getTeam().getName()),
+                        "External mod team must remain untouched");
+                h.assertTrue("Valarians".equals(rival.getTeam().getName()),
+                        "Rival faction team must remain untouched");
+                h.succeed();
+            } finally {
+                soldier.discard();
+                archer.discard();
+                TestPlayers.leave(newcomer);
+                TestPlayers.leave(rival);
+                TestPlayers.leave(external);
+            }
+        });
+    }
 }

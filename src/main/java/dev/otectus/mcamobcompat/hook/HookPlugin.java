@@ -36,16 +36,19 @@ import java.util.Set;
 public final class HookPlugin implements IMixinConfigPlugin {
 
     /** Hook class simple name to the mod whose jar must contain its target. */
-    private static final Map<String, String> OWNERS = Map.of(
-            "McaCombatTaskHook", "mca",
-            "McaCommandHook", "mca",
-            "McaDialogueHook", "mca",
-            "McaEditorSaveHook", "mca",
-            "McaModelAnimationHook", "mca",
-            "McaProxyHurtHook", "mca",
-            "McaScreenButtonHook", "mca",
-            "McaTraderConstraintHook", "mca",
-            "RecruitsConversionHook", "recruits");
+    private static final Map<String, String> OWNERS = Map.ofEntries(
+            Map.entry("AmbushInvasionHook", "ambush"),
+            Map.entry("McaCombatTaskHook", "mca"),
+            Map.entry("McaCommandHook", "mca"),
+            Map.entry("McaDestinyClientHook", "mca"),
+            Map.entry("McaDestinyServerHook", "mca"),
+            Map.entry("McaDialogueHook", "mca"),
+            Map.entry("McaEditorSaveHook", "mca"),
+            Map.entry("McaModelAnimationHook", "mca"),
+            Map.entry("McaProxyHurtHook", "mca"),
+            Map.entry("McaScreenButtonHook", "mca"),
+            Map.entry("McaTraderConstraintHook", "mca"),
+            Map.entry("RecruitsConversionHook", "recruits"));
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -58,8 +61,45 @@ public final class HookPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        String owner = OWNERS.get(mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1));
-        return owner == null || applies(present(owner, targetClassName));
+        String simpleMixin = mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1);
+        String owner = OWNERS.get(simpleMixin);
+        if (owner == null) {
+            return true;
+        }
+        Boolean targetPresent = present(owner, targetClassName);
+        if ("McaModelAnimationHook".equals(simpleMixin) && isLegacyVillagerModelTarget(targetClassName)) {
+            int dot = targetClassName.lastIndexOf('.');
+            Boolean playerModelPresent = dot > 0
+                    ? present(owner, targetClassName.substring(0, dot + 1) + "VillagerPlayerModel")
+                    : null;
+            return shouldApplyModelAnimationTarget(targetClassName, targetPresent, playerModelPresent);
+        }
+        return applies(targetPresent);
+    }
+
+    /** Whether a target class name is one of MCA 7.6-7.8.0's legacy villager model classes. */
+    static boolean isLegacyVillagerModelTarget(String targetClassName) {
+        if (targetClassName == null) {
+            return false;
+        }
+        int dot = targetClassName.lastIndexOf('.');
+        String simple = dot >= 0 ? targetClassName.substring(dot + 1) : targetClassName;
+        return "VillagerEntityBaseModelMCA".equals(simple) || "VillagerEntityModelMCA".equals(simple);
+    }
+
+    /**
+     * Gates {@code McaModelAnimationHook} targets so MCA 7.8.1+ hooks {@code VillagerPlayerModel}
+     * (and {@code VillagerOverlayModel}) exclusively, while MCA 7.6-7.8.0 retains legacy model targets.
+     */
+    static boolean shouldApplyModelAnimationTarget(String targetClassName, Boolean targetPresent,
+                                                   Boolean playerModelPresent) {
+        if (!applies(targetPresent)) {
+            return false;
+        }
+        if (isLegacyVillagerModelTarget(targetClassName) && Boolean.TRUE.equals(playerModelPresent)) {
+            return false;
+        }
+        return true;
     }
 
     /** Only a definite "not here" skips a target; "cannot tell" applies it. */

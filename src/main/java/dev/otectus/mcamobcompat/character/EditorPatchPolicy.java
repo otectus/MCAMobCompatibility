@@ -36,11 +36,13 @@ public final class EditorPatchPolicy {
     /** The longest text value accepted for a cosmetic field: resource ids, names, skin owners. */
     static final int MAX_TEXT = 256;
 
-    /** Cosmetic keys, matched case-insensitively: MCA 7.6 writes lower-case keys, 7.7 capitalised ones. */
+    /** Cosmetic keys, matched case-insensitively: MCA 7.6 writes lower-case keys, 7.7/7.8 capitalised ones. */
     private static final Set<String> COSMETIC = Set.of(
             "villagername", "customname", "customnamevisible", "custom_skin",
-            "gender", "clothes", "clothinglocked", "hair", "skin", "hairstyle", "hairbase", "hairbangs",
-            "hairback", "hairfront", "hairextra", "skincolor", "haircolor", "eyecolor", "eyecolorleft",
+            "gender", "clothes", "clothinglocked", "hair", "skin", "slim",
+            "hairstyle", "hairbase", "hairbangs", "hairback", "hairfront", "hairextra",
+            "eyetexture", "eyeheight", "eyeexpression",
+            "skincolor", "haircolor", "eyecolor", "eyecolorleft",
             "playermodel", "hairdye", "skindye", "eyedye", "eyeleftdye",
             "hair_color_red", "hair_color_green", "hair_color_blue");
 

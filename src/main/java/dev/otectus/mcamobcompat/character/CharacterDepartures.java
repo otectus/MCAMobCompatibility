@@ -286,16 +286,57 @@ public final class CharacterDepartures {
                 ? villager : null;
     }
 
+    /** Pure disposability predicate for a disowned/standalone helper villager. */
+    public static boolean shouldRetireDisownedOrphan(boolean hasHearts, boolean hasInventory,
+                                                     boolean willBeRemembered, boolean hasCivilianSnapshot) {
+        return !hasHearts && !hasInventory && !willBeRemembered && !hasCivilianSnapshot;
+    }
+
+    /**
+     * Whether a standalone helper villager carries no player hearts, no inventory, no family-tree
+     * history MCA would remember, and no enlisted civilian snapshot.
+     */
+    public static boolean isPersonDisposable(Villager person) {
+        if (person == null) {
+            return false;
+        }
+        return shouldRetireDisownedOrphan(
+                McaBinding.hasHeartsWithAnyone(person),
+                !person.getInventory().isEmpty(),
+                McaBinding.willBeRemembered(person),
+                person.getPersistentData().contains(CharacterTransitions.KEY_CIVILIAN));
+    }
+
+    /**
+     * Whether automatic orphan repair may retire {@code person} without risking loss of player
+     * relationships, family links, inventory, or enlisted civilian state.
+     */
+    public static boolean canRetireConfirmedOrphan(GuardIdentityData.Entry entry, Villager person) {
+        if (person == null || person.isRemoved()) {
+            return false;
+        }
+        if (entry != null && person.getUUID().equals(entry.proxyUuid())) {
+            if (entry.state() == CharacterState.DECEASED || entry.state().isTerminal()) {
+                return true;
+            }
+            return disposable(entry, person) && !person.getPersistentData().contains(CharacterTransitions.KEY_CIVILIAN);
+        }
+        return isPersonDisposable(person);
+    }
+
     /**
      * Retires a positively-confirmed orphan helper villager (either a disposable phantom helper left in an
-     * older save for a denied spawn, or a helper positively disowned by the store). Never marks a live
-     * non-disposable record {@link CharacterState#DEPARTED} from proxy-side evidence alone, so a still-living
-     * actor loading later can never be deleted as stale.
+     * older save for a denied spawn, or a disposable helper positively disowned by the store). Never discards
+     * a non-disposable helper (with hearts, family history, inventory, or enlisted civilian state) even when
+     * {@code entry == null} or {@code entry.proxyUuid()} differs, and never marks a live non-disposable record
+     * {@link CharacterState#DEPARTED} from proxy-side evidence alone.
+     *
+     * @return {@code true} if the helper was retired, {@code false} if preserved or skipped
      */
-    public static void retireConfirmedOrphan(ServerLevel level, Villager person, GuardIdentityData data,
-                                             GuardIdentityData.Entry entry) {
+    public static boolean retireConfirmedOrphan(ServerLevel level, Villager person, GuardIdentityData data,
+                                                GuardIdentityData.Entry entry) {
         if (level == null || person == null || person.isRemoved() || data == null || data.isReadOnly()) {
-            return;
+            return false;
         }
         MinecraftServer server = level.getServer();
         long now = level.getGameTime();
@@ -309,14 +350,14 @@ public final class CharacterDepartures {
                 GuardIdentityStore.unlink(server, entry.uuid());
                 CharacterTransitions.unlinkPerson(person);
                 person.discard();
-                return;
+                return true;
             }
             if (!entry.state().isTerminal()) {
-                if (!disposable(entry, person)) {
+                if (!disposable(entry, person) || person.getPersistentData().contains(CharacterTransitions.KEY_CIVILIAN)) {
                     McaMobCompat.LOGGER.warn("Refusing automatic orphan retirement for non-disposable helper {} "
                                     + "(actor {}, {}); keeping hidden for re-association or /mcamobcompat characters repair.",
                             person.getUUID(), entry.uuid(), disposability(entry, person));
-                    return;
+                    return false;
                 }
                 ProxyPairs.broadcastRemoval(person, entry);
                 if (McaBinding.hasHomeVillage(person)) {
@@ -329,22 +370,25 @@ public final class CharacterDepartures {
                 data.remove(entry);
                 McaMobCompat.debug("Retired disposable confirmed phantom helper {} and removed its record.",
                         person.getUUID());
-                return;
+                return true;
             }
             ProxyPairs.broadcastRemoval(person, entry);
             finish(server, data, entry, person, now);
-            return;
+            return true;
         }
-        boolean disposable = !McaBinding.hasHeartsWithAnyone(person) && person.getInventory().isEmpty()
-                && !McaBinding.willBeRemembered(person);
+        if (!isPersonDisposable(person)) {
+            McaMobCompat.LOGGER.warn("Refusing automatic orphan retirement for non-disposable disowned helper {} "
+                            + "(linked actor {}, store entry {}); keeping hidden for re-association or /mcamobcompat characters repair.",
+                    person.getUUID(), GuardProxy.linkedGuardUuid(person), entry == null ? "none" : entry.uuid());
+            return false;
+        }
         if (McaBinding.hasHomeVillage(person)) {
             McaBinding.leaveHome(person);
         }
         CharacterTransitions.unlinkPerson(person);
-        if (disposable) {
-            McaBinding.rollbackSpawn(person);
-        }
+        McaBinding.rollbackSpawn(person);
         person.discard();
-        McaMobCompat.debug("Retired disowned helper villager {} (disposable={}).", person.getUUID(), disposable);
+        McaMobCompat.debug("Retired disposable disowned helper villager {}.", person.getUUID());
+        return true;
     }
 }

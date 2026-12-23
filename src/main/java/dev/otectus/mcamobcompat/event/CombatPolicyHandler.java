@@ -3,6 +3,7 @@ package dev.otectus.mcamobcompat.event;
 import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.combat.CombatRelations;
+import dev.otectus.mcamobcompat.destiny.ArrivalGuardTracker;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,6 +13,8 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -73,6 +76,22 @@ public final class CombatPolicyHandler {
             McaMobCompat.debug("Cancelled {}'s {} hit on {} ({})", hit.attacker().getName().getString(),
                     hit.relation().name().toLowerCase(java.util.Locale.ROOT), hit.victim().getName().getString(),
                     hit.victimKind().name().toLowerCase(java.util.Locale.ROOT));
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onTargetChange(LivingChangeTargetEvent event) {
+        if (event.getEntity() instanceof Mob mob && !mob.level().isClientSide
+                && ArrivalGuardTracker.isProtectedFrom(mob, event.getNewTarget())) {
+            event.setNewTarget(null);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerAttackEntity(AttackEntityEvent event) {
+        if (event.getEntity() != null && !event.getEntity().level().isClientSide) {
+            ArrivalGuardTracker.onPlayerAggression(event.getEntity().getUUID());
         }
     }
 

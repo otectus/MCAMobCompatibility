@@ -247,3 +247,37 @@ Other mods can depend strictly on `dev.otectus.mcamobcompat.api` (compile-time s
 - `CharacterSurrenderedEvent` *(server, not cancellable)* — fired when an eligible hostile enters `SURRENDERED`; `isInitialSurrender()` is `true` once per actor (`getTriggerReason()` distinguishes `"melee_disarm"`, `"low_health"`, `"weapon_loss"`, `"spawn_unarmed"`, `"retaliation_ended"`)
 - `CharacterSurrenderBrokenEvent` *(0.4.1+, server, not cancellable)* — fired on the game bus (server side) when a surrendered character breaks truce or refreshes retaliation under subsequent attack (`getIdentity()`, `getCharacterUuid()`, `getAdapter()`, `getActorType()`, `getAggressor()`, `getAggressorPlayer()`, `getBetrayalCount()`, `getRetaliationTicks()`, `isAlreadyRetaliating()`)
 - `CharacterRedeemedEvent` *(server, not cancellable)* — fired once upon atomic redemption completion (`TransitionStage.CLEANED`), preserving `getCharacterUuid()` from actor to `getRedeemedPerson()` and exposing *(0.4.1+)* `getInitialSurrenderCause()`, `getPriorBetrayalCount()`, and `isFromDialogue()`
+
+---
+
+## Settlement starts datapack schema (`0.4.5`)
+
+Pack authors can add, restrict, or disable MCA Destiny starting settlements via schema-1 JSON files at `data/<namespace>/mcamobcompat/starts/<path>.json` (rule ID = `<namespace>:<path>`). See the working example pack under `docs/examples/settlement_starts_datapack/`.
+
+```json
+{
+  "schema": 1,
+  "enabled": true,
+  "requires": ["ribbits"],
+  "dimension": "minecraft:overworld",
+  "structure": "ribbits:ribbit_village",
+  "label": "destiny.mcamobcompat.ribbits.ribbit_village",
+  "group": "ribbits",
+  "arrival": {
+    "strategy": "PUBLIC_PATH",
+    "require_dry_floor": true,
+    "max_offset_blocks": 24
+  },
+  "membership": {
+    "provider": "none"
+  },
+  "allow_random": true
+}
+```
+
+### Schema rules & security invariants
+
+- Set `"schema": 1`, `"dimension"`, `"label"`, and **exactly one** of `"structure"` or `"structure_tag"`.
+- `"arrival.strategy"` accepts `"PUBLIC_PATH"`, `"ENTRANCE"`, or `"ANCHOR"` (with bounded `max_offset_blocks` in `1..64` and optional `"anchor_offset": [x, y, z]`). Anchors express a preference, never an unconditional unsafe teleport.
+- `"membership.provider"` accepts `"none"` or reviewed code providers (`"valarian_conquest"` with optional `"expected_faction"`).
+- **Fail-closed safety:** A datapack may disable or restrict a destination, add a neutral destination, or constrain an expected faction, but can **never** strip citizenship protection from a known Valarian castle/outpost, re-enable a hard-blocked bandit/undead/trapped/boss site, or inject commands/scripts/arbitrary team mutations. Parse errors are reported in `/mcamobcompat compat status` without weakening built-in safety guards.

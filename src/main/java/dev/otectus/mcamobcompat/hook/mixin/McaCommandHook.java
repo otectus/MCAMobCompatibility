@@ -28,13 +28,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * gets no injection, which {@code HookPlugin} counts, and the orders then fall back to the heartbeat with
  * only what MCA itself attributes (see {@code CharacterCommandRouter}). This class holds MCA's dotted
  * package names and is the exact allowlist entry for them; it names no MCA type.
+ * <p>Priority {@code 1200} (security-gate band) ensures this mixin applies after lower-priority
+ * presentation/routing add-ons (e.g. {@code 950}) and therefore executes first at {@code @At("HEAD")}
+ * before sibling command/gift interceptors can run.
  */
 @Pseudo
 @Mixin(targets = {
         "forge.net.mca.entity.interaction.VillagerCommandHandler",
         "forge.net.conczin.mca.entity.interaction.VillagerCommandHandler",
         "net.conczin.mca.entity.interaction.VillagerCommandHandler"
-}, remap = false)
+}, priority = 1200, remap = false)
 public abstract class McaCommandHook {
 
     @Inject(method = "handle(Lnet/minecraft/server/level/ServerPlayer;Ljava/lang/String;)Z", at = @At("HEAD"),

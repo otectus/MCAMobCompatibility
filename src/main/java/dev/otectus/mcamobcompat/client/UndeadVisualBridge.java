@@ -5,6 +5,8 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.McaMobCompatConfig;
 import dev.otectus.mcamobcompat.bridge.EntityVitalsMirror;
 import dev.otectus.mcamobcompat.character.SummonedZombieVillagerPolicy;
+import dev.otectus.mcamobcompat.hook.Hooks;
+import dev.otectus.mcamobcompat.mca.McaBinding;
 import dev.otectus.mcamobcompat.mca.McaEntities;
 import dev.otectus.mcamobcompat.util.ConfigAccess;
 import net.minecraft.client.Minecraft;
@@ -26,9 +28,11 @@ import net.minecraft.world.item.ItemStack;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /**
  * Deterministic client-side visual bridge rendering eligible summoned zombie villagers tagged with
@@ -38,6 +42,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class UndeadVisualBridge {
 
     private static final int LIMIT = 128;
+    private static final int DEFAULT_CLOTHING_VARIANTS = 10;
+    private static final int DEFAULT_HAIR_VARIANTS = 14;
+    private static final Set<String> BUILTIN_PROFESSION_OUTFITS = Set.of(
+            "armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman",
+            "fletcher", "leatherworker", "librarian", "mason", "nitwit", "none",
+            "shepherd", "toolsmith", "weaponsmith");
     private static final Map<UUID, ZombieVillager> VIEWS = new LinkedHashMap<>(32, 0.75F, true);
     private static final Set<EntityType<?>> FAILED = ConcurrentHashMap.newKeySet();
 
@@ -70,12 +80,13 @@ public final class UndeadVisualBridge {
         }
         HumanoidModel<?> model = null;
         NativePoseAdapter.ArmState arms = null;
+        AnimationBridge.ArmPoseContext previousArmPose = AnimationBridge.beginArmPose(view, actor);
         poseStack.pushPose();
         try {
             applyPose(actor, view);
             EntityRenderer<? super ZombieVillager> renderer =
                     Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(view);
-            if (renderer instanceof LivingEntityRenderer<?, ?> living) {
+            if (!Hooks.armed(Hooks.MCA_MODEL_ANIMATION) && renderer instanceof LivingEntityRenderer<?, ?> living) {
                 EntityModel<?> base = living.getModel();
                 if (base instanceof HumanoidModel<?> humanoid) {
                     model = humanoid;
@@ -92,6 +103,7 @@ public final class UndeadVisualBridge {
             }
             return false;
         } finally {
+            AnimationBridge.endArmPose(previousArmPose);
             if (model != null) {
                 NativePoseAdapter.restoreArms(model, arms);
             }
@@ -122,6 +134,7 @@ public final class UndeadVisualBridge {
         view.setUUID(key);
         view.setVillagerData(actor.getVillagerData());
         view.setBaby(actor.isBaby());
+        seedAppearance(actor, view, key, female);
         VIEWS.put(key, view);
         while (VIEWS.size() > LIMIT) {
             Iterator<Map.Entry<UUID, ZombieVillager>> it = VIEWS.entrySet().iterator();
@@ -129,6 +142,68 @@ public final class UndeadVisualBridge {
             it.remove();
         }
         return view;
+    }
+
+    private static void seedAppearance(ZombieVillager actor, ZombieVillager view, UUID key, boolean female) {
+        ResourceLocation profKey = BuiltInRegistries.VILLAGER_PROFESSION.getKey(actor.getVillagerData().getProfession());
+        String profPath = profKey != null ? profKey.getPath() : "none";
+        Predicate<ResourceLocation> exists = UndeadVisualBridge::hasClientResource;
+        String clothes = deterministicClothes(key, female, profPath, exists);
+        String hair = deterministicHair(key, female, exists);
+        McaBinding.seedDetachedZombieAppearance(view, key, female, clothes, hair);
+    }
+
+    private static boolean hasClientResource(ResourceLocation id) {
+        if (id == null) {
+            return false;
+        }
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            return mc != null && mc.getResourceManager() != null
+                    && mc.getResourceManager().getResource(id).isPresent();
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    /** Deterministic clothing texture id for a detached undead view, verified against available resources. */
+    static String deterministicClothes(UUID key, boolean female, String professionPath,
+                                       Predicate<ResourceLocation> exists) {
+        String gender = female ? "female" : "male";
+        Random rng = new Random(key.getMostSignificantBits() * 17L ^ key.getLeastSignificantBits() ^ 0xC107E5L);
+        int variant = rng.nextInt(DEFAULT_CLOTHING_VARIANTS);
+        if (professionPath != null && BUILTIN_PROFESSION_OUTFITS.contains(professionPath)
+                && !"none".equals(professionPath)) {
+            ResourceLocation profCandidate = McaMobCompat.location("mca",
+                    "skins/clothing/normal/" + gender + "/" + professionPath + "/" + variant + ".png");
+            if (exists == null || exists.test(profCandidate)) {
+                return profCandidate.toString();
+            }
+            ResourceLocation profZero = McaMobCompat.location("mca",
+                    "skins/clothing/normal/" + gender + "/" + professionPath + "/0.png");
+            if (exists.test(profZero)) {
+                return profZero.toString();
+            }
+        }
+        ResourceLocation noneCandidate = McaMobCompat.location("mca",
+                "skins/clothing/normal/" + gender + "/none/" + variant + ".png");
+        if (exists == null || exists.test(noneCandidate)) {
+            return noneCandidate.toString();
+        }
+        return McaMobCompat.location("mca", "skins/clothing/normal/" + gender + "/none/0.png").toString();
+    }
+
+    /** Deterministic hair texture id for a detached undead view, verified against available resources. */
+    static String deterministicHair(UUID key, boolean female, Predicate<ResourceLocation> exists) {
+        String gender = female ? "female" : "male";
+        Random rng = new Random(key.getMostSignificantBits() * 29L ^ key.getLeastSignificantBits() ^ 0x4A18L);
+        int variant = rng.nextInt(DEFAULT_HAIR_VARIANTS);
+        ResourceLocation candidate = McaMobCompat.location("mca",
+                "skins/hair/" + gender + "/" + variant + ".png");
+        if (exists == null || exists.test(candidate)) {
+            return candidate.toString();
+        }
+        return McaMobCompat.location("mca", "skins/hair/" + gender + "/0.png").toString();
     }
 
     private static void applyPose(ZombieVillager actor, ZombieVillager view) {

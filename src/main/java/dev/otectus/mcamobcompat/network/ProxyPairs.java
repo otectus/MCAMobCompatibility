@@ -11,6 +11,8 @@ import dev.otectus.mcamobcompat.character.CharacterBridge;
 import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
+import dev.otectus.mcamobcompat.destiny.DestinyPackets;
+import dev.otectus.mcamobcompat.destiny.SettlementStartCoordinator;
 import dev.otectus.mcamobcompat.integration.ModIntegrations;
 import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.integration.vanilla.WitchAdapter;
@@ -85,7 +87,7 @@ import java.util.function.Supplier;
 public final class ProxyPairs {
 
     /** Bumped whenever the message shape changes; mismatched sides refuse to connect. */
-    public static final String PROTOCOL = "4";
+    public static final String PROTOCOL = "5";
 
     /** Upper bound on the adapters one policy message may carry, whatever a server sends. */
     static final int POLICY_LIMIT = 64;
@@ -247,6 +249,21 @@ public final class ProxyPairs {
                 .decoder(Policy::decode)
                 .consumerMainThread(ProxyPairs::receivePolicy)
                 .add();
+        CHANNEL.messageBuilder(DestinyPackets.Offer.class, 2, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(DestinyPackets.Offer::encode)
+                .decoder(DestinyPackets.Offer::decode)
+                .consumerMainThread(ProxyPairs::receiveDestinyOffer)
+                .add();
+        CHANNEL.messageBuilder(DestinyPackets.Select.class, 3, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(DestinyPackets.Select::encode)
+                .decoder(DestinyPackets.Select::decode)
+                .consumerMainThread(ProxyPairs::receiveDestinySelect)
+                .add();
+        CHANNEL.messageBuilder(DestinyPackets.Status.class, 4, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(DestinyPackets.Status::encode)
+                .decoder(DestinyPackets.Status::decode)
+                .consumerMainThread(ProxyPairs::receiveDestinyStatus)
+                .add();
     }
 
     private static void receive(Pair pair, Supplier<NetworkEvent.Context> context) {
@@ -257,6 +274,44 @@ public final class ProxyPairs {
     private static void receivePolicy(Policy policy, Supplier<NetworkEvent.Context> context) {
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
                 dev.otectus.mcamobcompat.client.ClientProxyPairs.acceptPolicy(policy));
+    }
+
+    private static void receiveDestinyOffer(DestinyPackets.Offer offer, Supplier<NetworkEvent.Context> context) {
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
+                dev.otectus.mcamobcompat.client.DestinyOfferClient.acceptOffer(offer));
+    }
+
+    private static void receiveDestinySelect(DestinyPackets.Select select, Supplier<NetworkEvent.Context> context) {
+        ServerPlayer sender = context.get().getSender();
+        if (sender != null) {
+            SettlementStartCoordinator.handleSelectPacket(sender, select);
+        }
+    }
+
+    private static void receiveDestinyStatus(DestinyPackets.Status status, Supplier<NetworkEvent.Context> context) {
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
+                dev.otectus.mcamobcompat.client.DestinyOfferClient.acceptStatus(status));
+    }
+
+    /** Server side: sends a player-scoped settlement start offer. */
+    public static void sendDestinyOffer(ServerPlayer player, DestinyPackets.Offer offer) {
+        if (player != null && offer != null) {
+            CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), offer);
+        }
+    }
+
+    /** Server side: sends settlement start progress/confirmation/completion feedback. */
+    public static void sendDestinyStatus(ServerPlayer player, DestinyPackets.Status status) {
+        if (player != null && status != null) {
+            CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), status);
+        }
+    }
+
+    /** Client side: submits a settlement selection or explicit citizenship confirmation to the server. */
+    public static void sendDestinySelect(DestinyPackets.Select select) {
+        if (select != null) {
+            CHANNEL.sendToServer(select);
+        }
     }
 
     // ---------------------------------------------------------------- client-side cache (common types)
@@ -595,7 +650,8 @@ public final class ProxyPairs {
         boolean enabled = adapter != null && adapter.opensMcaInteraction();
         Set<Capability> capabilities = adapter == null ? Set.of() : adapter.capabilities(guard);
         boolean appearance = adapter != null && adapter.appearanceMode() == AppearanceMode.MCA
-                && capabilities.contains(Capability.MCA_APPEARANCE);
+                && capabilities.contains(Capability.MCA_APPEARANCE)
+                && !dev.otectus.mcamobcompat.integration.ambush.AmbushContext.keepsNativeAppearance(guard);
         return new Pair(entry == null ? proxy.getUUID() : entry.characterUuid(), proxy.getUUID(), proxy.getId(),
                 guard.getUUID(), guard.getId(), guard.level().dimension().location(),
                 entry == null ? 1 : entry.generation(), entry == null ? 0 : entry.appearanceRevision(),
