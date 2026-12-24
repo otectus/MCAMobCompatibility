@@ -80,6 +80,7 @@ public final class SettlementStartCoordinator {
     private record OfferedOption(
             String token,
             SettlementRule rule,
+            String rawLocation,
             ResourceLocation concreteStructure,
             ResourceLocation dimension,
             String expectedFaction,
@@ -347,6 +348,30 @@ public final class SettlementStartCoordinator {
                         "message.mcamobcompat.starts.confirm_required", List.of(option.expectedFaction()));
                 return;
             }
+        }
+
+        // Native global options (e.g. "somewhere") stay at the current position without searching.
+        if (option.nativeOption() && isGlobalNativeLocation(option.rawLocation())) {
+            SettlementLocator.cancel(player.getServer(), player.getUUID());
+            closeSessionAsSkipped(player);
+            McaBinding.finalizeMcaDestinyOnboarding(player);
+            sendStatus(player, session.sessionId, DestinyPackets.StatusKind.CANCELLED,
+                    option.token(), "", "", "", "message.mcamobcompat.starts.cancelled", List.of());
+            return;
+        }
+        if (option.concreteStructure() == null) {
+            if (option.rawLocation() != null && option.rawLocation().startsWith("#")) {
+                ResourceLocation tagId = ResourceLocation.tryParse(option.rawLocation().substring(1));
+                ResourceLocation dim = option.dimension() != null
+                        ? option.dimension() : McaMobCompat.location("minecraft", "overworld");
+                if (tagId != null) {
+                    handleManagedTagSelection(player, dim, tagId);
+                    return;
+                }
+            }
+            sendStatus(player, session.sessionId, DestinyPackets.StatusKind.FAILED_RETRY,
+                    option.token(), "", "", "", "message.mcamobcompat.starts.unknown_token", List.of());
+            return;
         }
 
         beginLocateAndCommit(player, session, option);
@@ -747,15 +772,15 @@ public final class SettlementStartCoordinator {
                 id -> structRegistry.containsKey(id),
                 dim -> server.getLevel(ResourceKey.create(Registries.DIMENSION, dim)) != null);
 
-        Map<String, OfferedOption> byToken = new LinkedHashMap<>();
-        Set<String> coveredKeys = new LinkedHashSet<>();
+        List<OfferedOption> managedOptions = new ArrayList<>();
+        Set<String> managedKeys = new LinkedHashSet<>();
 
         int seq = 0;
         for (SettlementRule rule : managed) {
             List<ResourceLocation> targets = expandRuleTargets(server, rule);
             for (ResourceLocation structId : targets) {
                 String dedupKey = SettlementCatalog.key(rule.dimension(), structId);
-                if (!coveredKeys.add(dedupKey)) {
+                if (!managedKeys.add(dedupKey)) {
                     continue;
                 }
                 String faction = rule.expectedFaction();
@@ -796,38 +821,91 @@ public final class SettlementStartCoordinator {
                     continue;
                 }
                 String token = "m_" + (++seq);
-                byToken.put(token, new OfferedOption(token, rule, structId, rule.dimension(),
+                managedOptions.add(new OfferedOption(token, rule, structId.toString(), structId, rule.dimension(),
                         faction, grants, valCost, elig, unavailReason, false));
             }
         }
 
-        // Merge native MCA destinations (deduplicating any structure already managed above, and protecting blocked ones).
+        // Preserve default MCA Destiny options first in MCA's original order (deduplicating managed structures
+        // and excluding hard-blocked unsafe sites), then append the new managed settlements right after them.
+        Map<String, OfferedOption> byToken = new LinkedHashMap<>();
+        Set<String> seenNative = new LinkedHashSet<>();
         for (McaBinding.NativeDestinyOption nativeOpt : McaBinding.nativeDestinyLocations(server)) {
-            String raw = nativeOpt.location();
-            ResourceLocation dim = ResourceLocation.tryParse(nativeOpt.dimension());
-            if (dim == null) dim = McaMobCompat.location("minecraft", "overworld");
-            ResourceLocation structId = raw.startsWith("#") ? null : ResourceLocation.tryParse(raw);
-            if (structId != null) {
-                String dedupKey = SettlementCatalog.key(dim, structId);
-                if (coveredKeys.contains(dedupKey)) {
-                    continue; // Already represented by the managed rule (never duplicated!)
-                }
-                Optional<SettlementRule> safetyRule = SettlementCatalog.findRule(dim, structId);
-                if (safetyRule.isPresent() && (safetyRule.get().protectedBlocked() || !safetyRule.get().enabled())) {
-                    continue; // Protected unsafe site excluded from merged picker!
-                }
-                coveredKeys.add(dedupKey);
-                SettlementRule synth = new SettlementRule(
-                        McaMobCompat.id("native/" + structId.getNamespace() + "/" + structId.getPath()),
-                        true, List.of(), dim, structId, null,
-                        nativeOpt.translationKey().isEmpty() ? "" : nativeOpt.translationKey(),
-                        SettlementRule.humanize(structId),
-                        structId.getNamespace(), ArrivalStrategy.PUBLIC_PATH, true, 24, BlockPos.ZERO,
-                        "none", "", true, false, "", SettlementRule.Source.NATIVE_MCA, structId.getNamespace());
-                String token = "n_" + (++seq);
-                byToken.put(token, new OfferedOption(token, synth, structId, dim, "", false,
-                        ValarianStartCost.FREE_START, DestinyPackets.Eligibility.AVAILABLE, "", true));
+            String raw = nativeOpt.location() == null ? "" : nativeOpt.location().trim();
+            if (raw.isEmpty()) {
+                continue;
             }
+            String dimStr = nativeOpt.dimension() == null ? "" : nativeOpt.dimension().trim();
+            boolean global = isGlobalNativeLocation(raw) || dimStr.isEmpty();
+            ResourceLocation dim = global ? null : ResourceLocation.tryParse(dimStr);
+            if (!global && dim == null) {
+                dim = McaMobCompat.location("minecraft", "overworld");
+            }
+            String nativeDedupKey = (dim == null ? "" : dim.toString()) + "|" + raw;
+            if (!seenNative.add(nativeDedupKey)) {
+                continue;
+            }
+
+            if (global && isGlobalNativeLocation(raw)) {
+                String path = mcaLocationPath(raw);
+                SettlementRule synth = new SettlementRule(
+                        McaMobCompat.id("native/global/" + path),
+                        true, List.of(), McaMobCompat.location("minecraft", "overworld"), null, null,
+                        "gui.destiny." + path, prettifyMcaIdentifier(path),
+                        "minecraft", ArrivalStrategy.PUBLIC_PATH, true, 24, BlockPos.ZERO,
+                        "none", "", true, false, "", SettlementRule.Source.NATIVE_MCA, "minecraft");
+                String token = "n_" + (++seq);
+                byToken.put(token, new OfferedOption(token, synth, raw, null, null, "", false,
+                        ValarianStartCost.FREE_START, DestinyPackets.Eligibility.AVAILABLE, "", true));
+                continue;
+            }
+
+            if (raw.startsWith("#")) {
+                ResourceLocation tagId = ResourceLocation.tryParse(raw.substring(1));
+                if (tagId == null) {
+                    continue;
+                }
+                String path = mcaLocationPath(raw);
+                SettlementRule synth = new SettlementRule(
+                        McaMobCompat.id("native/tag/" + tagId.getNamespace() + "/" + tagId.getPath()),
+                        true, List.of(), dim != null ? dim : McaMobCompat.location("minecraft", "overworld"),
+                        null, tagId,
+                        "gui.destiny." + path, prettifyMcaIdentifier(path),
+                        tagId.getNamespace(), ArrivalStrategy.PUBLIC_PATH, true, 24, BlockPos.ZERO,
+                        "none", "", true, false, "", SettlementRule.Source.NATIVE_MCA, tagId.getNamespace());
+                String token = "n_" + (++seq);
+                byToken.put(token, new OfferedOption(token, synth, raw, null, dim, "", false,
+                        ValarianStartCost.FREE_START, DestinyPackets.Eligibility.AVAILABLE, "", true));
+                continue;
+            }
+
+            ResourceLocation structId = ResourceLocation.tryParse(raw);
+            if (structId == null) {
+                continue;
+            }
+            ResourceLocation checkDim = dim != null ? dim : McaMobCompat.location("minecraft", "overworld");
+            String dedupKey = SettlementCatalog.key(checkDim, structId);
+            if (managedKeys.contains(dedupKey)) {
+                continue; // Already represented by the managed rule (never duplicated!)
+            }
+            Optional<SettlementRule> safetyRule = SettlementCatalog.findRule(checkDim, structId);
+            if (safetyRule.isPresent() && (safetyRule.get().protectedBlocked() || !safetyRule.get().enabled())) {
+                continue; // Protected unsafe site excluded from Destiny picker!
+            }
+            String path = mcaLocationPath(raw);
+            SettlementRule synth = new SettlementRule(
+                    McaMobCompat.id("native/" + structId.getNamespace() + "/" + structId.getPath()),
+                    true, List.of(), checkDim, structId, null,
+                    "gui.destiny." + path, prettifyMcaIdentifier(path),
+                    structId.getNamespace(), ArrivalStrategy.PUBLIC_PATH, true, 24, BlockPos.ZERO,
+                    "none", "", true, false, "", SettlementRule.Source.NATIVE_MCA, structId.getNamespace());
+            String token = "n_" + (++seq);
+            byToken.put(token, new OfferedOption(token, synth, raw, structId, dim, "", false,
+                    ValarianStartCost.FREE_START, DestinyPackets.Eligibility.AVAILABLE, "", true));
+        }
+
+        for (OfferedOption managedOpt : managedOptions) {
+            byToken.put(managedOpt.token(), managedOpt);
         }
 
         return new ActiveSession(UUID.randomUUID(), player.getUUID(), rev, expires, firstStartEligible,
@@ -842,15 +920,20 @@ public final class SettlementStartCoordinator {
                     ? ValarianMembershipProvider.nativeCostSummary(opt.expectedFaction())
                     : "Free starter citizenship")
                     : "";
-            String arrivalHint = opt.rule().arrivalStrategy() == ArrivalStrategy.ENTRANCE
+            String arrivalHint = opt.nativeOption() ? ""
+                    : (opt.rule().arrivalStrategy() == ArrivalStrategy.ENTRANCE
                     ? "destiny.mcamobcompat.arrival.entrance"
-                    : "destiny.mcamobcompat.arrival.public_path";
+                    : "destiny.mcamobcompat.arrival.public_path");
+            String structureStr = opt.rawLocation() != null && !opt.rawLocation().isEmpty()
+                    ? opt.rawLocation()
+                    : (opt.concreteStructure() != null ? opt.concreteStructure().toString() : "");
+            String dimStr = opt.dimension() != null ? opt.dimension().toString() : "";
             entries.add(new DestinyPackets.Entry(
                     opt.token(),
                     opt.rule().sourceModId(),
                     SettlementCatalog.readableModName(opt.rule().sourceModId()),
-                    opt.concreteStructure().toString(),
-                    opt.dimension().toString(),
+                    structureStr,
+                    dimStr,
                     opt.rule().labelKey(),
                     opt.rule().labelFallback(),
                     opt.rule().group(),
@@ -865,6 +948,40 @@ public final class SettlementStartCoordinator {
         }
         return new DestinyPackets.Offer(session.sessionId, session.catalogRevision, session.expiresAtTick,
                 allowTp, false, entries);
+    }
+
+    static boolean isGlobalNativeLocation(String raw) {
+        return raw != null && ("somewhere".equalsIgnoreCase(raw.trim()) || "random".equalsIgnoreCase(raw.trim()));
+    }
+
+    /** Matches MCA's {@code DestinyScreen#getPath(String)} so native labels resolve MCA's {@code gui.destiny.*} keys. */
+    static String mcaLocationPath(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        String trimmed = raw.trim();
+        int colon = trimmed.lastIndexOf(':');
+        String path = colon >= 0 && colon + 1 < trimmed.length() ? trimmed.substring(colon + 1) : trimmed;
+        return path.startsWith("#") ? path.substring(1) : path;
+    }
+
+    /** Matches MCA's {@code DestinyScreen#prettifyIdentifier(String)} fallback formatting. */
+    static String prettifyMcaIdentifier(String id) {
+        if (id == null || id.isBlank()) {
+            return "Settlement";
+        }
+        String[] parts = id.split("[_\\-/]+");
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (p.isEmpty()) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+            sb.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+        }
+        return sb.length() == 0 ? id : sb.toString();
     }
 
     private static List<ResourceLocation> expandRuleTargets(MinecraftServer server, SettlementRule rule) {
@@ -932,9 +1049,9 @@ public final class SettlementStartCoordinator {
 
     private static OfferedOption findOptionByStructure(ActiveSession session, ResourceLocation dim,
                                                        ResourceLocation structId) {
-        if (session == null) return null;
+        if (session == null || dim == null || structId == null) return null;
         for (OfferedOption opt : session.optionsByToken.values()) {
-            if (opt.dimension().equals(dim) && opt.concreteStructure().equals(structId)) {
+            if (dim.equals(opt.dimension()) && structId.equals(opt.concreteStructure())) {
                 return opt;
             }
         }

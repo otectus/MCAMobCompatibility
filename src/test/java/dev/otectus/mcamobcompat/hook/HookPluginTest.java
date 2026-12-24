@@ -236,11 +236,45 @@ class HookPluginTest {
 
         assertFalse(Hooks.armed(Hooks.MCA_DESTINY_CLIENT));
         Hooks.recordInjections("mcamobcompat$destinySetPage", "a.DestinyScreen", 1);
+        Hooks.recordInjections("mcamobcompat$destinyRender", "a.DestinyScreen", 1);
+        Hooks.recordInjections("mcamobcompat$destinyShouldDrawEntity", "a.DestinyScreen", 1);
+        assertFalse(Hooks.armed(Hooks.MCA_DESTINY_CLIENT),
+                "Missing destinyIsPauseScreen must keep client hook unarmed (prevents single-player search stall).");
+        Hooks.recordInjections("mcamobcompat$destinyIsPauseScreen", "a.DestinyScreen", 1);
         assertTrue(Hooks.armed(Hooks.MCA_DESTINY_CLIENT));
 
         assertFalse(Hooks.armed(Hooks.AMBUSH_INVASION_FILTER));
         Hooks.recordInjections("mcamobcompat$ambushInvasionResident", "com.tiyunsol.ambush.AmbushInvasionState", 1);
         assertTrue(Hooks.armed(Hooks.AMBUSH_INVASION_FILTER));
+    }
+
+    @Test
+    void mobAttentionAndInteractionCloseHooksArmCorrectly() {
+        assertFalse(Hooks.armed(Hooks.MOB_ATTENTION));
+        // Mojmap handler names.
+        Map<String, Integer> mojmapCounts = HookPlugin.countHandlers(transformed("net/minecraft/world/entity/Mob",
+                "mcamobcompat$mobAttentionBefore", "mcamobcompat$mobAttentionAfter"));
+        assertEquals(1, mojmapCounts.get("mcamobcompat$mobAttentionBefore"));
+        assertEquals(1, mojmapCounts.get("mcamobcompat$mobAttentionAfter"));
+        Hooks.recordInjections("mcamobcompat$mobAttentionBefore", "net.minecraft.world.entity.Mob", 1);
+        assertFalse(Hooks.armed(Hooks.MOB_ATTENTION), "Missing after-controls hook must keep MOB_ATTENTION unarmed.");
+        Hooks.recordInjections("mcamobcompat$mobAttentionAfter", "net.minecraft.world.entity.Mob", 1);
+        assertTrue(Hooks.armed(Hooks.MOB_ATTENTION));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MOB_ATTENTION)));
+
+        // Forge SRG suffixed handler names must also match via substring counting.
+        Hooks.resetForTest();
+        Map<String, Integer> srgCounts = HookPlugin.countHandlers(transformed("net/minecraft/world/entity/Mob",
+                "mcamobcompat$mobAttentionBeforeSrg", "mcamobcompat$mobAttentionAfterSrg"));
+        assertEquals(1, srgCounts.get("mcamobcompat$mobAttentionBefore"));
+        assertEquals(1, srgCounts.get("mcamobcompat$mobAttentionAfter"));
+        srgCounts.forEach((h, c) -> Hooks.recordInjections(h, "net.minecraft.world.entity.Mob", c));
+        assertTrue(Hooks.armed(Hooks.MOB_ATTENTION));
+
+        assertFalse(Hooks.armed(Hooks.MCA_INTERACTION_CLOSE));
+        Hooks.recordInjections("mcamobcompat$interactionClose", "a.InteractionCloseRequest", 1);
+        assertTrue(Hooks.armed(Hooks.MCA_INTERACTION_CLOSE));
+        assertTrue(Hooks.CONTRACTS.stream().anyMatch(contract -> contract.id().equals(Hooks.MCA_INTERACTION_CLOSE)));
     }
 
 }

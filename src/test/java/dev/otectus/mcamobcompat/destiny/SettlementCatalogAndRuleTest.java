@@ -199,4 +199,17 @@ class SettlementCatalogAndRuleTest {
             SettlementStartCoordinator.clear(null);
         }
     }
+
+    @Test
+    void nativeDestinyLocationPathAndGlobalDetectionMatchMca() {
+        assertTrue(SettlementStartCoordinator.isGlobalNativeLocation("somewhere"));
+        assertTrue(SettlementStartCoordinator.isGlobalNativeLocation("random"));
+        assertFalse(SettlementStartCoordinator.isGlobalNativeLocation("minecraft:village_plains"));
+
+        assertEquals("somewhere", SettlementStartCoordinator.mcaLocationPath("somewhere"));
+        assertEquals("shipwreck_beached", SettlementStartCoordinator.mcaLocationPath("minecraft:shipwreck_beached"));
+        assertEquals("village_plains", SettlementStartCoordinator.mcaLocationPath("minecraft:village_plains"));
+        assertEquals("village", SettlementStartCoordinator.mcaLocationPath("#minecraft:village"));
+        assertEquals("Village Plains", SettlementStartCoordinator.prettifyMcaIdentifier("village_plains"));
+    }
 }

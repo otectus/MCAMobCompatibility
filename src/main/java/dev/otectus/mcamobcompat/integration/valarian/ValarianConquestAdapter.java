@@ -209,6 +209,11 @@ public final class ValarianConquestAdapter extends NativeCharacterAdapter {
     }
 
     @Override
+    public boolean socialPauseInterrupted(Mob actor) {
+        return actor != null && actor.getTarget() != null;
+    }
+
+    @Override
     public SocialAccess socialAccess(Mob actor, ServerPlayer player) {
         if (actor == null || !actor.isAlive() || actor.isRemoved()) {
             return SocialAccess.refused(VanillaPolicy.ACTOR_UNAVAILABLE);

@@ -391,7 +391,9 @@ public final class GuardBridgeHandler {
         GuardProxySync.noteInteraction(actor, player.getUUID());
         // Queued hearts reach MCA before its screen reads them, rather than on the next heartbeat.
         GuardIdentityStore.synchronize(actor);
-        cancel(event, forward(serverPlayer, proxy, event.getHand()));
+        InteractionResult forwarded = forward(serverPlayer, proxy, event.getHand());
+        dev.otectus.mcamobcompat.character.InteractionAttention.onInteractionForwarded(actor, proxy, serverPlayer);
+        cancel(event, forwarded);
     }
 
     /**

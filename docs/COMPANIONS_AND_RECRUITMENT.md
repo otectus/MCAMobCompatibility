@@ -133,7 +133,7 @@ Right-click a bridged character with MCA's **Villager Editor**, **Comb** (`mca:c
 - **Idle head-turning (`0.3.8+`):** Vanilla look-at-mob AI goals skip hidden proxy persons so guards, recruits, Pillagers, and other bridged characters turn their heads toward players and surroundings normally instead of staring fixed in one direction.
 - **Role greetings (`[characters] roleDialogue`):** Guards, recruits, workers, and cooks greet the player they serve with role-aware MCA dialogue lines while continuing smoothly into MCA's normal dialogue menu.
 - **MCA Villager Voices (`[voices]` client config):** Actors rendered as MCA persons speak with MCA's gendered and pitched villager voices (`hurt`, `scream`, `yes`, `no`, `celebrate`, sleeping `snore`, and silent idle ticks), honoring MCA's `useMCAVoices` and `useVanillaVoices` settings.
-- **Social pause (`[characters] socialPause`):** Optional server toggle (default `false`) that briefly holds a recruit or worker still for up to 30 seconds while you talk to them.
+- **Interaction attention (`[characters] holdDuringInteraction`, default `true`):** Keeps supported non-hostile bridged characters stationary and smoothly facing the interacting player for the entire duration of an MCA screen or MCA: Conversations session (including chat mode), while leaving threat detection, floating, and combat emergencies active so mobs release immediately on hostility, damage, fire/drowning/creeper threats, range exit, disconnect, or session close.
 
 ### MCA addon ecosystem & crossfire
 

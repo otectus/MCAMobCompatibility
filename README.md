@@ -379,7 +379,7 @@ defend an MCA villager.
 - **`characters.playerEnlistment`** (boolean, default: on) — Let players give an MCA adult a native role with `/mcamobcompat character enlist`, through the native mod's own hiring, payment and ownership.
 - **`characters.playerCivilianReturn`** (boolean, default: on) — Let an NPC's owner, or whoever enlisted it, send an enlisted MCA person home with `/mcamobcompat character release`. Operators always may.
 - **`characters.forwardMcaCommands`** (boolean, default: on) — Carry out MCA's Follow, Stay and Move buttons through the native mod's own orders and ownership rules. Off: those buttons do nothing to the NPC.
-- **`characters.socialPause`** (boolean, default: off) — Hold a recruit or worker still for up to 30 seconds while a player talks to it through MCA's screen. Released by distance, damage, a target or the time limit; its native order resumes afterwards.
+- **`characters.holdDuringInteraction`** (boolean, default: on) — Keep supported non-hostile characters stationary and facing the interacting player for the full duration of an MCA interaction or MCA: Conversations session, releasing immediately on close, disconnect, range exit, hostility, or emergencies so normal AI and native orders resume untouched.
 - **`characters.roleOutfits`** (boolean, default: on, 0.3.1) — Show a serving recruit, worker, noble or cook in a role outfit drawn over their own clothes (the saved person's clothes stay untouched).
 - **`characters.roleDialogue`** (boolean, default: on, 0.3.1) — Give serving guards, recruits, workers and cooks role-aware MCA greetings when talking to the player they serve.
 

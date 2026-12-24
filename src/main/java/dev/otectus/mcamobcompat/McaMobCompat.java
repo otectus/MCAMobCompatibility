@@ -145,6 +145,9 @@ public final class McaMobCompat {
                     if (!SurrenderConfig.enabled()) {
                         SurrenderSystem.onFeatureDisabled(server);
                     }
+                    if (!ConfigAccess.bool(McaMobCompatConfig.SERVER.holdDuringInteraction, true)) {
+                        dev.otectus.mcamobcompat.character.InteractionAttention.onConfigDisabled();
+                    }
                     ProxyPairs.broadcastPolicy(server);
                 });
             }

@@ -149,7 +149,7 @@ parity and is never enabled).
   `enabled`, `appearance`, `allowSettlement`, `includeVinery`. `[sea_dwellers]` (0.3.5): `mcaCharacters`, `mcaInteraction`,
   `useAquaticMcaAppearance` (default `false`), `blockVillagerConversion`, `showNameTag`. `[irons_spellbooks]` (0.3.6): `wizardMerchants`, `appearance`. `[ribbits]`, `[guard_ribbits]`, `[kobolds]`, `[dwarfs_tyranny]`, `[goblins_tyranny]` (0.3.8): `mcaCharacters` (default `true`), `use*McaAppearance` (default `false`), `showNameTag` (default `false`), supporting all four behavior×appearance combinations including visual-only mode. `[characters]`: `editorPermission`, `editorAdminPermissionLevel`,
   `editorSessionMinutes`, `playerEnlistment`, `playerCivilianReturn`, `forwardMcaCommands`,
-  `socialPause`, `roleOutfits`, `roleDialogue`. `[carry_on]`: `carryCharacters`. Other sections: `[chores]` (hunting restraint, five options), `[threats]` (creeper
+  `holdDuringInteraction`, `roleOutfits`, `roleDialogue`. `[carry_on]`: `carryCharacters`. Other sections: `[chores]` (hunting restraint, five options), `[threats]` (creeper
   awareness, five options), `[mounts] npcRidingPolicy`, `[combat]` (`protectAlliedFire`,
   `protectNeutralCivilians`), and the per-mod recognitions `[swem]`, `[genetic_animals]`,
   `[dragn_livestock]`, `[icys_better_horses]`, `[alexs_mobs]`. COMMON `[modules]` also includes `seaDwellers`, `vinery`, `ribbits`, `guardRibbits`, `kobolds`, `dwarfsTyranny`, `goblinsTyranny`, `carryOn`,

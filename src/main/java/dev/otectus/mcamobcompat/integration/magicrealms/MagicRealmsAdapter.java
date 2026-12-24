@@ -203,6 +203,18 @@ public final class MagicRealmsAdapter extends NativeCharacterAdapter {
     }
 
     @Override
+    public boolean socialPauseInterrupted(Mob actor) {
+        if (actor == null) {
+            return false;
+        }
+        if (isHostileTo(actor, null)) {
+            return true;
+        }
+        return isMercenary(actor)
+                && (MagicRealmsReflection.isStunned(actor) || MagicRealmsReflection.isInCombat(actor));
+    }
+
+    @Override
     public SocialAccess socialAccess(Mob actor, ServerPlayer player) {
         if (actor == null || !actor.isAlive() || actor.isRemoved()) {
             return SocialAccess.refused(VanillaPolicy.ACTOR_UNAVAILABLE);

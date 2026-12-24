@@ -25,15 +25,15 @@ dev.otectus.mcamobcompat                             3 files
 dev.otectus.mcamobcompat.api                         9 files
 dev.otectus.mcamobcompat.api.event                   8 files
 dev.otectus.mcamobcompat.bridge                      12 files
-dev.otectus.mcamobcompat.character                   49 files
+dev.otectus.mcamobcompat.character                   53 files
 dev.otectus.mcamobcompat.classification              7 files
-dev.otectus.mcamobcompat.client                      24 files
+dev.otectus.mcamobcompat.client                      25 files
 dev.otectus.mcamobcompat.combat                      3 files
 dev.otectus.mcamobcompat.command                     3 files
 dev.otectus.mcamobcompat.destiny                     17 files
 dev.otectus.mcamobcompat.event                       16 files
 dev.otectus.mcamobcompat.hook                        2 files
-dev.otectus.mcamobcompat.hook.mixin                  15 files
+dev.otectus.mcamobcompat.hook.mixin                  16 files
 dev.otectus.mcamobcompat.integration                 4 files
 dev.otectus.mcamobcompat.integration.alexsmobs       1 file
 dev.otectus.mcamobcompat.integration.ambush          7 files
@@ -100,6 +100,8 @@ _No datagen providers detected — assets and data JSON are hand-written._
 Run `check_mod.py` for a full consistency check (missing models, lang keys, textures).
 
 <!-- MODMAP:AUTO:END — everything below is hand-maintained and preserved -->
+
+
 
 
 

@@ -61,7 +61,6 @@ public final class VisitingVillagersAdapter extends NativeCharacterAdapter {
     private static final Set<String> CHILD_BLOCKED_COMMANDS = Set.of(
             "flirt", "kiss", "hug", "propose", "marry", "procreate", "divorce", "engage", "ask_to_marry");
 
-    private static final int PAUSE_TICKS = 200;
     private static final double SLEEP_CHECK_RADIUS_SQR = 625.0D;
 
     private VisitingVillagersAdapter() {
@@ -168,11 +167,6 @@ public final class VisitingVillagersAdapter extends NativeCharacterAdapter {
     @Override
     public ResourceLocation identityProfession(Mob actor, CharacterOrigin origin, String civilianProfession) {
         return GuardProxy.NO_PROFESSION;
-    }
-
-    @Override
-    public int socialPauseTicks(Mob actor) {
-        return PAUSE_TICKS;
     }
 
     @Override

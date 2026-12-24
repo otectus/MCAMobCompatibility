@@ -127,6 +127,8 @@ public final class GuardDamageRelayHandler {
         if (proxy == null || !proxy.isAlive()) {
             return;
         }
+        dev.otectus.mcamobcompat.character.InteractionAttention.onActorDamaged(
+                guard, responsible(event.getSource()) instanceof LivingEntity);
         if (!socialConsequences(guard, event.getSource())) {
             return;
         }

@@ -582,7 +582,7 @@ public final class McaMobCompatConfig {
         public final ModConfigSpec.BooleanValue playerEnlistment;
         public final ModConfigSpec.BooleanValue playerCivilianReturn;
         public final ModConfigSpec.BooleanValue forwardMcaCommands;
-        public final ModConfigSpec.BooleanValue socialPause;
+        public final ModConfigSpec.BooleanValue holdDuringInteraction;
         public final ModConfigSpec.BooleanValue roleOutfits;
         public final ModConfigSpec.BooleanValue roleDialogue;
 
@@ -1333,11 +1333,12 @@ public final class McaMobCompatConfig {
                     .comment("Carry out MCA's Follow, Stay and Move buttons through the native mod's own",
                             "orders, with its own ownership rules. Off: those buttons do nothing to the NPC.")
                     .define("forwardMcaCommands", true);
-            socialPause = builder
-                    .comment("Hold a recruit or worker still for up to 30 seconds while a player talks to it",
-                            "through MCA's screen. Released by distance, damage or the time limit; its",
-                            "native order resumes afterwards.")
-                    .define("socialPause", false);
+            holdDuringInteraction = builder
+                    .comment("Keep supported non-hostile bridged characters stationary and facing the player",
+                            "for the entire duration of an active MCA interaction or MCA: Conversations session.",
+                            "Threat detection, floating, and combat/emergency reactions remain active and release",
+                            "the hold immediately on hostility, damage, danger, range exit, disconnect, or close.")
+                    .define("holdDuringInteraction", true);
             roleOutfits = builder
                     .comment("Show a serving character's role by an outfit drawn over their own clothes:",
                             "recruits, workers, nobles and cooks. Drawn only; the person's own clothes,",

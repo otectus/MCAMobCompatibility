@@ -3,6 +3,7 @@ package dev.otectus.mcamobcompat.bridge;
 import dev.otectus.mcamobcompat.character.CharacterActions;
 import dev.otectus.mcamobcompat.character.CharacterCommandRouter;
 import dev.otectus.mcamobcompat.character.CharacterSync;
+import dev.otectus.mcamobcompat.character.InteractionAttention;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.Residency;
@@ -132,6 +133,7 @@ public final class GuardProxySync {
     /** Forgets an actor's transient state, so the maps cannot outlive the world's NPCs. */
     public static void forget(Mob guard) {
         if (guard != null) {
+            InteractionAttention.release(guard);
             ProxyEffects.forget(guard);
             TownsteadNeedsController.forget(guard.getUUID());
             CharacterCommandRouter.forget(guard);
@@ -147,6 +149,7 @@ public final class GuardProxySync {
      */
     public static void forgetTransientOnUnload(Mob guard) {
         if (guard != null) {
+            InteractionAttention.release(guard);
             forgetTransientOnUnload(guard.getUUID());
         }
     }
@@ -218,6 +221,7 @@ public final class GuardProxySync {
     public static void clearLevel(ServerLevel level) {
         if (level != null) {
             TICKED_PAIRS.remove(level);
+            InteractionAttention.onLevelUnload(level);
         }
     }
 
@@ -225,6 +229,7 @@ public final class GuardProxySync {
     public static void clear() {
         TICKED_PAIRS.clear();
         EFFECTS_CHANGED.clear();
+        InteractionAttention.clear();
         ProxyEffects.clear();
         TownsteadNeedsController.clear();
         CharacterCommandRouter.clear();
@@ -281,18 +286,19 @@ public final class GuardProxySync {
         } else {
             mirrorTargets(guard, proxy, mirroring, adapter);
         }
-        if (mirroring && adapter.relaysNavigation()) {
+        if (!suspended) {
+            ProxyEffects.tick(guard, proxy, actorTick % SLOW_INTERVAL == 0);
+        }
+        InteractionAttention.tickPair(level, guard, proxy);
+        boolean holdingMovement = InteractionAttention.isHoldingMovement(guard);
+        if (mirroring && adapter.relaysNavigation() && !holdingMovement) {
             relayNavigation(guard, proxy);
         } else if (!proxy.getNavigation().isDone()) {
             // Nobody may walk an identity, and its own path must not be left to look like an order.
             proxy.getNavigation().stop();
         }
-        if (!suspended) {
-            ProxyEffects.tick(guard, proxy, actorTick % SLOW_INTERVAL == 0);
-        }
         TownsteadNeedsController.tick(level, guard, proxy, owner, socialActive, suspended);
-        CharacterCommandRouter.tickPause(guard);
-        if (mirroring && !suspended) {
+        if (mirroring && !suspended && !holdingMovement) {
             adapter.tickOrders(guard);
         }
         if (owner != null && owner.closesOvertakenSessions() && actorTick % 4 == 0) {

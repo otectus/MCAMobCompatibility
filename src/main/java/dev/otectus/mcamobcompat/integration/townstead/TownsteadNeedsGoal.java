@@ -3,7 +3,7 @@ package dev.otectus.mcamobcompat.integration.townstead;
 import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.bridge.ProxyEffects;
 import dev.otectus.mcamobcompat.character.CharacterCommand;
-import dev.otectus.mcamobcompat.character.CharacterCommandRouter;
+import dev.otectus.mcamobcompat.character.InteractionAttention;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.integration.recruits.RecruitsBinding;
@@ -646,7 +646,7 @@ public final class TownsteadNeedsGoal extends Goal {
         if (actor instanceof Merchant merchant && merchant.getTradingPlayer() != null) {
             return false;
         }
-        return !ProxyEffects.isHeld(actor) && !CharacterCommandRouter.isPaused(actor);
+        return !ProxyEffects.isHeld(actor) && !InteractionAttention.isAttending(actor);
     }
 
     private boolean hasActiveOrder() {
