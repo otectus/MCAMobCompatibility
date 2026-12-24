@@ -340,11 +340,6 @@ public final class IllagerAdapter extends NativeCharacterAdapter {
     }
 
     @Override
-    public int socialPauseTicks(Mob actor) {
-        return 0;
-    }
-
-    @Override
     public boolean relaysSocialConsequences(Mob actor, Entity attacker) {
         return false;
     }

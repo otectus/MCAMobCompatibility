@@ -146,7 +146,7 @@ mod (`CharacterGameTests` is in the core namespace).
   `showNameTag` (default `false`), supporting all four behavior×appearance combinations including
   visual-only mode. `[characters]`:
   `editorPermission`, `editorAdminPermissionLevel`, `editorSessionMinutes`, `playerEnlistment`,
-  `playerCivilianReturn`, `forwardMcaCommands`, `socialPause`, `roleOutfits`, `roleDialogue`.
+  `playerCivilianReturn`, `forwardMcaCommands`, `holdDuringInteraction`, `roleOutfits`, `roleDialogue`.
   `[carry_on]`: `carryCharacters`. Other sections: `[chores]` (hunting
   restraint, five options), `[threats]` (creeper awareness, five options), `[mounts] npcRidingPolicy`,
   `[combat]` (`protectAlliedFire`, `protectNeutralCivilians`), and the per-mod recognitions `[swem]`,

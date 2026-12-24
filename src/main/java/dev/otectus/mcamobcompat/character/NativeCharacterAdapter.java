@@ -312,14 +312,9 @@ public abstract class NativeCharacterAdapter {
     }
 
     /**
-     * How long, in ticks, a social pause may hold this actor while a player talks to it, when the server
-     * allows pauses at all; zero for never. The default is 0.3.0's thirty seconds.
+     * Whether an active interaction attention hold must end now because the actor's own business
+     * or emergency comes first (native trading, spellcasting, fleeing, combat, restraint, stun).
      */
-    public int socialPauseTicks(Mob actor) {
-        return 600;
-    }
-
-    /** Whether a held social pause must end now because the actor's own business comes first: danger, trade. */
     public boolean socialPauseInterrupted(Mob actor) {
         return false;
     }

@@ -65,12 +65,6 @@ public final class CharacterCommandRouter {
      */
     private static final String KEY_APPLIED_MOVE = "mcamobcompat:applied_move";
 
-    /** Longest social pause: thirty seconds. */
-    private static final long PAUSE_TICKS = 600L;
-
-    /** Distance at which a social pause ends, squared. */
-    private static final double PAUSE_RANGE_SQR = 8.0D * 8.0D;
-
     /** How far an order's sender may be from the actor: MCA's own screen is used within this. */
     private static final double ORDER_RANGE_SQR = 16.0D * 16.0D;
 
@@ -80,16 +74,10 @@ public final class CharacterCommandRouter {
     /** The movement intent the heartbeat fallback last saw applied, per actor. */
     private static final Map<UUID, String> LAST_MOVE = new ConcurrentHashMap<>();
 
-    /** Actors held still while a player talks to them. */
-    private static final Map<UUID, Pause> PAUSES = new ConcurrentHashMap<>();
-
     /** The native order MCA last would not take on each actor's person, by actor UUID: not offered again until it changes. */
     private static final Map<UUID, String> MCA_REFUSED = new ConcurrentHashMap<>();
 
     private static final AtomicLong SEQUENCE = new AtomicLong();
-
-    private record Pause(UUID player, long until) {
-    }
 
     private record Order(UUID player, CharacterCommand command, long tick, long sequence) {
     }
@@ -242,6 +230,7 @@ public final class CharacterCommandRouter {
         }
         McaBinding.stopInteracting(identity);
         McaBinding.clearInteractingPlayer(identity);
+        InteractionAttention.onCommandReleased(actor);
         adapter.openNativeControls(player, actor);
         return Boolean.FALSE;
     }
@@ -277,6 +266,7 @@ public final class CharacterCommandRouter {
         }
         remember(actor, identity, intent(CharacterCommand.MOVE, null));
         identity.getPersistentData().remove(KEY_FOLLOW_TARGET);
+        InteractionAttention.onCommandReleased(actor);
         return null;
     }
 
@@ -561,46 +551,26 @@ public final class CharacterCommandRouter {
         identity.getPersistentData().putString(KEY_APPLIED_MOVE, intent);
     }
 
-    // --------------------------------------------------------------------------------- social pause
+    // --------------------------------------------------------------------------------- interaction attention shims
 
-    /** Starts a social pause, when the server wants one, for a player who opened this actor's MCA screen. */
+    /**
+     * Compatibility entry point retained for existing callers/tests: refreshes interaction attention
+     * when {@code actor}'s hidden identity already has an active MCA session for {@code player}.
+     */
     public static void noteInteraction(Mob actor, UUID player) {
-        if (actor == null || player == null
-                || dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksSocialPause(actor)) {
+        if (actor == null || player == null || actor.getServer() == null) {
             return;
         }
-        NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
-        long ticks = adapter == null ? 0L : Math.min(PAUSE_TICKS, (long) adapter.socialPauseTicks(actor));
-        if (ticks > 0 && ConfigAccess.bool(McaMobCompatConfig.SERVER.socialPause, false)
-                && !adapter.socialPauseInterrupted(actor)) {
-            PAUSES.put(actor.getUUID(), new Pause(player, actor.level().getGameTime() + ticks));
+        Villager proxy = GuardProxy.proxyOf(actor);
+        ServerPlayer serverPlayer = actor.getServer().getPlayerList().getPlayer(player);
+        if (proxy != null && serverPlayer != null) {
+            InteractionAttention.onInteractionForwarded(actor, proxy, serverPlayer);
         }
     }
 
-    /** Whether {@code actor} is currently paused for an open MCA conversation. */
+    /** Whether {@code actor} is currently held stationary for an open MCA interaction or conversation. */
     public static boolean isPaused(Mob actor) {
-        return actor != null && PAUSES.containsKey(actor.getUUID());
-    }
-
-    /** Holds a paused actor still for this tick, or ends the pause. */
-    public static void tickPause(Mob actor) {
-        Pause pause = PAUSES.get(actor.getUUID());
-        if (pause == null) {
-            return;
-        }
-        MinecraftServer server = actor.getServer();
-        ServerPlayer player = server == null ? null : server.getPlayerList().getPlayer(pause.player());
-        NativeCharacterAdapter adapter = NativeCharacterAdapters.bridging(actor);
-        if (player == null || player.level() != actor.level() || actor.level().getGameTime() > pause.until()
-                || actor.hurtTime > 0 || actor.getTarget() != null || player.distanceToSqr(actor) > PAUSE_RANGE_SQR
-                || adapter == null || adapter.socialPauseInterrupted(actor)
-                || dev.otectus.mcamobcompat.integration.ambush.AmbushContext.blocksSocialPause(actor)) {
-            // Danger and the actor's own business always come first; a switched-off integration holds nobody.
-            PAUSES.remove(actor.getUUID());
-            return;
-        }
-        actor.getNavigation().stop();
-        actor.getLookControl().setLookAt(player, 30.0F, 30.0F);
+        return InteractionAttention.isHoldingMovement(actor);
     }
 
     /** Forgets an actor's transient state. */
@@ -609,15 +579,14 @@ public final class CharacterCommandRouter {
             UUID id = actor.getUUID();
             LAST_ORDER.remove(id);
             LAST_MOVE.remove(id);
-            PAUSES.remove(id);
             MCA_REFUSED.remove(id);
+            InteractionAttention.release(actor);
         }
     }
 
     public static void clear() {
         LAST_ORDER.clear();
         LAST_MOVE.clear();
-        PAUSES.clear();
         MCA_REFUSED.clear();
     }
 }

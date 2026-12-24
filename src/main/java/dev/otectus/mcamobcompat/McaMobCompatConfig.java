@@ -582,7 +582,7 @@ public final class McaMobCompatConfig {
         public final ForgeConfigSpec.BooleanValue playerEnlistment;
         public final ForgeConfigSpec.BooleanValue playerCivilianReturn;
         public final ForgeConfigSpec.BooleanValue forwardMcaCommands;
-        public final ForgeConfigSpec.BooleanValue socialPause;
+        public final ForgeConfigSpec.BooleanValue holdDuringInteraction;
         public final ForgeConfigSpec.BooleanValue roleOutfits;
         public final ForgeConfigSpec.BooleanValue roleDialogue;
 
@@ -1333,11 +1333,12 @@ public final class McaMobCompatConfig {
                     .comment("Carry out MCA's Follow, Stay and Move buttons through the native mod's own",
                             "orders, with its own ownership rules. Off: those buttons do nothing to the NPC.")
                     .define("forwardMcaCommands", true);
-            socialPause = builder
-                    .comment("Hold a recruit or worker still for up to 30 seconds while a player talks to it",
-                            "through MCA's screen. Released by distance, damage or the time limit; its",
-                            "native order resumes afterwards.")
-                    .define("socialPause", false);
+            holdDuringInteraction = builder
+                    .comment("Hold non-hostile bridged characters stationary and smoothly facing the interacting",
+                            "player for the duration of an MCA interaction or MCA: Conversations exchange.",
+                            "Immediately releases on menu close, conversation end, hostility, damage, danger,",
+                            "disconnect, death, dimension change, or moving out of range, restoring normal AI.")
+                    .define("holdDuringInteraction", true);
             roleOutfits = builder
                     .comment("Show a serving character's role by an outfit drawn over their own clothes:",
                             "recruits, workers, nobles and cooks. Drawn only; the person's own clothes,",

@@ -214,6 +214,11 @@ public final class TensuraAdapter extends NativeCharacterAdapter {
     }
 
     @Override
+    public boolean socialPauseInterrupted(Mob actor) {
+        return actor != null && (isCurrentlyHostile(actor) || TensuraBinding.readMerchant(actor).busyTrading());
+    }
+
+    @Override
     public SocialAccess socialAccess(Mob actor, ServerPlayer player) {
         if (actor == null || player == null) {
             return SocialAccess.refused("message.mcamobcompat.character.unavailable");

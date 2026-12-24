@@ -1,5 +1,6 @@
 package dev.otectus.mcamobcompat.surrender;
 
+import dev.otectus.mcamobcompat.character.InteractionAttention;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -48,9 +49,10 @@ public final class SurrenderCalmGoal extends Goal {
     @Override
     public void tick() {
         SurrenderCombat.interruptActiveCombat(mob);
-        Player nearest = mob.level().getNearestPlayer(mob, 8.0D);
-        if (nearest != null) {
-            mob.getLookControl().setLookAt(nearest, 30.0F, 30.0F);
+        Player attended = InteractionAttention.attendedPlayer(mob);
+        Player lookTarget = attended != null ? attended : mob.level().getNearestPlayer(mob, 8.0D);
+        if (lookTarget != null) {
+            mob.getLookControl().setLookAt(lookTarget, 30.0F, 30.0F);
         }
         if ((scanTicks++ % 10) == 0 && mob.level() instanceof ServerLevel level) {
             SurrenderCombat.disengageDefenders(level, mob, 16.0D);

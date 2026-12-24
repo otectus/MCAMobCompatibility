@@ -1,11 +1,13 @@
 package dev.otectus.mcamobcompat.hook.mixin;
 
 import dev.otectus.mcamobcompat.character.CharacterCommandRouter;
+import dev.otectus.mcamobcompat.character.InteractionAttention;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -36,7 +38,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(targets = {
         "forge.net.mca.entity.interaction.VillagerCommandHandler",
         "forge.net.conczin.mca.entity.interaction.VillagerCommandHandler",
-        "net.conczin.mca.entity.interaction.VillagerCommandHandler"
+        "net.conczin.mca.entity.interaction.VillagerCommandHandler",
+        "forge.net.mca.network.c2s.InteractionCloseRequest",
+        "forge.net.conczin.mca.network.c2s.InteractionCloseRequest",
+        "net.conczin.mca.network.c2s.InteractionCloseRequest"
 }, priority = 1200, remap = false)
 public abstract class McaCommandHook {
 
@@ -46,6 +51,16 @@ public abstract class McaCommandHook {
         Boolean handled = CharacterCommandRouter.onMcaCommand(this, player, command);
         if (handled != null) {
             callback.setReturnValue(handled);
+        }
+    }
+
+    @Inject(method = {
+            "receive(Lnet/minecraft/server/level/ServerPlayer;)V",
+            "handleServer(Lnet/minecraft/server/level/ServerPlayer;)V"
+    }, at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    private void mcamobcompat$interactionClose(ServerPlayer player, CallbackInfo callback) {
+        if (InteractionAttention.shouldCancelNativeClose(this, player)) {
+            callback.cancel();
         }
     }
 }

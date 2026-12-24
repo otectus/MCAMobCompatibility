@@ -16,6 +16,7 @@ import dev.otectus.mcamobcompat.character.CharacterSettlement;
 import dev.otectus.mcamobcompat.character.CharacterTransitions;
 import dev.otectus.mcamobcompat.character.CharacterTransport;
 import dev.otectus.mcamobcompat.character.EnlistContext;
+import dev.otectus.mcamobcompat.character.InteractionAttention;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.combat.CombatPolicy;
@@ -663,6 +664,7 @@ public final class GuardProxyHandler {
         }
         removePending(level, mob);
         ORPHAN_STRIKES.remove(mob.getUUID());
+        InteractionAttention.onEntityLeaving(mob);
         dev.otectus.mcamobcompat.integration.townstead.TownsteadNeedsController.onLeave(mob);
         Entity.RemovalReason reason = mob.getRemovalReason();
         if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK

@@ -77,9 +77,6 @@ public final class WanderingTraderAdapter extends VanillaCharacterAdapter {
         DRESSED.clear();
     }
 
-    /** How long a social pause may hold a trader: ten seconds, and never while it is in danger or trading. */
-    private static final int PAUSE_TICKS = 200;
-
     /**
      * The mobs a vanilla Wandering Trader runs from and how near each must be, exactly as its own avoidance
      * goals list them (1.20.1 and 1.21.1 alike): MCA's screen and any pause give way wherever the trader's own
@@ -209,11 +206,6 @@ public final class WanderingTraderAdapter extends VanillaCharacterAdapter {
     @Override
     public CombatPolicy.Kind combatKind(Mob actor) {
         return CombatPolicy.Kind.NATIVE_CIVILIAN;
-    }
-
-    @Override
-    public int socialPauseTicks(Mob actor) {
-        return PAUSE_TICKS;
     }
 
     @Override

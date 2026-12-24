@@ -369,7 +369,7 @@ Client display preferences in `mcamobcompat-client.toml`: `[settlement_starts] s
 | `playerEnlistment` | boolean | `true` | — | Allows players to run `/mcamobcompat character enlist <role>`. |
 | `playerCivilianReturn` | boolean | `true` | — | Allows enlisters/owners (operators always may) to run `/mcamobcompat character release`. |
 | `forwardMcaCommands` | boolean | `true` | — | Forwards MCA's Follow, Stay, and Move orders to the native NPC's controller. |
-| `socialPause` | boolean | `false` | — | Holds recruits/workers still for up to 30 seconds while talking through MCA's screen. |
+| `holdDuringInteraction` | boolean | `true` | — | Keeps supported non-hostile mobs stationary and facing the player for the full duration of an MCA interaction or MCA: Conversations session, releasing immediately on close, disconnect, range exit, hostility, or emergencies. |
 | `roleOutfits` | boolean | `true` | — | Draws `recruit`, `noble`, `worker`, and `cook` outfits over serving characters' own clothes. |
 | `roleDialogue` | boolean | `true` | — | Enables role-aware MCA opening greetings for serving guards, recruits, workers, and cooks talking to their own player. |
 

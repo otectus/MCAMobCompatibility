@@ -96,10 +96,12 @@ public final class CharacterActions {
                 // and the actor's own interaction opens its merchant screen and keeps one customer.
                 McaBinding.stopInteracting(identity);
                 McaBinding.clearInteractingPlayer(identity);
+                InteractionAttention.onCommandReleased(actor);
                 adapter.openNativeTrade(player, actor);
                 return Boolean.TRUE;
             }
             case SETTLE -> {
+                InteractionAttention.onCommandReleased(actor);
                 CharacterSettlement.Outcome outcome = CharacterSettlement.settle(player, actor, false);
                 tellSettlement(player, actor, outcome);
                 return Boolean.TRUE;
@@ -186,6 +188,10 @@ public final class CharacterActions {
     }
 
     private static void closeDialogueSession(ServerPlayer player, Villager identity) {
+        Mob actor = GuardProxy.guardOf(identity);
+        if (actor != null) {
+            InteractionAttention.onCommandReleased(actor);
+        }
         McaBinding.stopInteracting(identity);
         McaBinding.clearInteractingPlayer(identity);
         player.closeContainer();

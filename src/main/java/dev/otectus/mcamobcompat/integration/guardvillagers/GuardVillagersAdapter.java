@@ -410,12 +410,6 @@ public final class GuardVillagersAdapter extends NativeCharacterAdapter {
         return player.hasPermissions(2);
     }
 
-    /** A guard is never held still for a conversation: it may be needed on the instant. */
-    @Override
-    public int socialPauseTicks(Mob actor) {
-        return 0;
-    }
-
     // ------------------------------------------------------------------------------ village life
 
     private static final dev.otectus.mcamobcompat.combat.VillageDefender DEFENDER =

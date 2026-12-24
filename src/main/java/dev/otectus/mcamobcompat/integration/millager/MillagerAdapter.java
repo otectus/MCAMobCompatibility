@@ -205,6 +205,11 @@ public final class MillagerAdapter extends NativeCharacterAdapter {
     }
 
     @Override
+    public boolean socialPauseInterrupted(Mob actor) {
+        return actor != null && (isCurrentlyHostile(actor) || actor.getTarget() != null);
+    }
+
+    @Override
     public SocialAccess socialAccess(Mob actor, ServerPlayer player) {
         if (actor == null || !actor.isAlive() || actor.isRemoved()) {
             return SocialAccess.refused("message.mcamobcompat.actor.unavailable");

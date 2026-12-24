@@ -103,6 +103,20 @@ public final class Hooks {
     public static final String AMBUSH_INVASION_FILTER = "ambush.invasion_filter";
 
     /**
+     * Vanilla's {@code Mob#serverAiStep()}, right before {@code moveControl.tick()} and at {@code TAIL}:
+     * keeps actively held bridged actors stationary and smoothly facing the interacting player across
+     * unflagged third-party AI goals, Brain-based mobs, and custom {@code MoveControl} subclasses.
+     */
+    public static final String MOB_ATTENTION = "minecraft.mob_attention";
+
+    /**
+     * MCA's {@code InteractionCloseRequest}, at its head: ignores stale tokenless close packets from
+     * an earlier participant after another player has taken over a bridged character's interaction,
+     * and releases the sender's attention lock synchronously when closing their own session.
+     */
+    public static final String MCA_INTERACTION_CLOSE = "mca.interaction_close";
+
+    /**
      * One hook's contract: what it hooks, where, and what happens when it is missing. Targets are
      * described, not named in full: the dotted names live only in the mixin classes themselves, the
      * build-time allowlist's exact entries.
@@ -243,11 +257,12 @@ public final class Hooks {
                     "managed settlement starts and server-side castle protection are inactive on this MCA build"),
             new Contract(MCA_DESTINY_CLIENT, "mca",
                     "<mca root>.client.gui.DestinyScreen",
-                    "setPage(Ljava/lang/String;)V",
+                    "setPage(String)V, render(GuiGraphics,IIF)V (m_88315_ on Forge), shouldDrawEntity()Z, "
+                            + "isPauseScreen()Z (m_7043_ on Forge)",
                     "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.0-7.8.5 (NeoForge 1.21.1)", "client",
-                    "opens the merged settlement picker with mod badges and Valarian citizenship confirmation when "
-                            + "entering Destiny's destination page",
-                    "head",
+                    "adds managed settlements directly into MCA's native Destiny location grid with mod tooltips, "
+                            + "in-menu citizenship confirmation, and non-pausing cooperative search feedback",
+                    "setPage head + render tail + shouldDrawEntity head + isPauseScreen head",
                     "Destiny displays only stock MCA choices; server safety checks still guard raw requests"),
             new Contract(AMBUSH_INVASION_FILTER, "ambush",
                     "AmbushInvasionState (AMBUSH root package)",
@@ -256,7 +271,25 @@ public final class Hooks {
                     "returns false for hidden MCA identity proxies so bridged guards/crew are never counted twice "
                             + "toward defended village population, supplies, or casualties",
                     "head",
-                    "hidden MCA proxies inside an invasion radius may be counted by AMBUSH's resident scan"));
+                    "hidden MCA proxies inside an invasion radius may be counted by AMBUSH's resident scan"),
+            new Contract(MOB_ATTENTION, "minecraft",
+                    "net.minecraft.world.entity.Mob",
+                    "serverAiStep()V (m_6140_()V on Forge)",
+                    "Minecraft 1.20.1 (Forge), 1.21.1 (NeoForge)", "server",
+                    "suppresses unflagged third-party movement/Brain walk targets and applies smooth facing for "
+                            + "actively locked bridged actors right before MoveControl/LookControl tick",
+                    "pre-MoveControl + tail",
+                    "temporary InteractionAttentionGoal still suspends flagged MOVE/LOOK goals, but unflagged "
+                            + "third-party goals or Brain mobs may still walk or look away mid-interaction"),
+            new Contract(MCA_INTERACTION_CLOSE, "mca",
+                    "<mca root>.network.c2s.InteractionCloseRequest",
+                    "receive(Lnet/minecraft/server/level/ServerPlayer;)V (Forge) / handleServer(...)V (NeoForge)",
+                    "MCA Reborn 7.6.20-7.7.6 (Forge 1.20.1), 7.7.x-7.8.5 (NeoForge 1.21.1)", "server",
+                    "cancels stale tokenless close packets from non-owners on bridged proxies during multiplayer "
+                            + "takeover and releases the owner's attention lock synchronously on menu closure",
+                    "head",
+                    "attention locks still release on the next tick after menu closure, but a stale close packet "
+                            + "from a prior player may prematurely end a successor's MCA screen without MCA: Conversations"));
 
     /** Injected handler name fragment to the hook it belongs to, and how many of that kind it needs. */
     static final Map<String, String> HANDLERS = Map.ofEntries(
@@ -285,7 +318,13 @@ public final class Hooks {
             Map.entry("mcamobcompat$destinyLaunchTail", MCA_DESTINY_SERVER),
             Map.entry("mcamobcompat$destinyMessage", MCA_DESTINY_SERVER),
             Map.entry("mcamobcompat$destinySetPage", MCA_DESTINY_CLIENT),
-            Map.entry("mcamobcompat$ambushInvasionResident", AMBUSH_INVASION_FILTER));
+            Map.entry("mcamobcompat$destinyRender", MCA_DESTINY_CLIENT),
+            Map.entry("mcamobcompat$destinyShouldDrawEntity", MCA_DESTINY_CLIENT),
+            Map.entry("mcamobcompat$destinyIsPauseScreen", MCA_DESTINY_CLIENT),
+            Map.entry("mcamobcompat$ambushInvasionResident", AMBUSH_INVASION_FILTER),
+            Map.entry("mcamobcompat$mobAttentionBefore", MOB_ATTENTION),
+            Map.entry("mcamobcompat$mobAttentionAfter", MOB_ATTENTION),
+            Map.entry("mcamobcompat$interactionClose", MCA_INTERACTION_CLOSE));
 
     /**
      * Handler name fragment to the call sites it needs before its hook counts as armed, where that is more

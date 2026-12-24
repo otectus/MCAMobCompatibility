@@ -286,6 +286,22 @@ class McaBindingProbeTest {
         Class<?> screen = Class.forName(root + ".client.gui.DestinyScreen", false, loader);
         assertNotNull(screen.getDeclaredMethod("setPage", String.class),
                 jar + ": DestinyScreen#setPage(String)");
+        assertNotNull(screen.getDeclaredMethod("shouldDrawEntity"),
+                jar + ": DestinyScreen#shouldDrawEntity()");
+        Class<?> guiGraphics = Class.forName("net.minecraft.client.gui.GuiGraphics", false, loader);
+        assertNotNull(findMethodAny(screen, List.of("render", "m_88315_"),
+                        guiGraphics, int.class, int.class, float.class),
+                jar + ": DestinyScreen#render(GuiGraphics, int, int, float)");
+        assertNotNull(findMethodAny(screen, List.of("isPauseScreen", "m_7043_")),
+                jar + ": DestinyScreen#isPauseScreen()");
+        assertNotNull(screen.getDeclaredField("allowTeleportation"),
+                jar + ": DestinyScreen#allowTeleportation");
+        boolean hasSelectStory = Arrays.stream(screen.getDeclaredMethods())
+                .anyMatch(m -> "selectStory".equals(m.getName()) && m.getParameterCount() == 1);
+        assertTrue(hasSelectStory, jar + ": DestinyScreen#selectStory(...) missing");
+        Class<?> editorScreen = Class.forName(root + ".client.gui.VillagerEditorScreen", false, loader);
+        assertNotNull(editorScreen.getDeclaredField("page"),
+                jar + ": VillagerEditorScreen#page");
 
         Class<?> psd = Class.forName(root + ".server.world.data.PlayerSaveData", false, loader);
         assertNotNull(psd.getMethod("isEntityDataSet"), jar + ": PlayerSaveData#isEntityDataSet");

@@ -1721,6 +1721,10 @@ public final class McaBinding {
         try {
             Class.forName(root + ".network.c2s.InteractionDialogueMessage", false, McaBinding.class.getClassLoader());
             Class.forName(root + ".network.c2s.InteractionDialogueInitMessage", false, McaBinding.class.getClassLoader());
+            try {
+                Class.forName(root + ".network.c2s.InteractionCloseRequest", false, McaBinding.class.getClassLoader());
+            } catch (ClassNotFoundException | LinkageError ignored) {
+            }
             return true;
         } catch (ClassNotFoundException | LinkageError absent) {
             return false;
@@ -2905,6 +2909,17 @@ public final class McaBinding {
     private static volatile Field configAllowDestinyTeleportation;
     private static volatile Field configDestinySpawnLocations;
     private static volatile Field configDestinyTranslations;
+    private static volatile boolean destinyClientResolved;
+    private static volatile Class<?> destinyScreenClass;
+    private static volatile Field destinyAllowTeleportationField;
+    private static volatile Field editorPageField;
+    private static volatile Method destinySetPageMethod;
+    private static volatile Method destinySelectStoryString;
+    private static volatile Method destinySelectStoryDest;
+    private static volatile java.lang.reflect.Constructor<?> destinyDestinationCtor;
+    private static volatile Method mcaClientGetDestinyManager;
+    private static volatile Method destinyManagerGetDestinations;
+    private static volatile Method configGetServerConfig;
 
     /** Parsed representation of an incoming native MCA {@code DestinyMessage} across 7.6–7.8. */
     public record NativeDestinyRequest(String location, String dimension, boolean isClosing) {
@@ -2954,11 +2969,19 @@ public final class McaBinding {
                     Class<?> destCls = Class.forName(root + ".destiny.DestinyDestination", false, loader);
                     destinyDestinationLocation = destCls.getMethod("location");
                     destinyDestinationDimension = destCls.getMethod("dimension");
+                    try {
+                        destinyDestinationCtor = destCls.getConstructor(String.class, Optional.class);
+                    } catch (Throwable ignored) {
+                    }
                 } catch (Throwable ignored) {
                 }
                 try {
                     Class<?> cfg = Class.forName(root + ".Config", false, loader);
                     configAllowDestinyTeleportation = cfg.getField("allowDestinyTeleportation");
+                    try {
+                        configGetServerConfig = cfg.getMethod("getServerConfig");
+                    } catch (Throwable ignored) {
+                    }
                     Class<?> common = Class.forName(root + ".CommonConfig", false, loader);
                     configDestinySpawnLocations = common.getField("destinySpawnLocations");
                     configDestinyTranslations = common.getField("destinyLocationsToTranslationMap");
@@ -2966,6 +2989,71 @@ public final class McaBinding {
                 }
             }
             destinyResolved = true;
+        }
+    }
+
+    /** Lazily resolves client-only {@code DestinyScreen} members; never called on a dedicated server. */
+    private static void ensureDestinyClientResolved() {
+        if (destinyClientResolved) {
+            return;
+        }
+        ensureDestinyResolved();
+        synchronized (McaBinding.class) {
+            if (destinyClientResolved) {
+                return;
+            }
+            String root = packageRoot;
+            if (root != null) {
+                ClassLoader loader = McaBinding.class.getClassLoader();
+                try {
+                    Class<?> screenCls = Class.forName(root + ".client.gui.DestinyScreen", false, loader);
+                    destinyScreenClass = screenCls;
+                    try {
+                        Field tpField = screenCls.getDeclaredField("allowTeleportation");
+                        tpField.setAccessible(true);
+                        destinyAllowTeleportationField = tpField;
+                    } catch (Throwable ignored) {
+                    }
+                    try {
+                        Method setPage = screenCls.getDeclaredMethod("setPage", String.class);
+                        setPage.setAccessible(true);
+                        destinySetPageMethod = setPage;
+                    } catch (Throwable ignored) {
+                    }
+                    for (Method m : screenCls.getDeclaredMethods()) {
+                        if (!"selectStory".equals(m.getName()) || m.getParameterCount() != 1) {
+                            continue;
+                        }
+                        m.setAccessible(true);
+                        if (m.getParameterTypes()[0] == String.class) {
+                            destinySelectStoryString = m;
+                        } else {
+                            destinySelectStoryDest = m;
+                        }
+                    }
+                    for (Class<?> cur = screenCls; cur != null && cur != Object.class; cur = cur.getSuperclass()) {
+                        try {
+                            Field pageField = cur.getDeclaredField("page");
+                            pageField.setAccessible(true);
+                            editorPageField = pageField;
+                            break;
+                        } catch (NoSuchFieldException ignored) {
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Class<?> clientCls = Class.forName(root + ".MCAClient", false, loader);
+                    mcaClientGetDestinyManager = clientCls.getMethod("getDestinyManager");
+                    Class<?> dmCls = Class.forName(root + ".DestinyManager", false, loader);
+                    try {
+                        destinyManagerGetDestinations = dmCls.getMethod("getDestinations");
+                    } catch (Throwable ignored) {
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            destinyClientResolved = true;
         }
     }
 
@@ -3036,15 +3124,19 @@ public final class McaBinding {
                     for (Object item : list) {
                         Object locObj = destinyDestinationLocation.invoke(item);
                         Object dimObj = destinyDestinationDimension.invoke(item);
-                        String loc = locObj == null ? "" : locObj.toString();
-                        String dim = "minecraft:overworld";
-                        if (dimObj instanceof Optional<?> opt && opt.isPresent()) {
-                            Object inner = opt.get();
-                            if (inner instanceof net.minecraft.resources.ResourceKey<?> rk) {
-                                dim = rk.location().toString();
-                            } else {
-                                dim = inner.toString();
+                        String loc = locObj == null ? "" : locObj.toString().trim();
+                        String dim = "";
+                        if (dimObj instanceof Optional<?> opt) {
+                            if (opt.isPresent()) {
+                                Object inner = opt.get();
+                                if (inner instanceof net.minecraft.resources.ResourceKey<?> rk) {
+                                    dim = rk.location().toString();
+                                } else {
+                                    dim = inner.toString();
+                                }
                             }
+                        } else if (!"somewhere".equalsIgnoreCase(loc) && !"random".equalsIgnoreCase(loc)) {
+                            dim = "minecraft:overworld";
                         }
                         if (!loc.isBlank()) {
                             out.add(new NativeDestinyOption(loc, dim, translations.getOrDefault(loc, "")));
@@ -3063,8 +3155,9 @@ public final class McaBinding {
                     for (Object item : list) {
                         if (item != null && !item.toString().isBlank()) {
                             String loc = item.toString().trim();
-                            out.add(new NativeDestinyOption(loc, "minecraft:overworld",
-                                    translations.getOrDefault(loc, "")));
+                            String dim = ("somewhere".equalsIgnoreCase(loc) || "random".equalsIgnoreCase(loc))
+                                    ? "" : "minecraft:overworld";
+                            out.add(new NativeDestinyOption(loc, dim, translations.getOrDefault(loc, "")));
                         }
                     }
                 }
@@ -3192,19 +3285,226 @@ public final class McaBinding {
 
     /** Client-only safe call to {@code MCAClient.getDestinyManager().allowClosing()} via reflection. */
     public static void clientAllowDestinyClosing() {
-        resolve();
-        String root = packageRoot;
-        if (root == null) {
+        ensureDestinyClientResolved();
+        if (mcaClientGetDestinyManager == null) {
             return;
         }
         try {
-            Class<?> clientCls = Class.forName(root + ".MCAClient", false, McaBinding.class.getClassLoader());
-            Method getDm = clientCls.getMethod("getDestinyManager");
-            Object dm = getDm.invoke(null);
+            Object dm = mcaClientGetDestinyManager.invoke(null);
             if (dm != null) {
                 dm.getClass().getMethod("allowClosing").invoke(dm);
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    /** Client-only check whether {@code screen} is MCA's {@code DestinyScreen}. */
+    public static boolean isDestinyScreen(Object screen) {
+        if (screen == null) {
+            return false;
+        }
+        ensureDestinyClientResolved();
+        Class<?> cls = destinyScreenClass;
+        return (cls != null && cls.isInstance(screen))
+                || "DestinyScreen".equals(screen.getClass().getSimpleName());
+    }
+
+    /** Client-only read of {@code DestinyScreen#allowTeleportation}. */
+    public static boolean destinyAllowTeleportation(Object screen) {
+        if (!isDestinyScreen(screen)) {
+            return false;
+        }
+        ensureDestinyClientResolved();
+        Field field = destinyAllowTeleportationField;
+        if (field == null) {
+            return true;
+        }
+        try {
+            return field.getBoolean(screen);
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    /** Client-only read of {@code VillagerEditorScreen#page} on {@code DestinyScreen}. */
+    public static String destinyGetPage(Object screen) {
+        if (!isDestinyScreen(screen)) {
+            return "";
+        }
+        ensureDestinyClientResolved();
+        Field field = editorPageField;
+        if (field == null) {
+            return "";
+        }
+        try {
+            Object val = field.get(screen);
+            return val instanceof String s ? s : "";
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    /** Client-only write of {@code VillagerEditorScreen#page} on {@code DestinyScreen}. */
+    public static boolean destinySetPageField(Object screen, String page) {
+        if (!isDestinyScreen(screen) || page == null) {
+            return false;
+        }
+        ensureDestinyClientResolved();
+        Field field = editorPageField;
+        if (field == null) {
+            return false;
+        }
+        try {
+            field.set(screen, page);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Client-only invocation of {@code DestinyScreen#setPage(String)}. */
+    public static boolean destinyInvokeSetPage(Object screen, String page) {
+        if (!isDestinyScreen(screen) || page == null) {
+            return false;
+        }
+        ensureDestinyClientResolved();
+        Method method = destinySetPageMethod;
+        if (method == null) {
+            return false;
+        }
+        try {
+            method.invoke(screen, page);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Client-only invocation of MCA's own {@code DestinyScreen#selectStory(...)} for an unmanaged
+     * native destination (e.g. vanilla villages, Shipwreck, Ancient City, or {@code somewhere}),
+     * preserving MCA's native story sequence and teleportation path across MCA 7.6–7.8.
+     */
+    public static boolean destinySelectNativeStory(Object screen, String location, String dimension) {
+        if (!isDestinyScreen(screen) || location == null || location.isBlank()) {
+            return false;
+        }
+        ensureDestinyClientResolved();
+        if (destinySelectStoryDest != null) {
+            try {
+                Object target = findClientDestinyDestination(location, dimension);
+                if (target == null && destinyDestinationCtor != null) {
+                    Optional<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>> dimOpt = Optional.empty();
+                    if (dimension != null && !dimension.isBlank()) {
+                        ResourceLocation dimLoc = ResourceLocation.tryParse(dimension);
+                        if (dimLoc != null) {
+                            dimOpt = Optional.of(net.minecraft.resources.ResourceKey.create(
+                                    net.minecraft.core.registries.Registries.DIMENSION, dimLoc));
+                        }
+                    }
+                    target = destinyDestinationCtor.newInstance(location, dimOpt);
+                }
+                if (target != null) {
+                    destinySelectStoryDest.invoke(screen, target);
+                    return true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (destinySelectStoryString != null) {
+            try {
+                destinySelectStoryString.invoke(screen, location);
+                return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
+    }
+
+    private static Object findClientDestinyDestination(String location, String dimension) {
+        if (mcaClientGetDestinyManager == null || destinyManagerGetDestinations == null
+                || destinyDestinationLocation == null || destinyDestinationDimension == null) {
+            return null;
+        }
+        String wantDim = dimension == null ? "" : dimension.trim();
+        try {
+            Object dm = mcaClientGetDestinyManager.invoke(null);
+            Object raw = dm == null ? null : destinyManagerGetDestinations.invoke(dm);
+            if (!(raw instanceof List<?> list)) {
+                return null;
+            }
+            for (Object item : list) {
+                Object locObj = destinyDestinationLocation.invoke(item);
+                if (locObj == null || !location.equals(locObj.toString())) {
+                    continue;
+                }
+                Object dimObj = destinyDestinationDimension.invoke(item);
+                String itemDim = "";
+                if (dimObj instanceof Optional<?> opt && opt.isPresent()) {
+                    Object inner = opt.get();
+                    itemDim = inner instanceof net.minecraft.resources.ResourceKey<?> rk
+                            ? rk.location().toString() : inner.toString();
+                }
+                if (wantDim.equals(itemDim)) {
+                    return item;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    /**
+     * Client-only snapshot of MCA's own {@code (dimension|location)} keys so the client knows whether
+     * server safety rules excluded any stock/auto-discovered destination even when zero new managed
+     * settlements were added (e.g. {@code PROTECT_EXISTING} mode).
+     */
+    public static Set<String> clientDestinyLocationKeys() {
+        ensureDestinyClientResolved();
+        Set<String> keys = new java.util.LinkedHashSet<>();
+        if (mcaClientGetDestinyManager != null && destinyManagerGetDestinations != null
+                && destinyDestinationLocation != null && destinyDestinationDimension != null) {
+            try {
+                Object dm = mcaClientGetDestinyManager.invoke(null);
+                Object raw = dm == null ? null : destinyManagerGetDestinations.invoke(dm);
+                if (raw instanceof List<?> list && !list.isEmpty()) {
+                    for (Object item : list) {
+                        Object locObj = destinyDestinationLocation.invoke(item);
+                        if (locObj == null || locObj.toString().isBlank()) {
+                            continue;
+                        }
+                        String loc = locObj.toString().trim();
+                        String dim = "";
+                        Object dimObj = destinyDestinationDimension.invoke(item);
+                        if (dimObj instanceof Optional<?> opt && opt.isPresent()) {
+                            Object inner = opt.get();
+                            dim = inner instanceof net.minecraft.resources.ResourceKey<?> rk
+                                    ? rk.location().toString() : inner.toString();
+                        }
+                        keys.add(dim + "|" + loc);
+                    }
+                    return keys;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (configGetServerConfig != null && configDestinySpawnLocations != null) {
+            try {
+                Object cfg = configGetServerConfig.invoke(null);
+                Object raw = cfg == null ? null : configDestinySpawnLocations.get(cfg);
+                if (raw instanceof List<?> list) {
+                    for (Object item : list) {
+                        if (item != null && !item.toString().isBlank()) {
+                            String loc = item.toString().trim();
+                            String dim = ("somewhere".equalsIgnoreCase(loc) || "random".equalsIgnoreCase(loc))
+                                    ? "" : "minecraft:overworld";
+                            keys.add(dim + "|" + loc);
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return keys;
     }
 }

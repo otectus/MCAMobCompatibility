@@ -15,6 +15,7 @@
     "McaEditorSaveHook",
     "McaProxyHurtHook",
     "McaTraderConstraintHook",
+    "MobAttentionHook",
     "RecruitsConversionHook"
   ],
   "client": [

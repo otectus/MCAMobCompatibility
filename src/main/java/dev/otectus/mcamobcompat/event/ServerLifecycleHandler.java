@@ -4,6 +4,7 @@ import dev.otectus.mcamobcompat.McaMobCompat;
 import dev.otectus.mcamobcompat.bridge.GuardProxySync;
 import dev.otectus.mcamobcompat.character.CharacterTransitions;
 import dev.otectus.mcamobcompat.character.CharacterTransport;
+import dev.otectus.mcamobcompat.character.InteractionAttention;
 import dev.otectus.mcamobcompat.character.McaEditorBridge;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.character.RoleDialogue;
@@ -14,7 +15,9 @@ import dev.otectus.mcamobcompat.integration.vanilla.WanderingTraderAdapter;
 import dev.otectus.mcamobcompat.surrender.SurrenderConfig;
 import dev.otectus.mcamobcompat.surrender.SurrenderSystem;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
@@ -59,6 +62,7 @@ public final class ServerLifecycleHandler {
             dev.otectus.mcamobcompat.integration.valarian.ValarianPromotionHandler.onServerTickEnd(event.getServer());
             SummonedZombieVillagerHandler.onServerTickEnd(event.getServer());
             SurrenderSystem.onServerTickEnd(event.getServer());
+            InteractionAttention.onServerTickEnd(event.getServer());
             dev.otectus.mcamobcompat.destiny.SettlementStartCoordinator.onServerTickEnd(event.getServer());
         }
     }
@@ -66,8 +70,26 @@ public final class ServerLifecycleHandler {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         McaEditorBridge.forget(event.getEntity().getUUID());
+        InteractionAttention.onPlayerInvalidated(event.getEntity().getServer(), event.getEntity().getUUID());
         dev.otectus.mcamobcompat.destiny.SettlementStartCoordinator.onPlayerLogout(
                 event.getEntity().getServer(), event.getEntity().getUUID());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        InteractionAttention.onPlayerInvalidated(event.getEntity().getServer(), event.getEntity().getUUID());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        InteractionAttention.onPlayerInvalidated(event.getEntity().getServer(), event.getEntity().getUUID());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerDeath(LivingDeathEvent event) {
+        if (!event.getEntity().level().isClientSide && event.getEntity() instanceof ServerPlayer player) {
+            InteractionAttention.onPlayerInvalidated(player.getServer(), player.getUUID());
+        }
     }
 
     @SubscribeEvent

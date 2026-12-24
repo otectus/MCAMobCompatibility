@@ -100,11 +100,6 @@ public final class PillagerAdapter extends VanillaCharacterAdapter {
         return CombatPolicy.Kind.OTHER;
     }
 
-    @Override
-    public int socialPauseTicks(Mob actor) {
-        return 0;
-    }
-
     /** Battle against a raider is never an assault on a villager, whoever lands the blow. */
     @Override
     public boolean relaysSocialConsequences(Mob actor, Entity attacker) {

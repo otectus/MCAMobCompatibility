@@ -55,8 +55,6 @@ public final class IronsWizardAdapter extends NativeCharacterAdapter {
 
     public static final IronsWizardAdapter INSTANCE = new IronsWizardAdapter();
 
-    private static final int PAUSE_TICKS = 200;
-
     private static final Map<Class<?>, Optional<Method>> IS_HOSTILE_TOWARDS = new ConcurrentHashMap<>();
 
     private IronsWizardAdapter() {
@@ -207,11 +205,6 @@ public final class IronsWizardAdapter extends NativeCharacterAdapter {
     @Override
     public CombatPolicy.Kind combatKind(Mob actor) {
         return isAngryOrHostile(actor, null) ? CombatPolicy.Kind.OTHER : CombatPolicy.Kind.NATIVE_CIVILIAN;
-    }
-
-    @Override
-    public int socialPauseTicks(Mob actor) {
-        return PAUSE_TICKS;
     }
 
     @Override

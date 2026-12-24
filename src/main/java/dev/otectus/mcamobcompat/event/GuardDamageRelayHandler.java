@@ -7,6 +7,7 @@ import dev.otectus.mcamobcompat.bridge.GuardProxy;
 import dev.otectus.mcamobcompat.bridge.GuardProxySync;
 import dev.otectus.mcamobcompat.character.CharacterBridge;
 import dev.otectus.mcamobcompat.character.CharacterOrigin;
+import dev.otectus.mcamobcompat.character.InteractionAttention;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapter;
 import dev.otectus.mcamobcompat.character.NativeCharacterAdapters;
 import dev.otectus.mcamobcompat.mca.McaEntities;
@@ -120,6 +121,7 @@ public final class GuardDamageRelayHandler {
                 && !GuardIdentityStore.hasRecord(guard.getServer(), guard.getUUID())) {
             return;
         }
+        InteractionAttention.onActorDamaged(guard, responsible(event.getSource()) instanceof LivingEntity);
         if (!guard.getPersistentData().hasUUID(GuardProxy.KEY_PROXY) && !CharacterBridge.isBridgedActor(guard)) {
             return;
         }
